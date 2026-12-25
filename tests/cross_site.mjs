@@ -78,7 +78,9 @@ await new Promise((r) => { model.listen(0, "127.0.0.1", r); });
 const router = `http://127.0.0.1:${model.address().port}/v1`;
 const profile = await mkdtemp(path.join(os.tmpdir(), "same-pipe-"));
 const debug = 9400 + Math.floor(Math.random() * 500);
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
+// Chrome asks before a public page may reach this computer, where the stand-in runs.
+const allow = SITE.startsWith("https:") ? ["--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] : [];
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, "--no-first-run", ...allow, "about:blank"], { stdio: "ignore" });
 let failed = null;
 try {
   let page;
@@ -96,10 +98,10 @@ try {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: SITE });
-  await wait(1500);
+  await wait(separate ? 1500 : 4000);
   await run(`sessionStorage.setItem("nsweb-byok-tab-key", "stand-in"); sessionStorage.setItem("nsweb-byok-model", "stand-in"); sessionStorage.setItem("nsweb-byok-router", ${JSON.stringify(router)});`);
   await send("Page.reload");
-  await wait(1500);
+  await wait(separate ? 1500 : 4000);
   const seen = await run(`
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const button = (words) => [...document.querySelectorAll("#agent-app button, .ns-consent button")].find((b) => words.test(b.textContent.trim()));

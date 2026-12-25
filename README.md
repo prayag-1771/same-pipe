@@ -6,6 +6,8 @@ When sewage gets into a drinking water pipe, one home sees brown water and think
 
 Same Pipe gives every apartment building a website whose assistant can ask the neighbouring buildings' websites. Together they work out where the dirt gets in, and warn the buildings further down the pipe before their first glass.
 
+**Try it: https://prayag-1771.github.io/same-pipe/** Start at Gulmohar Residency and press the days. The map, the tap report and the warnings need no key. The chat uses your own AI key, which stays in your browser tab.
+
 ![The pipe map on day 3: dirt gets in between Saraswati School and Gulmohar Residency](docs/map.png)
 
 ## What it does
@@ -26,7 +28,7 @@ Each building has its own site, its own agent network and its own data. There is
 | Pipe tracer | Finds where dirt gets in | the pipe calculation, up to four neighbouring sites' agents |
 | Message keeper | Writes warnings and letters | message writer, sending (always asks the visitor first) |
 
-Every number comes from the site's code, never from the model. A visitor must agree before a neighbour's assistant is asked. No names, flats or phone numbers are collected or shared.
+Every number comes from the site's code, never from the model. When the buildings are on separate addresses, the visitor must agree before a neighbour's assistant is asked. On the public demo all eight share one address, so the browser treats them as one site and the kit does not ask. No names, flats or phone numbers are collected or shared.
 
 The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. All eight sites pass through the same build, and the pages work without a key.
 
@@ -60,7 +62,11 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8103/ --loca
 node tests/cross_site.mjs
 ```
 
-The second is the challenge's own conformance check. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks.
+The second is the challenge's own conformance check. It passes on the public site too. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks.
+
+## Put it online
+
+`npm run build -- --base https://your.address/` puts all eight buildings under one address with a front page. That is what the workflow in `.github/workflows/pages.yml` publishes to GitHub Pages on every push. `--hosts hosts.json` gives each building its own address instead.
 
 ## Where things are
 
