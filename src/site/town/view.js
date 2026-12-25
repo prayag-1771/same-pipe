@@ -1,0 +1,23 @@
+// Turns what a page worked out into what the 3D town draws. No numbers are made up here.
+import { CIRCLE_METRES, minutes, noticesUpTo } from "../../core/story.js";
+
+const percent = (x) => Math.min(99, Math.round(x * 100));
+
+/**
+ * `town`, `trace`, `facts` and `place` come from follow(), onDay() and whereItEnters().
+ * `usual` is the answer of circle(), or null to leave the circle out.
+ */
+export function modelView({ town, trace, facts, place, day, me, name, words, nameOf, usual }) {
+  const [likely] = place.roads;
+  // A drain is drawn only when a building at the likely pipe wrote about one.
+  const near = town.filter((s) => s.id === likely?.from || s.id === place.before);
+  return {
+    day, me, town: name, feeders: trace.feeders, place, circle: usual?.centre ? { centre: usual.centre, metres: CIRCLE_METRES } : null,
+    drain: place.kind === "pipe" && near.some((s) => noticesUpTo(s, day).some((n) => /drain|sew/i.test(n.text))),
+    words: { here: words.here, leak: words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0), maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark },
+    buildings: town.map((s) => ({
+      id: s.id, name: nameOf(s.id), board: s.name, x: s.x, y: s.y, homes: s.homes, kind: s.kind, colour: s.colour, minute: minutes(s.arrives),
+      dirty: facts[s.id].dirty, clean: facts[s.id].clean, chance: trace.chance[s.id],
+    })),
+  };
+}

@@ -13,6 +13,11 @@ export function minutes(clock) {
   return hours * 60 + mins;
 }
 
+/** What a building's site has written about its street and tank up to a day. */
+export function noticesUpTo(site, day) {
+  return site.days.filter((d) => d.day <= day).flatMap((d) => (d.notices || []).map((text) => ({ day: d.day, text })));
+}
+
 /** One building's published facts on one day, in the shape traceDirt() takes. */
 export function onDay(site, day) {
   const facts = site.days.find((d) => d.day === day) || {};

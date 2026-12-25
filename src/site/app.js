@@ -1,18 +1,31 @@
 // One building's page. The page's buttons and the assistant call the same methods, so both
 // follow the same rules. Works without the assistant and without an AI key.
-import { readAnswer } from "./core/answers.js";
-import { departmentLetter, homesMessage, reasonFor } from "./core/messages.js";
-import { askAround, checkedSite, readPublicFile } from "./core/neighbours.js";
-import { seeded } from "./core/pipe.js";
-import { circle, follow, onDay, whereItEnters } from "./core/story.js";
+import { readAnswer } from "../core/answers.js";
+import { departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
+import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
+import { circle, follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts } from "./facts.js";
 import { drawMap } from "./map.js";
+import { shuffledPanes } from "./panes.js";
+import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
 import { TOWN } from "./town.js";
 
 const $ = (id) => document.getElementById(id);
 const percent = (x) => Math.min(99, Math.round(x * 100));
 const HERE = new URL("./water.json", import.meta.url).href;
+/** Seconds each day stays on screen while the replay plays by itself. */
+const DAY_SECONDS = 7.5;
+
+/** A new element with classes and text. Text is set as text: names come from other sites. */
+function make(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  node.append(...children.filter((c) => c !== null && c !== undefined));
+  return node;
+}
 
 export class App {
   /** The page object the assistant's actions use. */
@@ -28,6 +41,7 @@ export class App {
     this.mine = {};
     this.sent = {};
     this.version = 0;
+    this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
   // ---- what the page knows ----------------------------------------------------------
@@ -74,7 +88,7 @@ export class App {
   }
 
   notices(site, day = this.day) {
-    return site.days.filter((d) => d.day <= day).flatMap((d) => (d.notices || []).map((text) => ({ day: d.day, text })));
+    return noticesUpTo(site, day);
   }
 
   changed() {
@@ -104,6 +118,7 @@ export class App {
   /** Read every neighbour again and work out where the dirt gets in. */
   async tracePipe() {
     await this.ready;
+    this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
     await this.askNeighbours();
     const { trace, buildings, place, facts, town } = this.today();
     const usual = circle(town, this.day);
@@ -196,6 +211,7 @@ export class App {
     }
     this.sent[this.day] = check.level;
     this.render();
+    this.stage?.ping();
     return { ok: true, homes: check.homes, level: check.level, text: check.text, note: "Replay: the homes are invented, so nothing left this browser." };
   }
 
@@ -230,6 +246,31 @@ export class App {
     }
     this.changed();
     await this.askNeighbours();
+    this.raiseTown();
+  }
+
+  /** Load the 3D town. Without it the page keeps the plain map, which says the same. */
+  async raiseTown() {
+    try {
+      await Promise.all(["700 48px \"Anek Latin\"", "700 48px \"Anek Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
+      const { Stage } = await import("./town/stage.js");
+      const stage = new Stage($("stage"), { still: this.calm, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; } });
+      stage.show(this.townView());
+      this.stage = stage;
+      document.documentElement.classList.add("has-town");
+      $("follow").hidden = this.calm;
+      this.watchSections();
+    } catch (error) {
+      console.warn("The 3D town could not start, so the page shows the plain map", error);
+      this.plainMap = true;
+      $("map-holder").hidden = false;
+      this.render();
+    }
+  }
+
+  townView() {
+    const w = WORDS[this.language];
+    return modelView({ ...this.today(), day: this.day, me: this.me.id, name: TOWN.name, words: w, nameOf: (id) => this.name(id), usual: this.showCircle ? circle(this.town(), this.day) : null });
   }
 
   async askNeighbours() {
@@ -284,27 +325,34 @@ export class App {
     this.renderVerdict(w);
     this.renderPipe(w);
     this.renderPapers(w);
+    this.stage?.show(this.townView());
+    this.openHouse(this.house, false);
   }
 
   renderDays(w) {
-    $("days").replaceChildren(...TOWN.days.map(({ day, what, whatHi }) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.id = `day-${day}`;
+    if (!$("days").children.length) {
+      $("days").replaceChildren(...TOWN.days.map(({ day }) => {
+        const button = make("button", "", make("i"), make("strong"), make("span"));
+        button.type = "button";
+        button.id = `day-${day}`;
+        button.addEventListener("click", () => {
+          this.stopPlaying();
+          this.setDay(day);
+        });
+        return make("li", "", button);
+      }));
+    }
+    TOWN.days.forEach(({ day, what, whatHi }) => {
+      const button = $(`day-${day}`);
       button.setAttribute("aria-pressed", String(day === this.day));
-      const title = document.createElement("strong");
-      title.textContent = `${w.day} ${day}${day === TOWN.today ? ` · ${w.today}` : ""}`;
-      const text = document.createElement("span");
-      text.textContent = this.language === "hi" ? whatHi : what;
-      button.append(title, text);
-      button.addEventListener("click", () => {
-        this.setDay(day);
-        $(`day-${day}`).focus();
-      });
-      const item = document.createElement("li");
-      item.append(button);
-      return item;
-    }));
+      button.classList.toggle("past", day < this.day);
+      button.querySelector("strong").textContent = `${w.day} ${day}${day === TOWN.today ? `, ${w.today}` : ""}`;
+      button.querySelector("span").textContent = this.language === "hi" ? whatHi : what;
+    });
+    $("days").style.setProperty("--done", String((this.day - 1) / (TOWN.days.length - 1)));
+    $("play").setAttribute("aria-pressed", String(Boolean(this.playing)));
+    $("play").querySelector("use").setAttribute("href", this.playing ? "#i-pause" : "#i-play");
+    $("play").querySelector("span").textContent = this.playing ? w.pause : w.play;
   }
 
   renderVerdict(w) {
@@ -313,7 +361,8 @@ export class App {
     const ownTank = place.kind === "tank" && place.before === this.me.id;
     const kind = mine.case === "closed" && mine.message === "none" ? "closed" : mine.message;
     $("verdict-box").dataset.level = kind;
-    $("verdict-day").textContent = `${w.day} ${this.day}`;
+    document.documentElement.dataset.level = kind;
+    $("verdict-day").textContent = `${w.day} ${this.day}${this.day === TOWN.today ? `, ${w.today}` : ""}`;
     $("verdict").textContent = kind === "strong" && ownTank ? w.tank : w[kind];
     $("reason").textContent = why[this.language];
     $("advice").textContent = mine.message === "none" ? "" : homesMessage(mine.message, why, this.language).split("\n")[2];
@@ -322,25 +371,13 @@ export class App {
     $("case-line").textContent = [claim && w.claimed(claim), state].filter(Boolean).join(" ");
     const homes = this.me.homes;
     const quiet = Math.max(0, homes - here.dirty - here.clean);
-    const panes = [...Array(here.dirty).fill("dirty"), ...Array(here.clean).fill("clean"), ...Array(quiet).fill("quiet")];
-    // Shuffled the same way each time, so a window never stands for a real flat.
-    const random = seeded(homes * 31 + this.day);
-    for (let i = panes.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(random() * (i + 1));
-      [panes[i], panes[j]] = [panes[j], panes[i]];
-    }
-    $("windows").replaceChildren(...panes.map((p) => {
-      const pane = document.createElement("i");
-      pane.className = p;
-      return pane;
-    }));
-    $("windows").style.setProperty("--across", String(homes <= 8 ? 3 : homes <= 24 ? 6 : 8));
+    $("windows").replaceChildren(...shuffledPanes({ homes, dirty: here.dirty, clean: here.clean }, this.day).map((state) => make("i", state)));
     $("windows-caption").textContent = w.windows(here.dirty, here.clean, quiet);
   }
 
   renderPipe(w) {
     const { trace, buildings, place, facts, town } = this.today();
-    const others = this.sites.length - 1;
+    const roads = place.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2);
     let answer = w.nowhere;
     if (this.asking) {
       answer = w.asking;
@@ -348,47 +385,45 @@ export class App {
       answer = w.inTank(this.name(place.before), percent(place.sure));
     } else if (place.kind === "pipe") {
       answer = w.enters(this.name(place.before), percent(place.sure));
-      const roads = place.roads.filter((r) => r.chance >= 0.15).slice(0, 2);
       if (roads.length > 1) {
         answer += ` ${w.roads(roads.map((r) => w.road(this.name(r.from), percent(r.chance))).join(w.or))}`;
       }
     }
     $("pipe-answer").textContent = answer;
+    $("roads").replaceChildren(...(this.asking || roads.length < 2 ? [] : roads.map((r) => {
+      const pipe = make("i", "road-pipe", make("b"));
+      pipe.style.setProperty("--share", String(r.chance));
+      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), make("strong", "", `${percent(r.chance)}%`), pipe);
+    })));
     const usual = circle(town, this.day);
-    const notes = [w.askedAll(others)];
-    if (this.silent.length) {
-      notes.push(w.silent(this.silent.length));
-    }
-    if (this.showCircle && usual.centre) {
-      const list = (ids) => ids.map((id) => this.name(id)).join(", ");
-      const missed = this.missedBy(usual);
-      notes.push(w.circleSays(list(usual.inside.filter((id) => buildings[id].message === "none")) || w.nobody, list(missed)));
-    }
-    $("asked").textContent = notes.join(" ");
-    $("circle-button").textContent = this.showCircle ? w.circleOff : w.circleOn;
+    $("asked").textContent = [w.askedAll(this.sites.length - 1), this.silent.length ? w.silent(this.silent.length) : ""].filter(Boolean).join(" ");
+    const list = (ids) => ids.map((id) => this.name(id)).join(", ");
+    $("circle-says").textContent = this.showCircle && usual.centre
+      ? w.circleSays(list(usual.inside.filter((id) => buildings[id].message === "none")) || w.nobody, list(this.missedBy(usual))) : "";
+    $("circle-words").textContent = this.showCircle ? w.circleOff : w.circleOn;
     $("circle-button").setAttribute("aria-pressed", String(this.showCircle));
     $("circle-button").disabled = !usual.centre;
-    drawMap($("map"), {
-      me: this.me.id, words: w, place, feeders: trace.feeders, circle: this.showCircle ? usual : null,
-      buildings: town.map((s) => ({
-        id: s.id, x: s.x, y: s.y, arrives: s.arrives, name: this.name(s.id), page: `${s.page}?day=${this.day}`,
-        dirty: facts[s.id].dirty, clean: facts[s.id].clean, message: buildings[s.id].message,
-      })),
-    });
+    if (this.plainMap) {
+      drawMap($("map"), {
+        me: this.me.id, words: w, place, feeders: trace.feeders, circle: this.showCircle ? usual : null,
+        buildings: town.map((s) => ({
+          id: s.id, x: s.x, y: s.y, arrives: s.arrives, name: this.name(s.id), page: `${s.page}?day=${this.day}`,
+          dirty: facts[s.id].dirty, clean: facts[s.id].clean, message: buildings[s.id].message,
+        })),
+      });
+    }
+    // In the order the water arrives, like stops along the pipe.
     $("rows").replaceChildren(...[...town].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => {
-      const row = document.createElement("tr");
-      const link = document.createElement("a");
+      const mine = s.id === this.me.id;
+      const link = make("a", "", this.name(s.id));
       link.href = `${s.page}?day=${this.day}`;
-      link.textContent = this.name(s.id);
-      const cells = [link, s.arrives, facts[s.id].dirty, facts[s.id].clean, `${percent(trace.chance[s.id])}%`, this.notices(s).map((n) => `${w.day} ${n.day}: ${n.text}`).join(" ")];
-      row.append(...cells.map((value, i) => {
-        const cell = document.createElement(i === 0 ? "th" : "td");
-        if (i === 0) {
-          cell.scope = "row";
-        }
-        cell.append(typeof value === "number" ? String(value) : value);
-        return cell;
-      }));
+      const { dirty, clean } = facts[s.id];
+      const chance = trace.chance[s.id];
+      const row = make("li", mine ? "mine" : "", make("time", "", s.arrives), make("i", "stop"),
+        make("div", "", make("p", "who", link, mine ? make("em", "", w.ours) : null),
+          make("p", "what", w.homesSaid(dirty, clean), place.kind === "none" ? null : make("span", "", w.chanceDirty(percent(chance)))),
+          ...this.notices(s).map((n) => make("blockquote", "", `${w.day} ${n.day}: ${n.text}`))));
+      row.style.setProperty("--dirt", String(place.kind === "none" ? 0 : chance));
       return row;
     }));
   }
@@ -399,9 +434,101 @@ export class App {
     $("whatsapp").href = `https://wa.me/?text=${encodeURIComponent(homes.text)}`;
     $("send").disabled = homes.level === "none";
     $("send-note").textContent = this.sent[this.day] ? w.sent(this.me.homes) : "";
+    $("notice").dataset.level = homes.level;
     const letter = this.writeMessage("department");
     $("letter-text").textContent = letter.ok ? letter.text : w.noLetter;
     $("copy-letter").disabled = !letter.ok;
+  }
+
+  // ---- the town --------------------------------------------------------------------------
+
+  /** Point the camera at what the section on screen talks about. */
+  watchSections() {
+    const onScreen = new Map();
+    const pick = () => {
+      const best = [...onScreen].filter(([, seen]) => seen).map(([node]) => node).at(-1);
+      const look = this.showCircle && best?.dataset.look !== "home" ? "above" : best?.dataset.look;
+      if (look && look !== this.stage.looking) {
+        this.stage.look(look);
+      }
+    };
+    this.lookAgain = pick;
+    const eye = new IntersectionObserver((entries) => {
+      entries.forEach((e) => onScreen.set(e.target, e.isIntersecting));
+      pick();
+    }, { rootMargin: "-48% 0px -48% 0px" });
+    document.querySelectorAll("[data-look]").forEach((section) => eye.observe(section));
+    // On a phone, later sections slide over the town; nothing needs drawing under them.
+    addEventListener("scroll", () => {
+      this.stage.covered = innerWidth < 1000 && $("tap").getBoundingClientRect().top < 0;
+    }, { passive: true });
+  }
+
+  /** A small card with what one building's own website said. */
+  openHouse(id, focus = true) {
+    this.house = id || null;
+    const site = this.sites.find((s) => s.id === id);
+    $("house-card").hidden = !site;
+    if (!site) {
+      return;
+    }
+    const w = WORDS[this.language];
+    const { facts } = this.today();
+    $("house-name").textContent = this.name(id);
+    $("house-said").textContent = `${w.arrivesAt(site.arrives)}. ${w.homesSaid(facts[id].dirty, facts[id].clean)}.`;
+    $("house-notes").replaceChildren(...this.notices(site).map((n) => make("blockquote", "", `${w.day} ${n.day}: ${n.text}`)));
+    $("house-link").href = `${site.page}?day=${this.day}`;
+    $("house-link").hidden = id === this.me.id;
+    if (focus) {
+      $("house-close").focus({ preventScroll: true });
+    }
+  }
+
+  /** The assistants' own events: when one building's assistant asks another's, show it. */
+  heard({ kind, phase, network, status, id }) {
+    if (kind !== "remote_call" || !["start", "end"].includes(phase)) {
+      return;
+    }
+    const to = String(network).replace(/_water$/, "");
+    if (!this.sites.some((s) => s.id === to)) {
+      return;
+    }
+    const w = WORDS[this.language];
+    if (phase === "start") {
+      this.stage?.ask(to);
+      const line = make("li", "asking", w.asks(this.name(this.me.id), this.name(to)));
+      line.dataset.call = id;
+      $("ledger").append(line);
+      while ($("ledger").children.length > 4) {
+        $("ledger").firstChild.remove();
+      }
+      return;
+    }
+    const line = [...$("ledger").children].find((node) => node.dataset.call === id);
+    if (line) {
+      line.className = status === "error" ? "failed" : "answered";
+      line.textContent = status === "error" ? w.failedToAsk(this.name(to)) : w.answered(this.name(to));
+      setTimeout(() => line.remove(), 9000);
+    }
+  }
+
+  playDays() {
+    if (this.playing) {
+      this.stopPlaying();
+      return;
+    }
+    const next = () => {
+      const day = this.day >= TOWN.lastDay || !this.playing ? 1 : this.day + 1;
+      this.playing = setTimeout(() => (this.day >= TOWN.lastDay ? this.stopPlaying() : next()), DAY_SECONDS * 1000);
+      this.setDay(day);
+    };
+    next();
+  }
+
+  stopPlaying() {
+    clearTimeout(this.playing);
+    this.playing = null;
+    this.render();
   }
 
   // ---- the page's own buttons ------------------------------------------------------------
@@ -412,7 +539,35 @@ export class App {
     $("circle-button").addEventListener("click", () => {
       this.showCircle = !this.showCircle;
       this.render();
+      this.lookAgain?.();
     });
+    $("play").addEventListener("click", () => this.playDays());
+    $("follow").addEventListener("click", () => {
+      $("follow").disabled = true;
+      document.documentElement.classList.add("flying");
+      this.stage.follow(() => setTimeout(() => {
+        $("follow").disabled = false;
+        document.documentElement.classList.remove("flying");
+        this.stage.look(this.stage.looking);
+      }, 1800));
+    });
+    $("house-close").addEventListener("click", () => {
+      this.openHouse(null);
+      $("follow").focus({ preventScroll: true });
+    });
+    addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.house) {
+        this.openHouse(null);
+      }
+    });
+    document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => {
+      const box = document.querySelector("#ns-input");
+      if (box) {
+        box.value = chip.textContent;
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.focus();
+      }
+    }));
     $("tap-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const w = WORDS[this.language];
@@ -446,7 +601,7 @@ export class App {
     if ("speechSynthesis" in window) {
       $("speak").addEventListener("click", () => {
         speechSynthesis.cancel();
-        const speech = new SpeechSynthesisUtterance($("homes-text").textContent.replace("⚠️", ""));
+        const speech = new SpeechSynthesisUtterance($("homes-text").textContent.replace(/⚠️/g, ""));
         speech.lang = this.language === "hi" ? "hi-IN" : "en-IN";
         speechSynthesis.speak(speech);
       });

@@ -678,7 +678,7 @@ export class Stage {
   }
 
   tick(gone) {
-    if (!this.plan || !this.seen || document.hidden || (this.still && this.moving <= 0)) {
+    if (!this.plan || !this.seen || this.covered || document.hidden || (this.still && this.moving <= 0)) {
       return;
     }
     this.moving -= 1;

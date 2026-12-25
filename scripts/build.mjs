@@ -1,13 +1,14 @@
-// Builds one agentic website per building into dist/<building>/.
-// Usage: node scripts/build.mjs [--hosts hosts.json | --base https://name.example/] [--only gulmohar]
-// With neither, each building gets its own port on this computer, so each one is a separate
-// site to the browser. hosts.json maps a building's id to its folder's address. --base puts
-// every building in a folder under one address and adds a front page.
+// Builds one agentic website per building into dist/<building>/, and the front page into
+// dist/front/. Usage: node scripts/build.mjs [--hosts hosts.json] [--only gulmohar]
+// Each building is its own website at its own address, so its assistant answers for it alone.
+// hosts.json maps every id (and "front") to an address ending in "/". Without it, each one
+// gets its own port on this computer, which the browser also treats as a separate site.
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { build as bundle } from "esbuild";
 import { manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
@@ -20,9 +21,8 @@ const kitUrl = (file) => pathToFileURL(path.join(KIT, file)).href;
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 
 const hosts = option("--hosts") ? JSON.parse(await readFile(option("--hosts"), "utf8")) : null;
-const base = option("--base");
 const address = (id) => {
-  const url = hosts ? hosts[id] : base ? `${base}${id}/` : localAddress(id);
+  const url = hosts ? hosts[id] : localAddress(id);
   if (!url || !url.endsWith("/")) {
     throw new Error(`No address ending in "/" for ${id}`);
   }
@@ -57,14 +57,38 @@ async function mountScript(building) {
       return check.ok ? { "Homes": check.homes, "Message": check.text } : { refusal: check.reason };
     }
     return {};`);
+  // The page draws every call between two buildings' assistants, from the kit's own events.
+  swap("AssistantMount.engine = booted.engine;", "AssistantMount.engine = booted.engine;\n      booted.engine.trace.addEventListener(\"event\", (event) => App.page.heard(event.detail));");
   return source.replace(/^\/\/ TODO:.*\n\/\/ Use the URL.*\n\/\/ keeps the page.*\n\/\/ live URL mode\.\n/m, "");
 }
 
 async function assistantSection(building) {
   const section = await readFile(path.join(KIT, "templates/assistant-section.html"), "utf8");
+  const chips = [["ask1", "Where does the dirt get in?"], ["ask2", "What do the neighbours say happened there?"], ["ask3", "Write the letter to the department"]]
+    .map(([key, words]) => `<button type="button" data-ask data-t="${key}">${words}</button>`).join("");
   return section.replace(/<!--[\s\S]*?-->\s*/, "")
+    .replace('class="assistant"', 'class="panel assistant" data-look="asking"')
     .replace("Ask <Site name>", `Ask ${building.name}`)
-    .replace("TODO: one sentence on what the assistant can do here.", "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।");
+    .replace("TODO: one sentence on what the assistant can do here.", "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।")
+    .replace('<div id="agent-app">', `<div class="chips">${chips}</div>\n  <div id="agent-app">`);
+}
+
+/** The page's own code, joined into one file, with the 3D town in a file that loads later. */
+async function pageCode(entry) {
+  const out = path.join(ROOT, "dist/.code", path.basename(entry, ".js"));
+  await rm(out, { recursive: true, force: true });
+  await bundle({
+    entryPoints: [path.join(ROOT, entry)], outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true,
+    legalComments: "eof", external: ["./town.js"], chunkNames: "chunks/[name]-[hash]", logLevel: "warning",
+  });
+  return out;
+}
+
+async function fonts(out) {
+  const from = path.join(ROOT, "node_modules/@fontsource-variable");
+  await mkdir(path.join(out, "fonts"), { recursive: true });
+  await cp(path.join(from, "anek-latin/files/anek-latin-latin-wdth-normal.woff2"), path.join(out, "fonts/anek-latin.woff2"));
+  await cp(path.join(from, "anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2"), path.join(out, "fonts/anek-devanagari.woff2"));
 }
 
 async function buildSite(building) {
@@ -73,10 +97,11 @@ async function buildSite(building) {
   await mkdir(path.join(out, "bridge"), { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true });
-  for (const file of ["app.js", "facts.js", "map.js", "words.js", "site-actions.js"]) {
+  await cp(appCode, out, { recursive: true });
+  for (const file of ["facts.js", "site-actions.js"]) {
     await cp(path.join(ROOT, "src/site", file), path.join(out, file));
   }
-  await cp(path.join(ROOT, "src/site/fonts"), path.join(out, "fonts"), { recursive: true }).catch(() => {});
+  await fonts(out);
   await cp(path.join(ROOT, "src/site/bridge-actions.js"), path.join(out, "bridge/bridge-actions.js"));
 
   const partners = building.neighbours.map((id) => {
@@ -86,12 +111,13 @@ async function buildSite(building) {
   const network = `${building.id}_water`;
   const page = (await readFile(path.join(ROOT, "src/site/index.html"), "utf8"))
     .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi).replaceAll("{{accent}}", building.accent)
-    .replace("{{assistant}}", (await assistantSection(building)).trim());
+    .replace("{{assistant}}", (await assistantSection(building)).trim())
+    .replace("{{front}}", hosts && !hosts.front ? "" : `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
-    .replaceAll("#2563eb", "#123f7a").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #eef3f8");
+    .replaceAll("#2563eb", "#0d3a86").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #e8f1fa");
   await Promise.all([
     writeFile(path.join(out, "index.html"), page),
-    writeFile(path.join(out, "styles.css"), `${await readFile(path.join(ROOT, "src/site/styles.css"), "utf8")}\n${kitStyles}`),
+    writeFile(path.join(out, "styles.css"), [await readFile(path.join(ROOT, "src/site/styles.css"), "utf8"), kitStyles, await readFile(path.join(ROOT, "src/site/assistant.css"), "utf8")].join("\n")),
     writeFile(path.join(out, "site.js"), await mountScript(building)),
     writeFile(path.join(out, "town.js"), `// The replay's days. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
@@ -99,7 +125,7 @@ async function buildSite(building) {
     writeFile(path.join(out, `${network}.hocon`), networkSource(building, partners, kitRules)),
     writeFile(path.join(out, "agent-manifest.json"), `${JSON.stringify(manifest(building, partners), null, 2)}\n`),
     writeFile(path.join(out, "links.json"), `${JSON.stringify({ version: 1, networks: { [network]: {} } }, null, 2)}\n`),
-    writeFile(path.join(out, "_headers"), headers(network)),
+    writeFile(path.join(out, "vercel.json"), `${JSON.stringify(hostSettings(network), null, 2)}\n`),
   ]);
   const args = [path.join(KIT, "scripts/build_network.mjs"), path.join(out, `${network}.hocon`), "--manifest", path.join(out, "agent-manifest.json")];
   const built = await run(process.execPath, args).catch((error) => error);
@@ -110,20 +136,23 @@ async function buildSite(building) {
   return report;
 }
 
-/** For hosts that read a _headers file, such as Cloudflare Pages and Netlify. */
-function headers(network) {
+/** Settings for Vercel: other sites may read the public files, and fonts and code are kept. */
+function hostSettings(network) {
   const open = ["water.json", "agent-manifest.json", `${network}.network.json`, "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
-  return `${open.map((f) => `/${f}\n  Access-Control-Allow-Origin: *`).join("\n")}\n/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n`;
+  return {
+    framework: null, buildCommand: null, installCommand: null, outputDirectory: ".",
+    headers: [
+      ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
+      { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
+      { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ],
+  };
 }
 
+const appCode = await pageCode("src/site/app.js");
 const only = option("--only");
 const chosen = BUILDINGS.filter((b) => !only || b.id === only);
 const reports = await Promise.all(chosen.map(buildSite));
-if (base) {
-  const plates = BUILDINGS.map((b) => `<li><a href="${b.id}/"><strong>${b.name}</strong><span lang="hi">${b.nameHi}</span></a></li>`).join("\n");
-  await writeFile(path.join(ROOT, "dist/index.html"), (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates));
-  await writeFile(path.join(ROOT, "dist/.nojekyll"), "");
-}
 const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsWith("WARNING")).map((l) => `${chosen[i].id}: ${l}`));
 if (process.argv.includes("--verbose")) {
   console.log(reports[0]);

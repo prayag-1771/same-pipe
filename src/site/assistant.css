@@ -1,0 +1,19 @@
+/* The kit's chat, dressed for this page. Loaded after the kit's own styles. */
+.panel.assistant { margin-top: 0; }
+#agent-app { --ns-radius: 14px; --ns-border: #c4d3e3; margin-top: 22px; padding: 18px; border-radius: 18px; background: #fff; color: var(--ink); font-size: 17px; }
+#agent-app .ns-header { border-bottom: 0; padding: 0 0 4px; gap: 10px; }
+#agent-app .ns-title { font-size: 21px; font-weight: 720; }
+#agent-app .assistant-panels { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 8px; }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: min(620px, 74svh); }
+#agent-app .ns-chat { border-radius: 14px; }
+#agent-app .ns-msg { padding: 11px 16px; line-height: 1.45; animation: arrive .35s cubic-bezier(.2, 1.2, .4, 1); }
+#agent-app .ns-msg.bot { border-bottom-left-radius: 4px; } #agent-app .ns-msg.user { border-bottom-right-radius: 4px; }
+#agent-app .ns-inputbar input { min-height: 50px; font-size: 17px; border-radius: 10px; border-color: #5b7696; }
+#agent-app .ns-inputbar button { min-height: 50px; border-radius: 10px; font-weight: 650; }
+#agent-app .ns-llmbadge { font-size: 14px; border-radius: 7px; font-weight: 650; }
+#agent-app .ns-devtoggle { min-height: 36px; font-size: 14px; }
+#agent-app .ns-agents { border-radius: 14px; } #agent-app .ns-agents h3, #agent-app .ns-graph h3, #agent-app .ns-log h3 { margin: 0; font: 700 16px var(--text); text-transform: none; letter-spacing: 0; color: var(--ink); }
+#agent-app .ns-anode .ns-aname { font-size: 16px; } #agent-app .ns-anode .ns-arole, #agent-app .ns-anode .ns-aaddr { font-size: 14px; color: #4b617f; }
+#agent-app .ns-consent { border: 2px solid #e39b00; background: #fff7e0; border-radius: 14px; } #agent-app .ns-consent-title { font-size: 18px; } #agent-app .ns-consent-sub, #agent-app .ns-consent-req { font-size: 15px; font-family: inherit; color: #59431a; } #agent-app .ns-consent-actions button { min-height: 44px; font-size: 16px; border-radius: 9px; }
+#agent-app .ns-settings { font-size: 15px; } #agent-app .ns-settings summary { min-height: 44px; font-size: 16px; } #agent-app .ns-settings-body input:not([type="checkbox"]):not([type="radio"]), #agent-app .ns-settings-body select { min-height: 44px; font-size: 16px; } #agent-app .ns-hint, #agent-app .ns-key-providers small { font-size: 13px; }
+@media (max-width: 999px) { #agent-app { padding: 12px; } #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 70svh; } }

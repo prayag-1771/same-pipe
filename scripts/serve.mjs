@@ -1,4 +1,4 @@
-// Serves every built site on its own port, only to this computer.
+// Serves the front page and every built site on its own port, only to this computer.
 // Usage: node scripts/serve.mjs [--without lakeview]   (leaves one site down, to try that)
 import { readFile, stat } from "node:fs/promises";
 import http from "node:http";
@@ -12,7 +12,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 const OPEN = /^(water|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
 const without = process.argv.includes("--without") ? process.argv[process.argv.indexOf("--without") + 1] : null;
 
-for (const { id } of BUILDINGS.filter((b) => b.id !== without)) {
+for (const id of ["front", ...BUILDINGS.map((b) => b.id)].filter((b) => b !== without)) {
   const root = path.join(DIST, id);
   http.createServer(async (request, response) => {
     try {
@@ -21,7 +21,7 @@ for (const { id } of BUILDINGS.filter((b) => b.id !== without)) {
       if (!file.startsWith(root + path.sep) || !(await stat(file)).isFile()) {
         throw new Error("not found");
       }
-      const headers = { "content-type": TYPES[path.extname(file)] ? `${TYPES[path.extname(file)]}; charset=utf-8` : path.extname(file) === ".woff2" ? "font/woff2" : "application/octet-stream", "cache-control": "no-store" };
+      const headers = { "content-type": TYPES[path.extname(file)] ? `${TYPES[path.extname(file)]}; charset=utf-8` : path.extname(file) === ".woff2" ? "font/woff2" : "application/octet-stream", "cache-control": /^(chunks|fonts)\//.test(wanted) ? "max-age=600" : "no-store" };
       if (OPEN.test(wanted)) {
         headers["access-control-allow-origin"] = "*";
       }
