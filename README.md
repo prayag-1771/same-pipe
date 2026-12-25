@@ -52,10 +52,15 @@ npm run serve
 
 Open http://localhost:8103/ for Gulmohar Residency. The other buildings are on ports 8101 to 8108, so each one is a separate site to the browser. To chat, add an AI key under "AI model settings", or point it at a model running on your own computer.
 
+Three checks, the last two with the sites running:
+
 ```
 npm test
 node vendor/agentic-web/conformance/check_site.mjs http://localhost:8103/ --local-site
+node tests/cross_site.mjs
 ```
+
+The second is the challenge's own conformance check. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks.
 
 ## Where things are
 

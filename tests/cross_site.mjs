@@ -1,0 +1,142 @@
+// Proves in a real browser that one building's agent asks another building's agent.
+// A scripted stand-in plays the language model, so this checks the wiring, not how well a
+// real model behaves: the tools, the consent card, the call to the other site, its facts.
+//
+// First: npm run build && npm run serve. Then: node tests/cross_site.mjs [picture.png]
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+const CHROME = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const asked = [];
+
+/** What the stand-in says next, from who is asking and which tools have answered so far. */
+function next(system, messages, tools) {
+  const who = /assistant on the (.+?) water notice board/.exec(system)?.[1] || (/You find where dirt gets into the water pipe for the (.+?) assistant/.exec(system) ? "tracer" : "other");
+  const results = messages.filter((m) => m.role === "tool").map((m) => String(m.content));
+  const has = (name) => tools.includes(name);
+  asked.push({ who, tools, results: results.length });
+  if (who === "Gulmohar Residency") {
+    return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the dirt get in, and what do neighbours say?" } };
+  }
+  if (who === "tracer") {
+    if (!results.length) {
+      return { call: "website_trace_pipe", args: {} };
+    }
+    if (results.length === 1) {
+      assert(has("vidyalaya_water"), `The tracer cannot reach the school: ${tools}`);
+      return { call: "vidyalaya_water", args: { request: "Day 3: is your tap water clean, and did anything happen near you, like digging or a drain problem?" } };
+    }
+    return { say: `TRACER: ${results.at(-1)}` };
+  }
+  if (who === "Saraswati School") {
+    return results.length ? { say: `SCHOOL: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };
+  }
+  return { say: "nothing to add" };
+}
+
+const model = http.createServer((request, response) => {
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-private-network": "true" };
+  if (request.method !== "POST") {
+    response.writeHead(request.method === "OPTIONS" ? 204 : 404, cors).end();
+    return;
+  }
+  let text = "";
+  request.on("data", (part) => { text += part; });
+  request.on("end", () => {
+    const body = JSON.parse(text);
+    const system = body.messages.filter((m) => m.role === "system").map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
+    let step;
+    try {
+      step = next(system, body.messages, (body.tools || []).map((t) => t.function.name));
+    } catch (error) {
+      step = { say: `FAILED ${error.message}` };
+    }
+    const delta = step.call ? { role: "assistant", tool_calls: [{ index: 0, id: `c${asked.length}`, type: "function", function: { name: step.call, arguments: JSON.stringify(step.args) } }] } : { role: "assistant", content: step.say };
+    const done = step.call ? "tool_calls" : "stop";
+    if (body.stream) {
+      const line = (choice) => `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, ...choice }] })}\n\n`;
+      response.writeHead(200, { ...cors, "content-type": "text/event-stream" }).end(`${line({ delta, finish_reason: null })}${line({ delta: {}, finish_reason: done })}data: [DONE]\n\n`);
+    } else {
+      response.writeHead(200, { ...cors, "content-type": "application/json" }).end(JSON.stringify({ id: "x", model: body.model, choices: [{ index: 0, message: delta, finish_reason: done }] }));
+    }
+  });
+});
+
+assert(CHROME, "Set CHROME to your Chrome's path");
+await new Promise((r) => { model.listen(0, "127.0.0.1", r); });
+const router = `http://127.0.0.1:${model.address().port}/v1`;
+const profile = await mkdtemp(path.join(os.tmpdir(), "same-pipe-"));
+const debug = 9400 + Math.floor(Math.random() * 500);
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
+let failed = null;
+try {
+  let page;
+  for (let i = 0; i < 75 && !page; i += 1) {
+    await wait(200);
+    page = await fetch(`http://127.0.0.1:${debug}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === "page")).catch(() => null);
+  }
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => { socket.onopen = r; });
+  const open = new Map();
+  let id = 0;
+  socket.onmessage = (m) => { const d = JSON.parse(m.data); open.get(d.id)?.(d.result); };
+  const send = (method, params = {}) => new Promise((r) => { id += 1; open.set(id, r); socket.send(JSON.stringify({ id, method, params })); });
+  const run = async (code) => (await send("Runtime.evaluate", { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true })).result?.value;
+  await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: "http://localhost:8103/" });
+  await wait(1500);
+  await run(`sessionStorage.setItem("nsweb-byok-tab-key", "stand-in"); sessionStorage.setItem("nsweb-byok-model", "stand-in"); sessionStorage.setItem("nsweb-byok-router", ${JSON.stringify(router)});`);
+  await send("Page.reload");
+  await wait(1500);
+  const seen = await run(`
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const button = (words) => [...document.querySelectorAll("#agent-app button, .ns-consent button")].find((b) => words.test(b.textContent.trim()));
+    let box;
+    for (let i = 0; i < 50 && !box; i += 1) { box = document.querySelector("#agent-app textarea, #agent-app input[placeholder^=Type]"); await wait(200); }
+    box.value = "Where does the dirt get in, and what do the neighbours say happened there?";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    button(/^Send$/).click();
+    let card = "";
+    for (let i = 0; i < 100; i += 1) {
+      await wait(200);
+      const shown = document.querySelector(".ns-consent");
+      if (shown && !card) {
+        card = shown.innerText;
+        const yes = [...shown.querySelectorAll("button")].find((b) => /allow|ask|yes|continue|contact/i.test(b.textContent) && !/don|not|never/i.test(b.textContent));
+        yes?.scrollIntoView({ block: "center" });
+        yes?.click();
+      }
+      if (document.querySelector("[data-ns-slot=chat]").innerText.includes("DESK:")) { break; }
+    }
+    return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText };`);
+  if (process.argv[2]) {
+    await writeFile(process.argv[2], Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  }
+  socket.close();
+  assert(seen.card.includes("Saraswati School"), `No consent card for the school: ${JSON.stringify(seen).slice(0, 600)}`);
+  assert(seen.card.includes("did anything happen near you"), "The card does not show what is asked");
+  assert(asked.some((a) => a.who === "Saraswati School" && a.results > 0), "The school's own agent never answered");
+  assert(!asked.find((a) => a.who === "Saraswati School").tools.includes("website_report_my_tap"), "The school shares more than its facts");
+  assert(/Road dug up outside Gate 2/.test(seen.chat), `The school's news did not arrive: ${seen.chat.slice(-600)}`);
+  console.log("PASS: Gulmohar's agent asked the visitor, then the school's agent, and brought back the road works outside Gate 2.");
+  console.log(`Order: ${asked.map((a) => a.who).join(" > ")}`);
+} catch (error) {
+  failed = error;
+} finally {
+  chrome.kill();
+  model.close();
+  model.closeAllConnections?.();
+  await wait(800);
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch(() => {});
+}
+if (failed) {
+  console.error(`FAIL: ${failed.message}`);
+  process.exitCode = 1;
+}

@@ -52,7 +52,7 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
             "name": "${n}_desk",
             "function": {
                 "description": ${JSON.stringify(`Tells residents of ${building.name} and other buildings how its tap water is, and helps find where dirt gets into the shared pipe.`)},
-                "parameters": ${request("The question in plain language, with the replay day if one matters.")}
+                "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
 You are the assistant on the {site_name} water notice board. You tell people how this building's tap water is, what happened near it, such as digging, drains or tank cleaning, and what to do about dirty water.
@@ -60,7 +60,7 @@ You are the assistant on the {site_name} water notice board. You tell people how
 {site_rules}
 How to work:
 - When a visitor says how their own water looks or smells, count it first, then read the building's facts, and tell them what to do now.
-- For where the dirt gets in, who else has it, or what neighbours know, ask pipe_tracer. Put the replay day in the request.
+- For where the dirt gets in, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows which day the page shows, so never ask the visitor for a day.
 - To write or send a warning, or write to the water department, ask message_keeper with the language. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English.
 - When another building asks, answer from this building's own facts in two or three sentences: counts, the time water arrives, and everything that happened near it. Do not ask pipe_tracer.
@@ -74,16 +74,16 @@ How to work:
             "name": "pipe_tracer",
             "function": {
                 "description": "Works out where dirt gets into the pipe and asks neighbouring buildings what happened near them. It cannot see the chat.",
-                "parameters": ${request("What to find out, with the replay day.")}
+                "parameters": ${request("What to find out.")}
             },
             "instructions": ${text(`
 You find where dirt gets into the water pipe for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
 {grounding_rules}
 {site_rules}
 How to work:
-- First call website_trace_pipe and website_get_water_status together. The numbers come only from website_trace_pipe. Never work out your own.
+- First call website_trace_pipe and website_get_water_status together. Both use the day the page shows. The numbers come only from website_trace_pipe. Never work out your own.
 - If stillToSettle names buildings, ask those among your partners: ${partnerLines}. If it names none of them, or is empty, ask at most one partner, the one nearest the place where the dirt gets in, and only if its answer could help.
-- Ask for example: "Replay day 3: is your tap water clean, and did anything happen near you, like digging or a drain problem?"
+- Ask for example: "Day 3: is your tap water clean, and did anything happen near you, like digging or a drain problem?" Use the day from website_get_water_status.
 - A building with clean water just before the dirty stretch is the most useful one to ask.
 - Then say in short plain text: the place, how sure it is, which pipe the neighbours' notes point to and why, who should be warned, and who did not answer. If the notes do not settle it, say both pipes are still possible.
 {partner_rules}
