@@ -66,14 +66,14 @@ export function departmentLetter({ place, rows, roads, notes, names, day, town }
     "",
     `Subject: Sewage may be entering the drinking water pipe before ${names(place.before)}, ${town}`,
     "",
-    `Residents of ${rows.length} buildings checked their taps. On day ${day}:`,
-    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty} ${r.dirty === 1 ? "home" : "homes"} dirty, ${r.clean} clean`),
+    `Day ${day}: what residents say about their taps, in the ${rows.length === 1 ? "building" : `${rows.length} buildings`} on this stretch of pipe:`,
+    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty + r.clean ? `${r.dirty} ${r.dirty === 1 ? "home" : "homes"} dirty, ${r.clean} clean` : "no answers yet"}`),
     "",
     place.kind === "tank"
       ? `The buildings around ${names(place.before)} are clean, so its own roof tank is the likely cause.`
       : `Buildings that get water earlier are clean. Everything points to the stretch just before ${names(place.before)}.`,
     ...(roads.length ? [`Pipes to check first: ${roads.map((r) => `${r.name} to ${names(place.before)} (${Math.round(r.chance * 100)}%)`).join(", ")}.`] : []),
-    ...(notes.length ? ["", "What neighbours wrote on their own sites:", ...notes.map((n) => `- ${n.name}, day ${n.day}: ${n.text}`)] : []),
+    ...(notes.length ? ["", "What buildings wrote on their own sites:", ...notes.map((n) => `- ${n.name}, day ${n.day}: ${n.text}`)] : []),
     "",
     "Please test the water on this stretch and open the pipe there. Residents will check their taps after the repair. The case closes when they say the water is clean.",
     "",

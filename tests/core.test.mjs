@@ -279,8 +279,9 @@ test("the page says the same things in English and Hindi", () => {
 test("the letter counts one home as one home", () => {
   const letter = departmentLetter({
     place: { kind: "pipe", before: "b" }, roads: [], notes: [], names: () => "B", day: 4, town: "Motipura",
-    rows: [{ name: "B", arrives: "06:08", dirty: 1, clean: 2 }, { name: "C", arrives: "06:12", dirty: 3, clean: 0 }],
+    rows: [{ name: "B", arrives: "06:08", dirty: 1, clean: 2 }, { name: "C", arrives: "06:12", dirty: 3, clean: 0 }, { name: "D", arrives: "06:20", dirty: 0, clean: 0 }],
   });
   assert.match(letter, /: 1 home dirty, 2 clean/);
   assert.match(letter, /: 3 homes dirty, 0 clean/);
+  assert.match(letter, /- D \(water arrives 06:20\): no answers yet/);
 });
