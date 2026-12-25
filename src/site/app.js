@@ -344,7 +344,7 @@ export class App {
       const button = $(`day-${day}`);
       button.setAttribute("aria-pressed", String(day === this.day));
       button.classList.toggle("past", day < this.day);
-      button.querySelector("strong").textContent = `${w.day} ${day}${day === TOWN.today ? `, ${w.today}` : ""}`;
+      button.querySelector("strong").replaceChildren(`${w.day} ${day}`, day === TOWN.today ? make("small", "", `, ${w.today}`) : "");
       button.querySelector("span").textContent = this.language === "hi" ? whatHi : what;
     });
     $("days").style.setProperty("--done", String((this.day - 1) / (TOWN.days.length - 1)));

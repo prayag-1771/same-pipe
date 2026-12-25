@@ -1,5 +1,5 @@
 // Builds one agentic website per building into dist/<building>/, and the front page into
-// dist/front/. Usage: node scripts/build.mjs [--hosts hosts.json] [--only gulmohar]
+// dist/front/. Usage: node scripts/build.mjs [--hosts hosts.json] [--only gulmohar] [--out folder]
 // Each building is its own website at its own address, so its assistant answers for it alone.
 // hosts.json maps every id (and "front") to an address ending in "/". Without it, each one
 // gets its own port on this computer, which the browser also treats as a separate site.
@@ -19,6 +19,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const KIT = path.join(ROOT, "vendor/agentic-web/skills/agentify-website");
 const kitUrl = (file) => pathToFileURL(path.join(KIT, file)).href;
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+
+const OUT = path.resolve(ROOT, option("--out") ?? "dist");
 
 const hosts = option("--hosts") ? JSON.parse(await readFile(option("--hosts"), "utf8")) : null;
 const address = (id) => {
@@ -75,7 +77,7 @@ async function assistantSection(building) {
 
 /** The page's own code, joined into one file, with the 3D town in a file that loads later. */
 async function pageCode(entry) {
-  const out = path.join(ROOT, "dist/.code", path.basename(entry, ".js"));
+  const out = path.join(OUT, ".code", path.basename(entry, ".js"));
   await rm(out, { recursive: true, force: true });
   await bundle({
     entryPoints: [path.join(ROOT, entry)], outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true,
@@ -92,7 +94,7 @@ async function fonts(out) {
 }
 
 async function buildSite(building) {
-  const out = path.join(ROOT, "dist", building.id);
+  const out = path.join(OUT, building.id);
   await rm(out, { recursive: true, force: true });
   await mkdir(path.join(out, "bridge"), { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
@@ -112,6 +114,7 @@ async function buildSite(building) {
   const page = (await readFile(path.join(ROOT, "src/site/index.html"), "utf8"))
     .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi).replaceAll("{{accent}}", building.accent)
     .replace("{{assistant}}", (await assistantSection(building)).trim())
+    .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
     .replace("{{front}}", hosts && !hosts.front ? "" : `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
     .replaceAll("#2563eb", "#0d3a86").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #e8f1fa");
@@ -158,13 +161,15 @@ function hostSettings(network) {
 const appCode = await pageCode("src/site/app.js");
 /** The page that tells the story and links to the eight buildings. */
 async function buildFront() {
-  const out = path.join(ROOT, "dist/front");
+  const out = path.join(OUT, "front");
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   await cp(await pageCode("src/site/front.js"), out, { recursive: true });
   await fonts(out);
+  await cp(path.join(ROOT, "src/site/preview.jpg"), path.join(out, "preview.jpg"));
   const plates = BUILDINGS.map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}"><strong>${b.name}</strong><span lang="hi">${b.nameHi}</span><em></em></a></li>`).join("\n");
-  const page = (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates).replaceAll("{{gulmohar}}", address("gulmohar"));
+  const page = (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates)
+    .replaceAll("{{gulmohar}}", address("gulmohar")).replaceAll("{{address}}", address("front")).replaceAll("{{preview}}", `${address("front")}preview.jpg`);
   const styles = await Promise.all(["styles.css", "front.css"].map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
   await Promise.all([
     writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), styles.join("\n")), writeFile(path.join(out, "favicon.svg"), drop("#14aef0")),
@@ -179,4 +184,4 @@ const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsW
 if (process.argv.includes("--verbose")) {
   console.log(reports[0]);
 }
-console.log(`Built ${chosen.length} sites${only ? "" : " and the front page"} in dist/. Warnings: ${warnings.length ? `\n${warnings.join("\n")}` : "none"}`);
+console.log(`Built ${chosen.length} sites${only ? "" : " and the front page"} in ${path.relative(ROOT, OUT) || OUT}/. Warnings: ${warnings.length ? `\n${warnings.join("\n")}` : "none"}`);

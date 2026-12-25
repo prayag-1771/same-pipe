@@ -116,7 +116,7 @@ html:lang(hi) .sign h2 { line-height: 1.12; font-size: clamp(36px, min(4.7vw, 9s
 .days i { width: 40px; height: 40px; margin-left: -2px; border-radius: 50%; border: 8px solid #5f7fb4; background: var(--blue-deep); transition: border-color .4s, transform .3s cubic-bezier(.3, 1.6, .5, 1), background .4s; }
 .days .past i { border-color: #b8e8ff; } .days button:hover i { transform: scale(1.12) rotate(45deg); }
 .days [aria-pressed="true"] i { border-color: #fff; background: #21b2f2; transform: scale(1.16); } [data-level="strong"] .days [aria-pressed="true"] i { background: var(--alarm); } [data-level="careful"] .days [aria-pressed="true"] i { background: #f0a000; } [data-level="closed"] .days [aria-pressed="true"] i { background: var(--good); }
-.days strong { margin-top: 7px; font-weight: 700; font-size: 18px; } .days span { font-size: 16px; opacity: .9; } .days [aria-pressed="true"] span { opacity: 1; }
+.days strong { margin-top: 7px; font-weight: 700; font-size: 18px; } .days small { font: inherit; } .days span { font-size: 16px; opacity: .9; } .days [aria-pressed="true"] span { opacity: 1; }
 .replay { font-size: 15px; line-height: 1.35; opacity: .92; }
 
 /* ---- panels beside the town ---- */
@@ -208,7 +208,7 @@ footer { position: relative; z-index: 3; padding: 44px var(--gutter) 56px; backg
 @media (max-width: 560px) {
   body { font-size: 17px; }
   .days { grid-column: 1 / -1; order: 3; } .days-bar { grid-template-columns: auto minmax(0, 1fr); } .replay { grid-column: 2; order: 2; align-self: center; font-size: 14px; } .play { order: 1; width: 48px; height: 48px; }
-  .days span { display: none; } .days [aria-pressed="true"] span { display: block; position: absolute; left: 0; top: 68px; width: 86vw; } .days li:nth-child(n+3) [aria-pressed="true"] span { left: auto; right: 0; text-align: right; } .days { padding-bottom: 28px; }
+  .days span, .days small { display: none; } .days [aria-pressed="true"] span { display: block; position: absolute; left: 0; top: 68px; width: 86vw; } .days li:nth-child(n+3) [aria-pressed="true"] span { left: auto; right: 0; text-align: right; } .days { padding-bottom: 28px; }
   .said .what span { display: block; margin: 0; } .said li { grid-template-columns: 50px 26px minmax(0, 1fr); gap: 0 12px; } .said li::before { left: 70px; } .paper-buttons .button { flex: 1 1 auto; }
   .glasses { grid-template-columns: repeat(2, minmax(0, 1fr)); } .glass svg { width: 92px; } .notice, .letter { padding: 20px; }
 }
