@@ -28,14 +28,14 @@ function next(system, messages, tools) {
     return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the dirt get in, and what do neighbours say?" } };
   }
   if (who === "tracer") {
-    // It does what the page says: asks the neighbour the page names, then reads the numbers again.
-    const last = results.at(-1) ?? "";
-    const named = /Call (\w+) with the request \\"(.+?)\\"/.exec(last);
-    if (named) {
-      assert(tools.includes(named[1]), `The tracer cannot reach ${named[1]}: ${tools}`);
-      return { call: named[1], args: { request: named[2] } };
+    // It does what the page says: asks each neighbour the page names, then reads the numbers.
+    const order = /Call (\w+(?: and \w+)*),? (?:each )?with the request \\"(.+?)\\"/.exec(results[0] ?? "");
+    const next = order?.[1].split(" and ")[results.length - 1];
+    if (next) {
+      assert(tools.includes(next), `The tracer cannot reach ${next}: ${tools}`);
+      return { call: next, args: { request: order[2] } };
     }
-    return last.includes("dirtGetsIn") ? { say: `TRACER: ${results.join("\n")}` } : { call: "website_trace_pipe", args: {} };
+    return results.at(-1)?.includes("dirtGetsIn") ? { say: `TRACER: ${results.join("\n")}` } : { call: "website_trace_pipe", args: {} };
   }
   if (who !== "other") {
     return results.length ? { say: `${who.toUpperCase()}: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };

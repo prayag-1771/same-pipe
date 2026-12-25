@@ -11,11 +11,11 @@ export function ownFacts(site, day) {
   };
 }
 
-/** The neighbour whose assistant must be asked before the numbers may be used, or null.
+/** The neighbours whose assistants must be asked before the numbers may be used, likeliest pipe first.
  *  While two pipes fit the answers, only a building beside one of them can say what happened there. */
-export function nextToAsk({ place, direct, asked }) {
+export function stillToAsk({ place, direct, asked }) {
   const beside = place.roads.length > 1 ? place.roads.slice(0, 2).map((road) => road.from) : [];
-  return beside.find((id) => direct.includes(id) && !asked.has(id)) ?? null;
+  return beside.filter((id) => direct.includes(id) && !asked.has(id));
 }
 
 /** Where the dirt gets in, for the assistant. Short plain words, so a small model reads them well too. */

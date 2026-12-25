@@ -4,7 +4,7 @@ import { readAnswer } from "../core/answers.js";
 import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
-import { nextToAsk, ownFacts, traceFacts } from "./facts.js";
+import { ownFacts, stillToAsk, traceFacts } from "./facts.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
@@ -137,14 +137,15 @@ export class App {
   }
 
   /** Read every neighbour again and work out where the dirt gets in, for the assistant. While two
-   *  pipes are possible, the page names a neighbour to ask first and keeps the numbers back. */
+   *  pipes are possible, the page names the neighbours to ask first and keeps the numbers back. */
   async tracePipe() {
     await this.ready;
     const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
-    const next = nextToAsk({ place: this.today().place, direct, asked: this.asked });
-    if (next) {
-      this.asked.add(next);
-      return { ok: false, reason: `${this.name(next, "en")} has not been asked yet. Call ${next}_water with the request "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?" After its answer, call website_trace_pipe again for the numbers.` };
+    const next = stillToAsk({ place: this.today().place, direct, asked: this.asked });
+    if (next.length) {
+      next.forEach((id) => this.asked.add(id));
+      const [names, tools] = [next.map((id) => this.name(id, "en")), next.map((id) => `${id}_water`)].map((list) => list.join(" and "));
+      return { ok: false, reason: `${names} ${next.length > 1 ? "have" : "has"} not been asked yet. Call ${tools}${next.length > 1 ? ", each" : ""} with the request "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?" After ${next.length > 1 ? "their answers" : "its answer"}, call website_trace_pipe again for the numbers.` };
     }
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));

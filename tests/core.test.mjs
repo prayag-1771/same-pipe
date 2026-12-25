@@ -5,7 +5,7 @@ import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
 import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
-import { nextToAsk, traceFacts } from "../src/site/facts.js";
+import { stillToAsk, traceFacts } from "../src/site/facts.js";
 import { WORDS } from "../src/site/words.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
@@ -66,12 +66,12 @@ test("the town: finds the stretch before Gulmohar on day 3", () => {
 test("the assistant must ask beside both possible pipes before it gets the numbers", () => {
   const direct = ["vidyalaya", "lakeview", "palm", "greenpark"];
   const place = whereItEnters(follow(TOWN_SITES, 3).trace);
-  assert.equal(nextToAsk({ place, direct, asked: new Set() }), "vidyalaya", "the likelier pipe comes first");
-  assert.equal(nextToAsk({ place, direct, asked: new Set(["vidyalaya"]) }), "palm");
-  assert.equal(nextToAsk({ place, direct, asked: new Set(["vidyalaya", "palm"]) }), null, "nobody is asked twice");
-  assert.equal(nextToAsk({ place, direct: ["saikrupa"], asked: new Set() }), null, "only its own neighbours");
-  assert.equal(nextToAsk({ place: { ...place, roads: place.roads.slice(0, 1) }, direct, asked: new Set() }), null, "one pipe needs no asking");
-  assert.equal(nextToAsk({ place: whereItEnters(follow(TOWN_SITES, 1).trace), direct, asked: new Set() }), null, "one complaint is not enough to ask about");
+  assert.deepEqual(stillToAsk({ place, direct, asked: new Set() }), ["vidyalaya", "palm"], "the likelier pipe comes first");
+  assert.deepEqual(stillToAsk({ place, direct, asked: new Set(["vidyalaya"]) }), ["palm"]);
+  assert.deepEqual(stillToAsk({ place, direct, asked: new Set(["vidyalaya", "palm"]) }), [], "nobody is asked twice");
+  assert.deepEqual(stillToAsk({ place, direct: ["saikrupa"], asked: new Set() }), [], "only its own neighbours");
+  assert.deepEqual(stillToAsk({ place: { ...place, roads: place.roads.slice(0, 1) }, direct, asked: new Set() }), [], "one pipe needs no asking");
+  assert.deepEqual(stillToAsk({ place: whereItEnters(follow(TOWN_SITES, 1).trace), direct, asked: new Set() }), [], "one complaint is not enough to ask about");
 });
 
 test("the assistant gets the place, the counts and who to warn in short words", () => {
