@@ -1,0 +1,36 @@
+// Serves every built site on its own port, only to this computer.
+// Usage: node scripts/serve.mjs [--without lakeview]   (leaves one site down, to try that)
+import { readFile, stat } from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { BUILDINGS } from "../src/town/town.mjs";
+import { localAddress, portOf } from "./ports.mjs";
+
+const DIST = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "dist");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain" };
+const OPEN = /^(water|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
+const without = process.argv.includes("--without") ? process.argv[process.argv.indexOf("--without") + 1] : null;
+
+for (const { id } of BUILDINGS.filter((b) => b.id !== without)) {
+  const root = path.join(DIST, id);
+  http.createServer(async (request, response) => {
+    try {
+      const wanted = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/+/, "") || "index.html";
+      const file = path.join(root, wanted);
+      if (!file.startsWith(root + path.sep) || !(await stat(file)).isFile()) {
+        throw new Error("not found");
+      }
+      const headers = { "content-type": TYPES[path.extname(file)] ? `${TYPES[path.extname(file)]}; charset=utf-8` : path.extname(file) === ".woff2" ? "font/woff2" : "application/octet-stream", "cache-control": "no-store" };
+      if (OPEN.test(wanted)) {
+        headers["access-control-allow-origin"] = "*";
+      }
+      if (wanted === "runtime/sandbox-worker.js") {
+        headers["content-security-policy"] = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
+      }
+      response.writeHead(200, headers).end(await readFile(file));
+    } catch {
+      response.writeHead(404, { "content-type": "text/plain" }).end("Not found");
+    }
+  }).listen(portOf(id), "127.0.0.1", () => console.log(`${id.padEnd(10)} ${localAddress(id)}`));
+}

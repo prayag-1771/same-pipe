@@ -11,11 +11,11 @@ export const TOWN = {
   today: 3,
   lastDay: 5,
   days: [
-    { day: 1, title: "Day 1", what: "One home sees brown water" },
-    { day: 2, title: "Day 2", what: "Two buildings, four homes" },
-    { day: 3, title: "Day 3", what: "Today: the answers join up" },
-    { day: 4, title: "Day 4", what: "The department says it is fixed" },
-    { day: 5, title: "Day 5", what: "The cracked pipe is replaced" },
+    { day: 1, title: "Day 1", what: "One home sees brown water", whatHi: "एक घर में भूरा पानी" },
+    { day: 2, title: "Day 2", what: "Two buildings, four homes", whatHi: "दो इमारतें, चार घर" },
+    { day: 3, title: "Day 3", what: "The answers join up", whatHi: "जवाब आपस में जुड़ते हैं" },
+    { day: 4, title: "Day 4", what: "The department says it is fixed", whatHi: "विभाग ने कहा, ठीक हो गया" },
+    { day: 5, title: "Day 5", what: "The cracked pipe is replaced", whatHi: "टूटी पाइप बदली गई" },
   ],
 };
 

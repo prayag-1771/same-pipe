@@ -1,0 +1,71 @@
+// What the assistant can do on this page. Every action calls the method the page's own
+// buttons call, so the assistant cannot do more than a visitor can.
+import { App } from "./app.js";
+
+const nothing = { type: "object", properties: {}, additionalProperties: false };
+const DAY = { type: "integer", minimum: 1, maximum: 5, description: "Replay day from 1 to 5. Leave it out for the day the page shows." };
+
+export function registerActions(actions) {
+  actions.register({
+    name: "get_water_status",
+    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives, notices about digging, drains or tanks near it, any repair claim, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
+    effect: "read",
+    inputSchema: { type: "object", additionalProperties: false, properties: { day: DAY } },
+    execute: (args) => App.page.waterStatus(args.day),
+  });
+  actions.register({
+    name: "trace_pipe",
+    description: "Read what every building's site publishes and work out where dirt gets into the pipe: the place, how sure it is, which pipes are still possible, and each building's advice. All numbers come from this page's code. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
+    effect: "read",
+    inputSchema: nothing,
+    execute: () => App.page.tracePipe(),
+  });
+  actions.register({
+    name: "report_my_tap",
+    description: "Count the visitor's own tap for the day shown, only when they say how their own water is. A second answer replaces the first. Returns the new counts and advice, or ok false with a reason. Never guess: if they did not say how the water looks or smells, ask. Do not ask for a name, flat or phone number.",
+    effect: "write",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["water"],
+      properties: {
+        water: { type: "string", enum: ["dirty", "clean"], description: "What the visitor said about their own tap." },
+        colour: { type: "string", enum: ["yellow", "brown", "black"], description: "Only if they said it." },
+        smell: { type: "boolean", description: "True only if they said it smells." },
+        ill: { type: "boolean", description: "True only if they said someone at home is ill." },
+      },
+    },
+    execute: (args) => App.page.reportMyTap(args),
+  });
+  actions.register({
+    name: "show_day",
+    description: "Show another day of the replay on the page, only when the visitor asks. Returns that day's advice for this building.",
+    effect: "write",
+    inputSchema: { type: "object", additionalProperties: false, required: ["day"], properties: { day: { ...DAY, description: "Replay day from 1 to 5." } } },
+    execute: (args) => App.page.setDay(args.day),
+  });
+  actions.register({
+    name: "write_message",
+    description: "Write the message for this building's homes, or the letter for the water department, from the page's facts. Changes nothing and sends nothing. Give the text to the visitor word for word.",
+    effect: "read",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["for", "language"],
+      properties: {
+        for: { type: "string", enum: ["homes", "department"], description: "Who will read it." },
+        language: { type: "string", enum: ["en", "hi"], description: "The language of the homes' message. The letter is always in English." },
+      },
+    },
+    execute: async (args) => {
+      await App.page.ready;
+      return App.page.writeMessage(args.for, args.language);
+    },
+  });
+  actions.register({
+    name: "send_to_homes",
+    description: "Send the page's own message to every home in this building. Only when the visitor asks to send it. In the same turn, first call website_get_water_status and pass its advice. The browser asks the visitor to confirm. The wording cannot be changed.",
+    effect: "irreversible",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["expectedAdvice"],
+      properties: { expectedAdvice: { type: "string", enum: ["strong", "careful", "none"], description: "The advice from website_get_water_status in this turn." } },
+    },
+    execute: (args) => App.page.sendToHomes(args),
+  });
+}
