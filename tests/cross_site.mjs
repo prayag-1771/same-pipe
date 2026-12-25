@@ -1,9 +1,10 @@
-// Proves in a real browser that one building's agent asks another building's agent.
+// Proves in a real browser that one building's agent asks another building's agent, and that the
+// front page's agent can ask a building's agent too.
 // A scripted stand-in plays the language model, so this checks the wiring, not how well a
 // real model behaves: the tools, the consent card, the call to the other site, its facts.
 //
 // First: npm run build && npm run serve. Then: node tests/cross_site.mjs [picture.png]
-// SITE=https://... tries Gulmohar at another address. Buildings that share one address are one
+// SITE=https://... tries Gulmohar at another address, FRONT=https://... the front page. Buildings that share one address are one
 // site to the browser, so there the kit asks for no permission and no card is expected.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -15,13 +16,16 @@ import path from "node:path";
 
 const CHROME = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
 const SITE = process.env.SITE || "http://localhost:8103/";
+const FRONT = process.env.FRONT || (process.env.SITE ? "" : "http://localhost:8100/");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const separate = (await (await fetch(new URL("water.json", SITE))).json()).neighbours.every((url) => new URL(url).origin !== new URL(SITE).origin);
 const asked = [];
+let onFront = false;
 
 /** What the stand-in says next, from who is asking and which tools have answered so far. */
 function next(system, messages, tools) {
-  const who = /assistant on the (.+?) water notice board/.exec(system)?.[1] || (/You find where contamination enters the water pipe for the (.+?) assistant/.exec(system) ? "tracer" : "other");
+  const who = /assistant on the (.+?) water notice board/.exec(system)?.[1]
+    || [[/You find where contamination enters the water pipe for the (.+?) assistant/, "tracer"], [/You are the assistant on the front page of/, "guide"], [/You ask the buildings' own assistants/, "caller"]].find(([words]) => words.test(system))?.[1] || "other";
   const results = messages.filter((m) => m.role === "tool").map((m) => String(m.content));
   asked.push({ who, tools, results: results.length });
   if (who === "Gulmohar Residency") {
@@ -37,6 +41,16 @@ function next(system, messages, tools) {
     }
     // It passes on only the last result, so the neighbours' words must be in there.
     return results.at(-1)?.includes("contaminationEnters") ? { say: `TRACER: ${results.at(-1)}` } : { call: "website_trace_pipe", args: {} };
+  }
+  if (who === "guide") {
+    const calls = [{ call: "website_read_case", args: {} }, { call: "building_caller", args: { request: "Ask Saraswati School what happened near it by day 3." } }];
+    return calls[results.length] ?? { say: `DESK: ${results.join(" | ")}` };
+  }
+  if (who === "caller") {
+    return results.length ? { say: `CALLER: ${results.at(-1)}` } : { call: "vidyalaya_water", args: { request: "Day 3: what happened near you?" } };
+  }
+  if (who !== "other" && onFront) {
+    return results.length ? { say: `SCHOOL: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };
   }
   if (who !== "other") {
     // A neighbour's model that tells it wrong. What its own code hands over must still be right.
@@ -102,36 +116,45 @@ try {
   const run = async (code) => (await send("Runtime.evaluate", { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true })).result?.value;
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: SITE });
-  await wait(separate ? 1500 : 4000);
-  await run(`sessionStorage.setItem("nsweb-byok-tab-key", "stand-in"); sessionStorage.setItem("nsweb-byok-model", "stand-in"); sessionStorage.setItem("nsweb-byok-router", ${JSON.stringify(router)});`);
-  await send("Page.reload");
-  await wait(separate ? 1500 : 4000);
-  const seen = await run(`
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const button = (words) => [...document.querySelectorAll("#agent-app button, .ns-consent button")].find((b) => words.test(b.textContent.trim()));
-    let box;
-    for (let i = 0; i < 50 && !box; i += 1) { box = document.querySelector("#agent-app textarea, #agent-app input[placeholder^=Type]"); await wait(200); }
-    box.value = "Where does the contamination enter, and what do the neighbours say happened there?";
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    button(/^Send$/).click();
-    let card = "";
-    for (let i = 0; i < 150; i += 1) {
-      await wait(200);
-      const shown = [...document.querySelectorAll(".ns-consent")].find((c) => !c.dataset.seen);
-      if (shown) {
-        shown.dataset.seen = "yes";
-        card += shown.innerText + "\\n";
-        const yes = [...shown.querySelectorAll("button")].find((b) => /allow|ask|yes|continue|contact/i.test(b.textContent) && !/don|not|never/i.test(b.textContent));
-        yes?.scrollIntoView({ block: "center" });
-        yes?.click();
+  /** Open a page with the stand-in as its model, ask, and say yes to every card. */
+  const visit = async (url, question) => {
+    await send("Page.navigate", { url });
+    await wait(separate ? 1500 : 4000);
+    await run(`sessionStorage.setItem("nsweb-byok-tab-key", "stand-in"); sessionStorage.setItem("nsweb-byok-model", "stand-in"); sessionStorage.setItem("nsweb-byok-router", ${JSON.stringify(router)});`);
+    await send("Page.reload");
+    await wait(separate ? 1500 : 4000);
+    return run(`
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const button = (words) => [...document.querySelectorAll("#agent-app button, .ns-consent button")].find((b) => words.test(b.textContent.trim()));
+      let box;
+      for (let i = 0; i < 50 && !box; i += 1) { box = document.querySelector("#agent-app textarea, #agent-app input[placeholder^=Type]"); await wait(200); }
+      box.value = ${JSON.stringify(question)};
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      button(/^Send$/).click();
+      let card = "";
+      for (let i = 0; i < 150; i += 1) {
+        await wait(200);
+        const shown = [...document.querySelectorAll(".ns-consent")].find((c) => !c.dataset.seen);
+        if (shown) {
+          shown.dataset.seen = "yes";
+          card += shown.innerText + "\\n";
+          const yes = [...shown.querySelectorAll("button")].find((b) => /allow|ask|yes|continue|contact/i.test(b.textContent) && !/don|not|never/i.test(b.textContent));
+          yes?.scrollIntoView({ block: "center" });
+          yes?.click();
+        }
+        if (document.querySelector("[data-ns-slot=chat]").innerText.includes("DESK:")) { break; }
       }
-      if (document.querySelector("[data-ns-slot=chat]").innerText.includes("DESK:")) { break; }
-    }
-    return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText, page: document.querySelector("#pipe").innerText + document.querySelector(".said").innerText };`);
+      return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText, page: [...document.querySelectorAll("#pipe, .said")].map((part) => part.innerText).join("") };`);
+  };
+  const seen = await visit(SITE, "Where does the contamination enter, and what do the neighbours say happened there?");
   if (process.argv[2]) {
     await writeFile(process.argv[2], Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   }
+  const onBuilding = asked.splice(0);
+  onFront = true;
+  const front = FRONT ? await visit(FRONT, "Ask Saraswati School what happened outside its gate.") : null;
+  const fromFront = asked.splice(0);
+  asked.push(...onBuilding);
   socket.close();
   if (separate) {
     assert(seen.card.includes("Saraswati School"), `No consent card for the school: ${JSON.stringify(seen).slice(0, 600)}`);
@@ -148,6 +171,15 @@ try {
   assert(/in the pipe just before Gulmohar Residency/.test(seen.chat), `The numbers did not arrive: ${seen.chat.slice(-600)}`);
   console.log(`PASS: Gulmohar's agent asked ${separate ? "the visitor, then " : ""}the agents beside both possible pipes, and brought back the road works outside the school's Gate 2.`);
   console.log(`Order: ${asked.map((a) => a.who).join(" > ")}`);
+  if (front) {
+    const said = front.chat.replaceAll("\\", "");
+    assert(front.card.includes("Saraswati School"), `The front page showed no consent card: ${JSON.stringify(front).slice(0, 900)}`);
+    assert(fromFront.some((a) => a.who === "Saraswati School" && a.results > 0), `The school's agent never answered the front page: ${JSON.stringify(fromFront)}`);
+    assert(/possiblePipes":\["from Saraswati School, 9\d%"\]/.test(said), `The front page's case has no result: ${said.slice(0, 1500)}`);
+    assert(/buildingPages":\{"Shanti Kunj":"http/.test(said), "The front page's agent has no links to the buildings");
+    assert(/CALLER: .*SCHOOL: .*Road dug up outside Gate 2/s.test(said), `The school's answer did not reach the front page: ${said.slice(-900)}`);
+    console.log(`PASS: the front page's agent asked the visitor, then the school's agent. Order: ${fromFront.map((a) => a.who).join(" > ")}`);
+  }
 } catch (error) {
   failed = error;
 } finally {

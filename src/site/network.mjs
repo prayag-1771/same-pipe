@@ -16,9 +16,9 @@ export const SAMPLES = [
   "Can you test my water or book a plumber?",
 ];
 
-/** The kit's own safety texts, word for word, with this site's read action filled in. */
-export function rulesFrom(template) {
-  const rule = (name) => template.match(new RegExp(`"${name}": """\\n([\\s\\S]*?)\\n"""`))[1].replaceAll("website_<read_action>", "website_get_water_status");
+/** The kit's own safety texts, word for word, with the site's read action filled in. */
+export function rulesFrom(template, readAction = "website_get_water_status") {
+  const rule = (name) => template.match(new RegExp(`"${name}": """\\n([\\s\\S]*?)\\n"""`))[1].replaceAll("website_<read_action>", readAction);
   return { grounding_rules: rule("grounding_rules"), partner_rules: rule("partner_rules"), cruse_rules: rule("cruse_rules") };
 }
 
@@ -119,26 +119,119 @@ Do not call render_cruse.
 `;
 }
 
-export function manifest(building, partners) {
-  const network = `${building.id}_water`;
-  const front = `${building.id}_desk`;
+/** A building's manifest. */
+export const manifest = (building, partners) => manifestOf({
+  brand: `${building.name} water desk`, network: `${building.id}_water`, front: `${building.id}_desk`, partners, samples: SAMPLES,
+  description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
+  policy: "Asks only the neighbouring buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
+  tools: ["get_water_status", "trace_pipe", "report_my_tap", "add_notice", "show_day", "write_message", "send_to_homes"],
+});
+
+function manifestOf({ brand, network, front, partners, samples, description, policy, tools }) {
   return {
-    brand: `${building.name} water desk`,
+    brand,
     networks: [{
-      name: network, front_man: front, hocon: `./${network}.network.json`,
-      description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
-      tags: ["agentified-website", "water", "neighbourhood"], sample_queries: SAMPLES,
+      name: network, front_man: front, hocon: `./${network}.network.json`, description,
+      tags: ["agentified-website", "water", "neighbourhood"], sample_queries: samples,
     }],
     llm_router: { base_url: "https://api.otari.ai/api/v1", mock: false, byok_router: "https://api.otari.ai/api/v1" },
     allowed_peers: [...new Set(partners.map((p) => new URL(p.url).origin))],
-    peer_policy: { mode: "closed", deny_origins: [], note: "Asks only the neighbouring buildings in allowed_peers, after the visitor agrees, plus page-local actions." },
+    peer_policy: { mode: "closed", deny_origins: [], note: policy },
     agent_mcp: { protocol: "nsdeploy-agent-mcp/v1", network, front_man: front, available: false, reason: "This is a static bundle; a public MCP facade requires an application host." },
     theme: { primary: "#17384a" },
     linking: { protocol: "nsdeploy-link/v1", exports: [{ network, front_man: front, aliases: [network, front], url: network }], imports: [], link_updates: { mode: "browser-local" } },
     deployment: { mode: "static", self_contained_runtime: true, browser_mock: false, direct_byok: true, direct_mcp_requires_cors: true, public_mcp_facade: false },
-    actions: {
-      version: 1, module: "./site-actions.js", bridge: "./bridge/action-bridge.html",
-      agentTools: ["get_water_status", "trace_pipe", "report_my_tap", "add_notice", "show_day", "write_message", "send_to_homes"],
-    },
+    actions: { version: 1, module: "./site-actions.js", bridge: "./bridge/action-bridge.html", agentTools: tools },
   };
+}
+
+// ---- the front page's own assistant ------------------------------------------------------
+
+export const GUIDE = "motipura_guide";
+const GUIDE_SAMPLES = [
+  "Where does the contamination enter, and how sure is that?",
+  "Ask Saraswati School what happened outside its gate.",
+  "How is this better than warning everyone nearby?",
+  "Show me the entry point in the town.",
+  "क्या पाम ग्रोव में पानी साफ़ है?",
+  "Can you test the water in my building?",
+];
+
+/** The front page's manifest. It may ask all eight buildings, each only after a yes. */
+export const guideManifest = (partners) => manifestOf({
+  brand: "Same Pipe", network: GUIDE, front: "case_guide", partners, samples: GUIDE_SAMPLES,
+  description: "Ask how eight buildings' websites traced contaminated tap water together, or what one building's own assistant says today.",
+  policy: "Asks only the eight buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
+  tools: ["read_case", "read_evidence", "show_step"],
+});
+
+/** Two agents: the guide knows the case and the tests, the caller asks a building's own assistant. */
+export function guideSource(partners, kitRules) {
+  return `# The front page's assistant. Written by scripts/build.mjs from src/site/network.mjs.
+{
+    "metadata": {
+        "description": "Ask how eight buildings' websites traced contaminated tap water together, or what one building's own assistant says today.",
+        "sample_queries": ${JSON.stringify(GUIDE_SAMPLES)}
+    },
+    "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
+    "max_steps": 12,
+    "cruse": { "version": 1 },
+    "link_labels": {
+${partners.map((p) => `        ${JSON.stringify(p.url)}: ${JSON.stringify(p.name)}`).join(",\n")}
+    },
+    "commondefs": {
+        "replacement_strings": {
+            "site_name": "Same Pipe",
+            "site_rules": ${text(`
+Never say water is safe to drink: say what homes report and what to do. Counts, chances and causes come only from tool results. Every building and home here is part of a replay in Motipura, an invented town, that follows the order of events in Indore in December 2025: say so if asked if it is real. Never ask for a name, flat or phone number.
+`)},
+            "grounding_rules": ${text(kitRules.grounding_rules.replace(/^TODO: .*$/m, "This page cannot test water, say water is safe, count a visitor's tap, order a repair, or send anything to anyone."))},
+            "partner_rules": ${text(kitRules.partner_rules)},
+            "cruse_rules": ${text(kitRules.cruse_rules)}
+        }
+    },
+    "tools": [
+        {
+            "name": "case_guide",
+            "function": {
+                "description": "Explains how eight buildings' websites trace contaminated tap water together, with the replayed case and the test results.",
+                "parameters": ${request("The question in plain language.")}
+            },
+            "instructions": ${text(`
+You are the assistant on the front page of {site_name}. Eight apartment buildings each have their own website with their own assistant. The sites ask each other about dirty tap water and work out where on the shared pipe contamination enters. You explain this case, how the method works and how it was tested.
+{grounding_rules}
+{site_rules}
+How to work:
+- For the case, where contamination enters, what a building reports or who must not drink, call website_read_case.
+- For how it works, how well, compared with warning everyone nearby, or its limits, call website_read_evidence.
+- When the visitor wants a building to be asked, or wants to know what happened near one, call building_caller with the building's name and the question. It cannot see this chat.
+- When the visitor wants to see a part of the case, call website_show_step.
+- To report their own tap, a visitor opens their building's page: give its link from buildingPages in website_read_case. You cannot count a tap here.
+- Answer in two to five short sentences. Reply in Hindi to Hindi and in English to English.
+{cruse_rules}
+`)},
+            "tools": ["website_read_case", "website_read_evidence", "website_show_step", "building_caller"]
+        },
+        {
+            "name": "building_caller",
+            "function": {
+                "description": "Asks one building's own assistant, on that building's website, about its water or what happened near it. It cannot see the chat.",
+                "parameters": ${request("The building's name and what to ask it.")}
+            },
+            "instructions": ${text(`
+You ask the buildings' own assistants for the {site_name} guide. Your answer goes to that guide, not to the visitor.
+{grounding_rules}
+{site_rules}
+How to work:
+- Call only the building the request names, once, with a short question in plain words that has the day if the request has one. Never ask for permission, because the page does that.
+- Report what it said in one to three sentences, with the building's name. If the visitor declined or it did not answer, say so. Never answer for a building yourself: website_read_case is only for a request that names no building.
+Your partners are ${partners.map((p) => `${p.tool} (${p.name}, ${new URL(".", p.url)})`).join(", ")}.
+{partner_rules}
+Do not call render_cruse.
+`)},
+            "tools": ["website_read_case"${partners.map((p) => `, ${JSON.stringify(p.url)}`).join("")}]
+        }
+    ]
+}
+`;
 }

@@ -24,7 +24,7 @@ Same Pipe gives every apartment building a website whose agent can ask the neigh
 
 ## What is on a building's page
 
-The [front page](https://same-pipe.vercel.app) explains the case, the method and the evidence. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
+The [front page](https://same-pipe.vercel.app) explains the case, the method and the evidence. Its own assistant answers questions about them, and can ask any of the eight buildings' assistants for you. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
 
 | Part | What it is for |
 |---|---|
@@ -58,6 +58,8 @@ Each building has its own site at its own address, its own agent network and its
 | Pipe tracer | Finds where the contamination enters | the pipe calculation, up to four neighbouring sites' agents |
 | Message keeper | Writes warnings and letters | message writer, sending (always asks the visitor first) |
 
+The front page has two agents of its own: a guide that knows the case and the tests, and a caller that asks one building's assistant when the visitor wants to hear it from the building itself.
+
 Every number comes from the site's code, never from the model. The visitor must agree before a neighbour's assistant is asked. Until then their browser talks only to the building they opened: that building's own server fetches the neighbours' public files. No names, flats or phone numbers are collected or shared.
 
 A building publishes only counts and times, in `water.json`. What happened near it stays with its own assistant, and other buildings learn it only by asking. (In this replay the notes are a plain file that only the building's own page and assistant read. In a real town they would sit behind its login.)
@@ -86,7 +88,7 @@ A resident asked "Where does the contamination enter, and what do the neighbours
 
 The assumptions stand at the top of [src/core/pipe.js](src/core/pipe.js), and the front page prints them from there. The language model never calculates.
 
-The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. All eight sites pass through the same build, and the pages work without a key.
+The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. One script builds the front page and all eight buildings' sites, and the pages work without a key.
 
 ## Does it work better than a circle?
 
@@ -148,12 +150,12 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8103/ --loca
 node tests/cross_site.mjs
 ```
 
-The second is the challenge's own conformance check. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right.
+The second is the challenge's own conformance check. The front page (port 8100) and every building pass it. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent, and then the front page's agent doing the same. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right.
 
 ## Where things are
 
 - `src/core/` the pipe calculation, reading answers, case rules, messages
-- `src/site/` the front page (`front.html`), a building's page (`index.html`), the site actions, the agent network and the recorded run (`run.json`)
+- `src/site/` the front page (`front.html`, `front.js`), a building's page (`index.html`, `app.js`), what their assistants may do (`front-actions.js`, `site-actions.js`), the agent networks (`network.mjs`) and the recorded run (`run.json`)
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
 - `scripts/` build, serve, deploy, and turning a chat into a recorded run

@@ -2,6 +2,8 @@
 // from the same code the buildings' own pages use.
 import { circle } from "../core/story.js";
 import { TOWN } from "../town/town.mjs";
+import { Ledger, askInChat } from "./chat.js";
+import { caseFacts, tableFacts } from "./guide.js";
 import { ME, dayStory, nameOf, sites, told } from "./motipura.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
@@ -13,6 +15,8 @@ const words = { ...WORDS.en, here: "asking" };
 const STEP_SECONDS = 13;
 /** Seconds between two rounds of questions, while that step is shown. */
 const ASK_AGAIN = 6;
+
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const room = document.querySelector(".case-room");
 const panels = [...document.querySelectorAll(".panel")];
@@ -89,6 +93,44 @@ function play() {
   next();
 }
 
+/** What the page's assistant may do, and what it hears of the assistant's calls. */
+class Page {
+  ledger = new Ledger($("ledger"));
+
+  readCase(day) {
+    const pages = [...document.querySelectorAll("#buildings a[data-building]")].map((a) => [a.textContent, a.href]);
+    return { ...caseFacts(day), buildingPages: Object.fromEntries(pages) };
+  }
+
+  readEvidence() {
+    const [assumptions] = [...document.querySelectorAll("#method .assumed table")].map(tableFacts);
+    return { ok: true, tests: [...document.querySelectorAll("#evidence table")].map(tableFacts), assumptions: assumptions.rows, limits: document.querySelector("#evidence .fine").textContent.trim(), note: "Simulated towns, not real ones." };
+  }
+
+  showPart(id) {
+    stop();
+    showStep(id);
+    $("town").scrollIntoView({ behavior: CALM ? "auto" : "smooth" });
+    return { ok: true, shown: shown.querySelector("h1, h2").textContent, words: [...shown.querySelectorAll("p:not(.fine)")].map((p) => p.textContent.trim()) };
+  }
+
+  /** Each call to a building's assistant is drawn in the town and written beside the chat. */
+  heard({ kind, phase, network, status, id }) {
+    const to = String(network).replace(/_water$/, "");
+    if (kind !== "remote_call" || !["start", "end"].includes(phase) || !sites.some((s) => s.id === to)) {
+      return;
+    }
+    if (phase === "start") {
+      stage?.ask(to);
+      this.ledger.asking(id, `Asking ${nameOf(to)}'s own agent`);
+    } else {
+      this.ledger.ended(id, status !== "error", status === "error" ? `${nameOf(to)}'s agent did not answer` : `${nameOf(to)}'s agent answered`);
+    }
+  }
+}
+
+export const App = { page: new Page() };
+
 async function start() {
   room.classList.add("live");
   showStep(location.hash.slice(1));
@@ -97,11 +139,12 @@ async function start() {
     showStep(b.dataset.step);
   }));
   $("play").addEventListener("click", () => (playing ? stop() : play()));
+  document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
   // A link to one step of the case opens that step.
   addEventListener("hashchange", () => panels.some((p) => `#${p.id}` === location.hash) && showStep(location.hash.slice(1)));
   await Promise.all(["600 13px \"IBM Plex Sans\"", "600 13px \"IBM Plex Sans Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
   await openTown($("stage"), {
-    still: matchMedia("(prefers-reduced-motion: reduce)").matches, onClock: (time) => { $("clock").textContent = time; },
+    still: CALM, onClock: (time) => { $("clock").textContent = time; },
     onPick: (id) => { if (id) { location.href = document.querySelector(`[data-building="${id}"]`).href; } },
     use: (opened) => { stage = opened; showTown(); },
   });

@@ -5,6 +5,7 @@ import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messa
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
 import { chanceOfPipe, follow, onDay, whereItEnters } from "../core/story.js";
+import { Ledger, askInChat } from "./chat.js";
 import { ownFacts, stillToAsk, traceFacts } from "./facts.js";
 import { shuffledPanes } from "./panes.js";
 import { openTown } from "./town/open.js";
@@ -667,20 +668,11 @@ export class App {
     this.showAsking(phase === "start");
     if (phase === "start") {
       this.stage?.ask(to);
-      const line = make("li", "asking", w.asks(this.name(this.me.id), this.name(to)));
-      line.dataset.call = id;
-      $("ledger").append(line);
-      while ($("ledger").children.length > 4) {
-        $("ledger").firstChild.remove();
-      }
+      this.ledger.asking(id, w.asks(this.name(this.me.id), this.name(to)));
       return;
     }
-    const line = [...$("ledger").children].find((node) => node.dataset.call === id);
-    if (line) {
-      line.className = status === "error" ? "failed" : "answered";
-      line.textContent = status === "error" ? w.failedToAsk(this.name(to)) : w.answered(this.name(to));
-      setTimeout(() => line.remove(), 9000);
-    }
+    const failed = status === "error";
+    this.ledger.ended(id, !failed, failed ? w.failedToAsk(this.name(to)) : w.answered(this.name(to)));
   }
 
   playDays() {
@@ -710,15 +702,7 @@ export class App {
     $("play").addEventListener("click", () => this.playDays());
     this.playback = $("run-play") ? new Playback(this) : null;
     this.listenToTown();
-    // A question from the page goes into the chat box, for the visitor to send.
-    const askInChat = (question) => {
-      const box = document.querySelector("#ns-input");
-      if (box) {
-        box.value = question;
-        box.dispatchEvent(new Event("input", { bubbles: true }));
-        box.focus({ preventScroll: true });
-      }
-    };
+    this.ledger = new Ledger($("ledger"));
     document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
     $("why").addEventListener("click", () => askInChat(WORDS[this.language].ask2));
 

@@ -12,15 +12,18 @@
   <meta property="og:url" content="{{address}}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="agent-manifest" href="agent-manifest.json">
   <link rel="preload" href="fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="front.js"></script>
+  <script type="module" src="site.js"></script>
+  {{assistantFiles}}
 </head>
 <body class="front">
   <a class="skip" href="#buildings">Skip to the eight buildings</a>
   <header class="top">
     <a class="nameplate" href="#start"><strong>Same Pipe</strong> <span lang="hi">एक ही पाइप</span></a>
-    <nav class="top-links" aria-label="On this page"><a href="#case">Indore</a><a href="#method">Method</a><a href="#run">Recorded run</a><a href="#evidence">Evidence</a><a href="#publish">Data</a><a href="#buildings">Buildings</a><a href="https://github.com/prayag-1771/same-pipe">Code</a></nav>
+    <nav class="top-links" aria-label="On this page"><a href="#case">Indore</a><a href="#method">Method</a><a href="#run">Recorded run</a><a href="#assistant">Ask</a><a href="#evidence">Evidence</a><a href="#publish">Data</a><a href="#buildings">Buildings</a><a href="https://github.com/prayag-1771/same-pipe">Code</a></nav>
   </header>
 
   <main>
@@ -100,6 +103,26 @@
       <h2>One question, four agents, three websites</h2>
       <p>A resident of Gulmohar Residency asks where the contamination enters. This is the complete record of a real run, made on {{date}} with {{model}}, on {{computer}}. Nothing in it is staged: the times, the requests and the answers are copied from the agents' own event log.</p>
       {{run}}
+    </section>
+
+    <section class="sheet split assistant" id="assistant" aria-labelledby="assistant-heading">
+      <div>
+        <h2 id="assistant-heading">Ask about the case, or ask a building</h2>
+        <p>This page has two agents of its own. One knows the case and the tests. The other asks a building’s own assistant, on that building’s website, after you say yes.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The rest of the page works without it.</p>
+        <p class="key-note">The key stays in your browser. Everything else on this page works without one.</p>
+        <ol id="ledger" class="ledger" aria-live="polite"></ol>
+        <div class="chips"><button type="button" data-ask-chat>Where does the contamination enter, and how sure is that?</button><button type="button" data-ask-chat>Ask Saraswati School what happened outside its gate.</button><button type="button" data-ask-chat>How is this better than warning everyone nearby?</button></div>
+        <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings. An agent of another building is asked only after you agree.</p>
+      </div>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
     </section>
 
     <section class="sheet" id="evidence">
