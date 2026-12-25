@@ -7,6 +7,7 @@ import { circle, follow, onDay, whereItEnters } from "../core/story.js";
 import { checkedSite } from "../core/neighbours.js";
 import { waterFile } from "../town/publish.mjs";
 import { BUILDINGS, TOWN } from "../town/town.mjs";
+import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
 
@@ -45,11 +46,7 @@ function fillWords() {
 async function start() {
   fillWords();
   await Promise.all(["700 48px \"Anek Latin\"", "700 48px \"Anek Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
-  const { Stage } = await import("./town/stage.js");
-  const stage = new Stage($("stage"), {
-    still: calm, onClock: (time) => { $("clock").textContent = time; },
-    onPick: (id) => { const link = document.querySelector(`[data-building="${id}"]`); if (link) { location.href = link.href; } },
-  });
+  let stage = null;
   let shown = null;
   const show = (section) => {
     if (section === shown) {
@@ -66,7 +63,11 @@ async function start() {
   };
   const sections = [...document.querySelectorAll("[data-look]")];
   const middle = () => sections.findLast((s) => s.getBoundingClientRect().top < innerHeight * 0.55) ?? sections[0];
-  show(middle());
+  await openTown($("stage"), {
+    still: calm, onClock: (time) => { $("clock").textContent = time; },
+    onPick: (id) => { const link = document.querySelector(`[data-building="${id}"]`); if (link) { location.href = link.href; } },
+    use: (opened) => { stage = opened; shown = null; show(middle()); },
+  });
   gsap.registerPlugin(ScrollTrigger);
   sections.forEach((section) => ScrollTrigger.create({ trigger: section, start: "top 55%", end: "bottom 55%", onToggle: () => show(middle()) }));
   // The long pipe between the words and the town fills as the story goes on.

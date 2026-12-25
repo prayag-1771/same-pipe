@@ -77,6 +77,14 @@ html:lang(hi) .sign h2 { line-height: 1.12; font-size: clamp(36px, min(4.7vw, 9s
 .stage-track { position: absolute; inset: 0; }
 .stage { position: sticky; top: 0; height: 100svh; overflow: hidden; background: radial-gradient(58% 62% at 71% 44%, #4590e6 0, #2467c8 48%, var(--blue) 100%); }
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+/* The same town as a drawing, where 3D would be too slow. */
+.town-drawing { position: absolute; inset: 0; width: 100%; height: 100%; } .town-drawing [data-id] { cursor: pointer; } .town-drawing text { font-family: var(--text); font-weight: 720; fill: #fff; text-anchor: middle; }
+.town-drawing.ready > g, .town-drawing.ready + .town-labels .plate-label { transition: transform 1s cubic-bezier(.6, 0, .2, 1), opacity .35s; }
+.way { fill: none; stroke-linecap: round; stroke-linejoin: round; } .run { stroke: rgba(255, 255, 255, .62); stroke-width: .2; stroke-dasharray: .5 1.6; } .running .run { animation: run .9s linear infinite; }
+.circle { fill: rgba(229, 48, 28, .22); stroke: #e5301c; stroke-width: .34; } .pin { fill: #e5301c; stroke: #fff; stroke-width: .1; } .wave { fill: none; stroke: #e5301c; stroke-width: .22; opacity: .75; } .wave.second { opacity: 0; }
+.running .wave { transform-box: fill-box; transform-origin: center; animation: ripple 2s linear infinite; } .running .second { animation-delay: 1s; }
+.arc { fill: none; stroke: #d9f5ff; stroke-width: .24; stroke-linecap: round; stroke-dasharray: 1; animation: arc-out 1s ease-in-out both, arc-gone .7s 1.5s both; } .ping .glass { animation: glow .5s ease-in-out 3 alternate; }
+@keyframes run { to { stroke-dashoffset: -2.1; } } @keyframes ripple { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.5); opacity: 0; } } @keyframes arc-out { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes arc-gone { to { opacity: 0; } } @keyframes glow { to { fill: #fff; } }
 /* While the camera flies, the town keeps to its own window, so the words stay readable. */
 @media (min-width: 1000px) { .stage > canvas, .town-labels { clip-path: inset(0 0 0 0 round 0); transition: clip-path .9s cubic-bezier(.7, 0, .2, 1); } .flying .stage > canvas, .flying .town-labels { clip-path: inset(88px var(--gutter) calc(var(--days) + 2px) calc(var(--panel) + 2%) round 20px); } .flying .stage-tools { opacity: 0; } }
 .town-window { position: absolute; left: calc(var(--panel) + 1.5%); right: 2%; top: 74px; bottom: calc(var(--days) - 14px); }
@@ -187,7 +195,7 @@ footer { position: relative; z-index: 3; padding: 44px var(--gutter) 56px; backg
   .stage-track { display: contents; }
   .stage { z-index: 2; height: 47svh; min-height: 300px; box-shadow: 0 14px 22px -16px rgba(3, 16, 52, .8); background: radial-gradient(70% 70% at 50% 50%, #4590e6 0, #2467c8 55%, var(--blue) 100%); }
   .town-window { left: 3%; right: 3%; top: 30px; bottom: 8px; }
-  .clock { left: 10px; right: auto; top: 10px; padding: 7px 11px 4px; text-align: left; font-size: 14px; } .clock b { font-size: 26px; }
+  .clock { right: 10px; top: 10px; padding: 7px 11px 4px; font-size: 14px; } .clock b { font-size: 26px; }
   .homes { display: none; }
   .stage-tools { left: var(--gutter); bottom: 10px; } .stage-tools .button { min-height: 44px; padding: 6px 14px; font-size: 16px; }
   .ledger { left: 12px; right: 12px; top: 10px; bottom: auto; } .house-card { right: 10px; bottom: 10px; max-height: calc(100% - 20px); overflow: auto; }

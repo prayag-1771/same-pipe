@@ -4,19 +4,14 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { seeded } from "../../core/pipe.js";
-import { TRENCH } from "./plan.js";
+import { PAINT } from "./paint.js";
+import { BASE, TRENCH, treeSpots } from "./plan.js";
 
 export const FLOOR = -1.42;
 const BLOCK = 3.6;
 const REACH = 2.6;
 const MASK_SCALE = 14;
 const PAINT_SCALE = 32;
-const BASE = 0.55;
-
-export const PAINT = {
-  clean: 0x14aef0, dirty: 0xb96a10, quiet: 0xb4c0cd, wall: 0xfbfbf8, slab: 0xe6eaee, plinth: 0xcfd6dd, dark: 0x1d2733, steel: 0x8fa3b8,
-  leaf: [0x2c8a58, 0x3fa46b, 0x237349], trunk: 0x74482c, soil: 0xa5472a, alarm: 0xe5301c, cone: 0xf26a1b, tower: 0xf7fafc, band: 0x1b5fc4,
-};
 /** Layers of the ground: how deep each starts, and its colours at the top and the bottom. */
 const LAYERS = [[0, "#66717e", "#59636f"], [0.13, "#d2ab7f", "#bd8f62"], [0.34, "#b5502e", "#6d2c19"]];
 
@@ -321,14 +316,6 @@ function cliffs(block) {
   return shape;
 }
 
-/** True when a spot is on the block, at least `room` from its edge. */
-export function onBlock(block, x, z, room = 0) {
-  return block.every((a, i) => {
-    const b = block[(i + 1) % block.length];
-    return ((b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x)) / Math.hypot(b.x - a.x, b.z - a.z) >= room;
-  });
-}
-
 /**
  * The block of earth with its streets. `ways` are the trenches: {points, start, half, street}.
  * Returns {group, uniforms, gapAt}; raising uniforms.uOpen digs the streets open.
@@ -506,21 +493,7 @@ export function tower(town, material) {
 
 /** Trees wherever there is room: round ones, and tall ashoka trees along the plots. */
 export function trees(plan, gapAt) {
-  const random = seeded(31);
-  const spots = [];
-  const { left, right, back, front } = plan.edge;
-  for (let i = 0; i < 2600 && spots.length < 84; i += 1) {
-    const x = left + 1 + random() * (right - left - 2);
-    const z = back + 1 + random() * (front - back - 2);
-    const tall = random() < 0.34;
-    const size = 0.62 + random() * 0.5;
-    const clear = plan.houses.every((h) => Math.abs(x - h.x) > h.w / 2 + 1 + (h.kind === "school" ? 3.8 : 0) || Math.abs(z - h.z) > h.d / 2 + 1);
-    const seen = plan.houses.every((h) => Math.abs(x - h.x) > h.w / 2 + 0.4 || z < h.z || z > h.z + 6);
-    const apart = spots.every((s) => Math.hypot(s.x - x, s.z - z) > 0.95 * (s.size + size));
-    if (onBlock(plan.block, x, z, 1.1) && clear && seen && apart && gapAt(x, z) > 2.45 && Math.hypot(x - plan.tank.x, z - plan.tank.z) > 2.9) {
-      spots.push({ x, z, tall, size, turn: random() * 6 });
-    }
-  }
+  const spots = treeSpots(plan, gapAt);
   const crown = new THREE.IcosahedronGeometry(1, 3);
   const bumps = crown.attributes.position;
   const v = new THREE.Vector3();

@@ -3,13 +3,18 @@
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { shuffledPanes } from "../panes.js";
-import { PAINT, dig, ground, house, painted, tower, trees, underShadow, valves } from "./model.js";
-import { METRES, TRENCH, halfway, layTown, measure, route } from "./plan.js";
+import { dig, ground, house, painted, tower, trees, underShadow, valves } from "./model.js";
+import { PAINT, SPARE_COLOURS } from "./paint.js";
+import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
+import { Plates, freeSpace } from "./plates.js";
 import { PIPE_Y, tubes, waterMaterial } from "./water.js";
 
 const FOV = 24;
 const FAR_BEHIND = -8;
-const SPARE_COLOURS = ["#1f6f5c", "#8a3b12", "#1d4e89", "#7a4b9a", "#a4581a", "#2f6f3e"];
+/** Seconds of drawing to watch before judging the speed, and the frames a second that are too few. */
+const WATCH = 2.2;
+const ROUGH = 24;
+const STUCK = 9;
 const ease = "power3.inOut";
 const radians = THREE.MathUtils.degToRad;
 
@@ -44,12 +49,16 @@ const smooth = (a, b, x) => {
 };
 
 export class Stage {
+  /** Whether it can fly along the pipe. */
+  flies = true;
+
   /**
    * `holder` is the box to fill; `.town-window` inside it marks where the town should sit.
    * With `still`, nothing moves by itself: each change is drawn once, finished.
+   * `onSlow` is called when the computer cannot keep up, even with fewer dots.
    */
-  constructor(holder, { still = false, onPick = () => {}, onClock = () => {} } = {}) {
-    Object.assign(this, { holder, still, onPick, onClock });
+  constructor(holder, { still = false, onPick = () => {}, onClock = () => {}, onSlow = () => {} } = {}) {
+    Object.assign(this, { holder, still, onPick, onClock, onSlow });
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -57,10 +66,8 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute("aria-hidden", "true");
-    this.labels = document.createElement("div");
-    this.labels.className = "town-labels";
-    this.labels.setAttribute("aria-hidden", "true");
-    holder.prepend(this.canvas, this.labels);
+    holder.prepend(this.canvas);
+    this.plates = new Plates(this.canvas);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6f8fc8, 1.55));
@@ -80,7 +87,8 @@ export class Stage {
     this.frame = 0;
     this.moving = 0;
     this.arcs = new Set();
-    this.plates = new Map();
+    this.sharp = 1;
+    this.stuck = 0;
     this.seen = true;
     this.listen();
     this.step = (time, gone) => this.tick(gone / 1000);
@@ -170,17 +178,16 @@ export class Stage {
     this.sun.shadow.camera.updateProjectionMatrix();
     this.ring = null;
     this.maybe = null;
-    this.layPlates(view);
+    this.plates.lay(view);
   }
 
   /** Put the day's answers into the windows, the water and the dig. */
   fill() {
     const { view, plan } = this;
-    const { place, feeders } = view;
+    const { place } = view;
     const site = Object.fromEntries(view.buildings.map((b) => [b.id, b]));
-    const chance = (id) => (id === "main" || place.kind === "none" ? 0 : site[id]?.chance ?? 0);
     const inTank = (id) => place.kind === "tank" && place.before === id;
-    const street = (id) => (inTank(id) ? chance(feeders[id]?.from) : chance(id));
+    const street = streetDirt(view);
     const down = (points) => points.map((p) => flat(p, PIPE_Y));
     const { tank } = plan;
     const bad = place.kind === "pipe" ? plan.pipes.find((p) => p.id === place.before) : null;
@@ -416,7 +423,7 @@ export class Stage {
   aim(name) {
     const around = (p, x, up, z, low = -1.4) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(p.x + (i & 1 ? x : -x), i & 2 ? up : low, p.z + (i & 4 ? z : -z)));
     const me = this.houses.get(this.view.me);
-    const narrow = this.free().w < 520;
+    const narrow = freeSpace(this.holder).w < 520;
     if (name === "leak" && this.leak) {
       const tank = this.view.place.kind === "tank";
       const pitch = tank ? 32 : 46;
@@ -447,20 +454,13 @@ export class Stage {
     return turns.reduce((best, yaw) => (blocked(yaw) < blocked(best) ? yaw : best));
   }
 
-  /** The part of the picture the town may use, from the page's own layout. */
-  free() {
-    const box = this.holder.getBoundingClientRect();
-    const mark = this.holder.querySelector(".town-window")?.getBoundingClientRect() ?? box;
-    return { x: mark.left - box.left + mark.width / 2, y: mark.top - box.top + mark.height / 2, w: Math.max(80, mark.width), h: Math.max(80, mark.height), full: box };
-  }
-
   look(name, seconds = 1.7) {
     this.looking = name;
     if (!this.plan) {
       return;
     }
     const { points, yaw, pitch } = this.aim(name);
-    const free = this.free();
+    const free = freeSpace(this.holder);
     const middle = new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3());
     const [a, b] = [radians(yaw), radians(pitch)];
     const back = new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
@@ -513,7 +513,7 @@ export class Stage {
     this.troubleShown = false;
     this.water.pit = 0;
     this.water.front = FAR_BEHIND;
-    const free = this.free();
+    const free = freeSpace(this.holder);
     const zoom = free.w < 520 ? 1.25 : 1;
     const soft = { x: this.plan.tank.x, z: this.plan.tank.z };
     const leakAt = this.view.place.kind === "pipe" && this.leak ? along[points.findIndex((p) => Math.hypot(p.x - this.leak.x, p.z - this.leak.z) < 0.4)] ?? null : null;
@@ -538,74 +538,15 @@ export class Stage {
 
   // ---- plates over the model ------------------------------------------------------------------------
 
-  layPlates(view) {
-    this.labels.replaceChildren();
-    this.plates.clear();
-    const plate = (key, kind) => {
-      const node = document.createElement("div");
-      node.className = `plate-label ${kind}`;
-      this.labels.append(node);
-      this.plates.set(key, { node, at: new THREE.Vector3(), kind });
-    };
-    // The first ones keep their place when two would cover each other.
-    plate("leak", "leak");
-    plate("maybe", "maybe");
-    plate("ring", "ring");
-    view.buildings.forEach((b) => plate(b.id, b.id === view.me ? "building me" : "building"));
-  }
-
   writePlates() {
-    const { view } = this;
-    const put = (key, text, at) => {
-      const p = this.plates.get(key);
-      if (p.text !== text) {
-        p.node.textContent = text;
-        p.text = text;
-        p.size = null;
-      }
-      p.shown = Boolean(at);
-      if (at) {
-        p.at.set(at.x, at.y, at.z);
-      }
-    };
-    for (const b of view.buildings) {
-      const h = this.houses.get(b.id);
-      put(b.id, b.id === view.me ? `${b.name} (${view.words.here})` : b.name, { x: h.x, y: h.top + 1.25, z: h.z });
+    const { leak, maybe, ring } = this;
+    const spots = Object.fromEntries([...this.houses.values()].map((h) => [h.id, { x: h.x, y: h.top + 1.25, z: h.z }]));
+    if (this.troubleShown) {
+      spots.leak = leak && { x: leak.x, y: leak.y + 2.5, z: leak.z };
+      spots.maybe = maybe && { x: maybe.middle.x, y: 0.5, z: maybe.middle.z };
     }
-    put("leak", view.words.leak, this.leak && this.troubleShown && { x: this.leak.x, y: this.leak.y + 2.5, z: this.leak.z });
-    put("maybe", this.maybe ? view.words.maybe(this.maybe.chance) : "", this.maybe && this.troubleShown && { x: this.maybe.middle.x, y: 0.5, z: this.maybe.middle.z });
-    put("ring", view.words.circle, this.ring && { x: this.ring.x, y: 0.4, z: this.ring.z + this.ring.radius });
-  }
-
-  movePlates(width, height) {
-    const v = new THREE.Vector3();
-    const taken = [];
-    for (const p of this.plates.values()) {
-      const show = p.shown && !(p.kind === "building" && this.water.front < FAR_BEHIND + 0.5 && !this.still);
-      if (show) {
-        p.size ||= { w: p.node.offsetWidth, h: p.node.offsetHeight };
-        v.copy(p.at).project(this.camera);
-        const x = ((v.x + 1) / 2) * width;
-        let y = ((1 - v.y) / 2) * height;
-        // A plate that would cover another moves up until it is clear.
-        for (let tries = 0; tries < 6 && p.size.w; tries += 1) {
-          const hit = taken.find((t) => Math.abs(t.x - x) < (t.w + p.size.w) / 2 + 4 && y > t.y - t.h - 3 && y - p.size.h < t.y + 3);
-          if (!hit) {
-            break;
-          }
-          y = hit.y - hit.h - 4;
-        }
-        if (p.size.w) {
-          taken.push({ x, y, w: p.size.w, h: p.size.h });
-        }
-        p.lift = p.lift === undefined ? 0 : p.lift + (y - ((1 - v.y) / 2) * height - p.lift) * 0.2;
-        p.node.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${(((1 - v.y) / 2) * height + p.lift).toFixed(1)}px)`;
-      }
-      if (show !== p.was) {
-        p.node.classList.toggle("on", Boolean(show));
-        p.was = show;
-      }
-    }
+    spots.ring = ring && { x: ring.x, y: 0.4, z: ring.z + ring.radius };
+    this.plates.write(this.view, spots, maybe?.chance);
   }
 
   // ---- drawing -------------------------------------------------------------------------------------------
@@ -647,9 +588,7 @@ export class Stage {
       if (!held) {
         const id = event.pointerType === "mouse" ? under(event) : null;
         this.canvas.style.cursor = id ? "pointer" : "grab";
-        for (const [key, p] of this.plates) {
-          p.node.classList.toggle("hover", key === id);
-        }
+        this.plates.hover(id);
         return;
       }
       const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
@@ -677,8 +616,36 @@ export class Stage {
     this.moving = 40;
   }
 
+  /** Slow graphics get fewer dots. When even that is not enough, the page changes to the drawing. */
+  pace() {
+    const now = performance.now() / 1000;
+    if (this.still || this.time < 1.5) {
+      return;
+    }
+    if (!this.since) {
+      this.since = now;
+      this.frames = 0;
+      return;
+    }
+    this.frames += 1;
+    if (now - this.since < WATCH) {
+      return;
+    }
+    const rate = this.frames / (now - this.since);
+    this.since = null;
+    if (rate < ROUGH && this.sharp > 0.6) {
+      this.sharp *= 0.72;
+      this.sized = false;
+    }
+    this.stuck = rate < STUCK ? this.stuck + 1 : 0;
+    if (this.stuck > 1) {
+      this.onSlow();
+    }
+  }
+
   tick(gone) {
     if (!this.plan || !this.seen || this.covered || document.hidden || (this.still && this.moving <= 0)) {
+      this.since = null;
       return;
     }
     this.moving -= 1;
@@ -686,7 +653,7 @@ export class Stage {
     const box = this.canvas.parentElement.getBoundingClientRect();
     if (!this.sized && box.width) {
       const small = box.width < 700;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 2 : 1.75));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 2 : 1.75) * this.sharp);
       this.renderer.setSize(box.width, box.height, false);
       this.camera.aspect = box.width / box.height;
       this.sized = true;
@@ -723,8 +690,13 @@ export class Stage {
       }
     }
     this.renderer.render(this.scene, camera);
-    this.movePlates(box.width, box.height);
+    const v = new THREE.Vector3();
+    this.plates.move((spot) => {
+      v.copy(spot).project(camera);
+      return { x: ((v.x + 1) / 2) * box.width, y: ((1 - v.y) / 2) * box.height };
+    }, { waiting: !this.still && water.front < FAR_BEHIND + 0.5 });
     this.tell();
+    this.pace();
   }
 
   /** Give each window its colour once the water has reached it. */
@@ -776,7 +748,7 @@ export class Stage {
     this.eye.disconnect();
     this.renderer.dispose();
     this.canvas.remove();
-    this.labels.remove();
+    this.plates.remove();
   }
 }
 

@@ -5,8 +5,8 @@ import { departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { circle, follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts } from "./facts.js";
-import { drawMap } from "./map.js";
 import { shuffledPanes } from "./panes.js";
+import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
 import { TOWN } from "./town.js";
@@ -249,23 +249,21 @@ export class App {
     this.raiseTown();
   }
 
-  /** Load the 3D town. Without it the page keeps the plain map, which says the same. */
+  /** Load the town last, so everything else on the page is ready first. */
   async raiseTown() {
-    try {
-      await Promise.all(["700 48px \"Anek Latin\"", "700 48px \"Anek Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
-      const { Stage } = await import("./town/stage.js");
-      const stage = new Stage($("stage"), { still: this.calm, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; } });
-      stage.show(this.townView());
-      this.stage = stage;
-      document.documentElement.classList.add("has-town");
-      $("follow").hidden = this.calm;
-      this.watchSections();
-    } catch (error) {
-      console.warn("The 3D town could not start, so the page shows the plain map", error);
-      this.plainMap = true;
-      $("map-holder").hidden = false;
-      this.render();
-    }
+    await Promise.all(["700 48px \"Anek Latin\"", "700 48px \"Anek Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
+    await openTown($("stage"), {
+      still: this.calm, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; },
+      use: (stage) => {
+        const first = !this.stage;
+        this.stage = stage;
+        stage.show(this.townView());
+        $("follow").hidden = this.calm || !stage.flies;
+        if (first) {
+          this.watchSections();
+        }
+      },
+    });
   }
 
   townView() {
@@ -403,15 +401,6 @@ export class App {
     $("circle-words").textContent = this.showCircle ? w.circleOff : w.circleOn;
     $("circle-button").setAttribute("aria-pressed", String(this.showCircle));
     $("circle-button").disabled = !usual.centre;
-    if (this.plainMap) {
-      drawMap($("map"), {
-        me: this.me.id, words: w, place, feeders: trace.feeders, circle: this.showCircle ? usual : null,
-        buildings: town.map((s) => ({
-          id: s.id, x: s.x, y: s.y, arrives: s.arrives, name: this.name(s.id), page: `${s.page}?day=${this.day}`,
-          dirty: facts[s.id].dirty, clean: facts[s.id].clean, message: buildings[s.id].message,
-        })),
-      });
-    }
     // In the order the water arrives, like stops along the pipe.
     $("rows").replaceChildren(...[...town].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => {
       const mine = s.id === this.me.id;

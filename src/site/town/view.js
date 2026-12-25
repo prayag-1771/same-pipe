@@ -1,4 +1,4 @@
-// Turns what a page worked out into what the 3D town draws. No numbers are made up here.
+// Turns what a page worked out into what the town shows, in 3D or drawn. No numbers are made up here.
 import { CIRCLE_METRES, minutes, noticesUpTo } from "../../core/story.js";
 
 const percent = (x) => Math.min(99, Math.round(x * 100));
