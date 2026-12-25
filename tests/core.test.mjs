@@ -5,6 +5,7 @@ import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
 import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
+import { nextToAsk, traceFacts } from "../src/site/facts.js";
 import { WORDS } from "../src/site/words.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
@@ -60,6 +61,33 @@ test("the town: finds the stretch before Gulmohar on day 3", () => {
   for (const id of ["shanti", "vidyalaya", "palm"]) {
     assert.equal(buildings[id].message, "none", id);
   }
+});
+
+test("the assistant must ask beside both possible pipes before it gets the numbers", () => {
+  const direct = ["vidyalaya", "lakeview", "palm", "greenpark"];
+  const place = whereItEnters(follow(TOWN_SITES, 3).trace);
+  assert.equal(nextToAsk({ place, direct, asked: new Set() }), "vidyalaya", "the likelier pipe comes first");
+  assert.equal(nextToAsk({ place, direct, asked: new Set(["vidyalaya"]) }), "palm");
+  assert.equal(nextToAsk({ place, direct, asked: new Set(["vidyalaya", "palm"]) }), null, "nobody is asked twice");
+  assert.equal(nextToAsk({ place, direct: ["saikrupa"], asked: new Set() }), null, "only its own neighbours");
+  assert.equal(nextToAsk({ place: { ...place, roads: place.roads.slice(0, 1) }, direct, asked: new Set() }), null, "one pipe needs no asking");
+  assert.equal(nextToAsk({ place: whereItEnters(follow(TOWN_SITES, 1).trace), direct, asked: new Set() }), null, "one complaint is not enough to ask about");
+});
+
+test("the assistant gets the place, the counts and who to warn in short words", () => {
+  const { trace, buildings } = follow(TOWN_SITES, 3);
+  const facts = Object.fromEntries(TOWN_SITES.map((s) => [s.id, onDay(s, 3)]));
+  const nameOf = (id) => TOWN_SITES.find((s) => s.id === id)?.name ?? "the main";
+  const told = traceFacts({ day: 3, town: TOWN_SITES, facts, buildings, place: whereItEnters(trace), nameOf, silent: [] });
+  assert.equal(told.dirtGetsIn, "in the pipe just before Gulmohar Residency");
+  assert.match(told.possiblePipes[0], /^from Saraswati School, \d+%$/);
+  assert.ok(told.homesSay.includes("Gulmohar Residency: 6 dirty, 1 clean"));
+  assert.ok(told.homesSay.includes("Ashirwad Apartments: no answers yet"));
+  assert.ok(told.tellNotToDrink.includes("Ashirwad Apartments") && !told.tellNotToDrink.includes("Saraswati School"));
+  assert.ok(JSON.stringify(told).length < 1100, "short enough for a small model");
+  const early = traceFacts({ day: 1, town: TOWN_SITES, facts, buildings: follow(TOWN_SITES, 1).buildings, place: whereItEnters(follow(TOWN_SITES, 1).trace), nameOf, silent: [] });
+  assert.match(early.dirtGetsIn, /^not known/);
+  assert.equal(early.howSure, undefined);
 });
 
 test("the 250 m circle warns the wrong buildings and misses Ashirwad", () => {

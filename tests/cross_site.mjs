@@ -23,24 +23,22 @@ const asked = [];
 function next(system, messages, tools) {
   const who = /assistant on the (.+?) water notice board/.exec(system)?.[1] || (/You find where dirt gets into the water pipe for the (.+?) assistant/.exec(system) ? "tracer" : "other");
   const results = messages.filter((m) => m.role === "tool").map((m) => String(m.content));
-  // The kit names a partner's tool after its web address.
-  const school = tools.find((name) => name.endsWith("vidyalaya_water"));
   asked.push({ who, tools, results: results.length });
   if (who === "Gulmohar Residency") {
     return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the dirt get in, and what do neighbours say?" } };
   }
   if (who === "tracer") {
-    if (!results.length) {
-      return { call: "website_trace_pipe", args: {} };
+    // It does what the page says: asks the neighbour the page names, then reads the numbers again.
+    const last = results.at(-1) ?? "";
+    const named = /Call (\w+) with the request \\"(.+?)\\"/.exec(last);
+    if (named) {
+      assert(tools.includes(named[1]), `The tracer cannot reach ${named[1]}: ${tools}`);
+      return { call: named[1], args: { request: named[2] } };
     }
-    if (results.length === 1) {
-      assert(school, `The tracer cannot reach the school: ${tools}`);
-      return { call: school, args: { request: "Day 3: is your tap water clean, and did anything happen near you, like digging or a drain problem?" } };
-    }
-    return { say: `TRACER: ${results.at(-1)}` };
+    return last.includes("dirtGetsIn") ? { say: `TRACER: ${results.join("\n")}` } : { call: "website_trace_pipe", args: {} };
   }
-  if (who === "Saraswati School") {
-    return results.length ? { say: `SCHOOL: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };
+  if (who !== "other") {
+    return results.length ? { say: `${who.toUpperCase()}: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };
   }
   return { say: "nothing to add" };
 }
@@ -111,11 +109,12 @@ try {
     box.dispatchEvent(new Event("input", { bubbles: true }));
     button(/^Send$/).click();
     let card = "";
-    for (let i = 0; i < 100; i += 1) {
+    for (let i = 0; i < 150; i += 1) {
       await wait(200);
-      const shown = document.querySelector(".ns-consent");
-      if (shown && !card) {
-        card = shown.innerText;
+      const shown = [...document.querySelectorAll(".ns-consent")].find((c) => !c.dataset.seen);
+      if (shown) {
+        shown.dataset.seen = "yes";
+        card += shown.innerText + "\\n";
         const yes = [...shown.querySelectorAll("button")].find((b) => /allow|ask|yes|continue|contact/i.test(b.textContent) && !/don|not|never/i.test(b.textContent));
         yes?.scrollIntoView({ block: "center" });
         yes?.click();
@@ -133,8 +132,10 @@ try {
   }
   assert(asked.some((a) => a.who === "Saraswati School" && a.results > 0), "The school's own agent never answered");
   assert(!asked.find((a) => a.who === "Saraswati School").tools.includes("website_report_my_tap"), "The school shares more than its facts");
+  assert(asked.some((a) => a.who === "Palm Grove" && a.results > 0), "Palm Grove, beside the other possible pipe, never answered");
   assert(/Road dug up outside Gate 2/.test(seen.chat), `The school's news did not arrive: ${seen.chat.slice(-600)}`);
-  console.log(`PASS: Gulmohar's agent asked ${separate ? "the visitor, then " : ""}the school's agent, and brought back the road works outside Gate 2.`);
+  assert(/in the pipe just before Gulmohar Residency/.test(seen.chat), `The numbers did not arrive: ${seen.chat.slice(-600)}`);
+  console.log(`PASS: Gulmohar's agent asked ${separate ? "the visitor, then " : ""}the agents beside both possible pipes, and brought back the road works outside the school's Gate 2.`);
   console.log(`Order: ${asked.map((a) => a.who).join(" > ")}`);
 } catch (error) {
   failed = error;

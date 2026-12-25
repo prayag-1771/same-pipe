@@ -3,8 +3,8 @@
 import { readAnswer } from "../core/answers.js";
 import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
-import { circle, follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
-import { ownFacts } from "./facts.js";
+import { follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
+import { nextToAsk, ownFacts, traceFacts } from "./facts.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
@@ -59,6 +59,8 @@ export class App {
     this.notes = { words: null, near: null, copy: null };
     this.wholeLetter = false;
     this.calls = 0;
+    /** The neighbours the assistant was told to ask since the visitor's last message. */
+    this.asked = new Set();
     this.version = 0;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -134,35 +136,22 @@ export class App {
     };
   }
 
-  /** Read every neighbour again and work out where the dirt gets in. */
+  /** Read every neighbour again and work out where the dirt gets in, for the assistant. While two
+   *  pipes are possible, the page names a neighbour to ask first and keeps the numbers back. */
   async tracePipe() {
     await this.ready;
+    const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
+    const next = nextToAsk({ place: this.today().place, direct, asked: this.asked });
+    if (next) {
+      this.asked.add(next);
+      return { ok: false, reason: `${this.name(next, "en")} has not been asked yet. Call ${next}_water with the request "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?" After its answer, call website_trace_pipe again for the numbers.` };
+    }
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
     await this.askNeighbours();
     this.showAsking(false);
-    const { trace, buildings, place, facts, town } = this.today();
-    const usual = circle(town, this.day);
-    // The buildings that could settle it, and whose assistants this site may ask.
-    const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
-    const toAsk = place.roads.length > 1 ? place.roads.slice(0, 2).map((r) => r.from).filter((id) => direct.includes(id)).map((id) => this.name(id, "en")) : [];
-    return {
-      day: this.day,
-      asked: this.sites.length - 1,
-      didNotAnswer: this.silent.map((a) => new URL(a).host + new URL(a).pathname),
-      dirtGetsIn: place.kind === "none" ? null : {
-        where: place.kind === "tank" ? `inside ${this.name(place.before, "en")}'s own tank` : `in the pipe just before ${this.name(place.before, "en")}`,
-        surePercent: percent(place.sure),
-        possiblePipes: place.roads.map((r) => ({ from: this.name(r.from, "en"), chancePercent: percent(r.chance) })),
-      },
-      nextStep: toAsk.length ? `Not finished. The numbers leave ${place.roads.length} possible pipes. Before you answer, call the assistant of ${toAsk.join(" and of ")} yourself with this request: "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?"` : "",
-      buildings: town.map((s) => ({
-        name: s.name, page: s.page, waterArrives: s.arrives, homesDirty: facts[s.id].dirty, homesClean: facts[s.id].clean,
-        chanceDirtyPercent: percent(trace.chance[s.id]), advice: buildings[s.id].message, case: buildings[s.id].case,
-      })),
-      usual250mCircle: { wouldWarnWithCleanWater: usual.inside.filter((id) => buildings[id].message === "none").map((id) => this.name(id, "en")), wouldMiss: this.missedBy(usual).map((id) => this.name(id, "en")) },
-      note: "Worked out by this page's code from what each building's site published. It does not test water.",
-    };
+    const silent = this.silent.map((a) => new URL(a).host + new URL(a).pathname);
+    return traceFacts({ ...this.today(), day: this.day, nameOf: (id) => this.name(id, "en"), silent });
   }
 
   /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. */
@@ -268,6 +257,7 @@ export class App {
       return { ok: false, field: "day", reason: `Choose a day from 1 to ${TOWN.lastDay}.` };
     }
     this.day = day;
+    this.asked.clear();
     this.notes = { words: null, near: null, copy: null };
     this.askToSend(false);
     this.changed();
@@ -355,11 +345,6 @@ export class App {
     } catch {
       // Private windows may refuse storage. The answer still counts until the page closes.
     }
-  }
-
-  missedBy(usual) {
-    const { buildings } = this.today();
-    return Object.keys(buildings).filter((id) => buildings[id].message === "strong" && !usual.inside.includes(id));
   }
 
   // ---- drawing -------------------------------------------------------------------------
@@ -602,6 +587,10 @@ export class App {
 
   /** The assistants' own events: when one building's assistant asks another's, show it. */
   heard({ kind, phase, network, status, id }) {
+    if (kind === "run" && phase === "start") {
+      this.asked.clear();
+      return;
+    }
     if (kind !== "remote_call" || !["start", "end"].includes(phase)) {
       return;
     }
