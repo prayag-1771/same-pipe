@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build as bundle } from "esbuild";
 import { manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
+import { WORDS } from "../src/site/words.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
 import { localAddress } from "./ports.mjs";
@@ -75,13 +76,15 @@ async function mountScript(building) {
 
 async function assistantSection(building) {
   const section = await readFile(path.join(KIT, "templates/assistant-section.html"), "utf8");
-  const chips = [["ask1", "Where does the dirt get in?"], ["ask2", "What do the neighbours say happened there?"], ["ask3", "Write the letter to the department"]]
-    .map(([key, words]) => `<button type="button" data-ask data-t="${key}">${words}</button>`).join("");
+  const chips = ["ask1", "ask2", "ask3"].map((key) => `<button type="button" data-ask data-t="${key}">${WORDS.en[key]}</button>`).join("");
+  let privacy = "";
   return section.replace(/<!--[\s\S]*?-->\s*/, "")
-    .replace('class="assistant"', 'class="panel assistant" data-look="asking"')
+    .replace('class="assistant"', 'class="card assistant" data-behind')
     .replace("Ask <Site name>", `Ask ${building.name}`)
-    .replace("TODO: one sentence on what the assistant can do here.", "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।")
-    .replace('<div id="agent-app">', `<div class="chips">${chips}</div>\n  <div id="agent-app">`);
+    .replace("<p>TODO: one sentence on what the assistant can do here.</p>", `<p data-t="askIntro">${WORDS.en.askIntro}</p>`)
+    .replace(/\n *<p class="assistant-note">[\s\S]*?<\/p>/, (note) => { privacy = note; return ""; })
+    .replace('<div id="agent-app">', `<p class="key-note" data-t="keyNote">${WORDS.en.keyNote}</p>\n  <ol id="ledger" class="ledger" aria-live="polite"></ol>\n  <div class="chips">${chips}</div>\n  <div id="agent-app">`)
+    .replace("\n</section>", () => `${privacy}\n</section>`);
 }
 
 /** The page's own code, joined into one file, with the 3D town in a file that loads later. */
@@ -102,6 +105,8 @@ async function fonts(out) {
   await cp(path.join(from, "anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2"), path.join(out, "fonts/anek-devanagari.woff2"));
 }
 
+const styles = (...files) => Promise.all(files.map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
+
 async function buildSite(building) {
   const out = path.join(OUT, building.id);
   await rm(out, { recursive: true, force: true });
@@ -121,15 +126,15 @@ async function buildSite(building) {
   });
   const network = `${building.id}_water`;
   const page = (await readFile(path.join(ROOT, "src/site/index.html"), "utf8"))
-    .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi).replaceAll("{{accent}}", building.accent)
+    .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi)
     .replace("{{assistant}}", (await assistantSection(building)).trim())
     .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
-    .replace("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
+    .replaceAll("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
     .replaceAll("#2563eb", "#0d3a86").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #e8f1fa");
   await Promise.all([
     writeFile(path.join(out, "index.html"), page),
-    writeFile(path.join(out, "styles.css"), [await readFile(path.join(ROOT, "src/site/styles.css"), "utf8"), kitStyles, await readFile(path.join(ROOT, "src/site/assistant.css"), "utf8")].join("\n")),
+    writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "building.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
     writeFile(path.join(out, "site.js"), await mountScript(building)),
     writeFile(path.join(out, "town.js"), `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\nexport const RELAY = ${JSON.stringify(RELAY, null, 2)};\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
@@ -180,9 +185,8 @@ async function buildFront() {
   const plates = BUILDINGS.map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}"><strong>${b.name}</strong><span lang="hi">${b.nameHi}</span><em></em></a></li>`).join("\n");
   const page = (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates)
     .replaceAll("{{gulmohar}}", address("gulmohar")).replaceAll("{{address}}", address("front")).replaceAll("{{preview}}", `${address("front")}preview.jpg`);
-  const styles = await Promise.all(["styles.css", "front.css"].map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
   await Promise.all([
-    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), styles.join("\n")), writeFile(path.join(out, "favicon.svg"), drop("#14aef0")),
+    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), (await styles("styles.css", "front.css")).join("\n")), writeFile(path.join(out, "favicon.svg"), drop("#14aef0")),
     writeFile(path.join(out, "vercel.json"), `${JSON.stringify({ ...PLAIN_HOST, headers: [KEEP] }, null, 2)}\n`),
   ]);
 }

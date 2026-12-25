@@ -13,7 +13,7 @@ export function modelView({ town, trace, facts, place, day, me, name, words, nam
   const near = town.filter((s) => s.id === likely?.from || s.id === place.before);
   return {
     day, me, town: name, feeders: trace.feeders, place, circle: usual?.centre ? { centre: usual.centre, metres: CIRCLE_METRES } : null,
-    drain: place.kind === "pipe" && near.some((s) => noticesUpTo(s, day).some((n) => /drain|sew/i.test(n.text))),
+    drain: place.kind === "pipe" && near.some((s) => noticesUpTo(s, day).some((n) => /drain|sew|gutter|नाली|नाला|सीवर|गटर/i.test(n.text))),
     words: { here: words.here, leak: words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0), maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark },
     buildings: town.map((s) => ({
       id: s.id, name: nameOf(s.id), board: s.name, x: s.x, y: s.y, homes: s.homes, kind: s.kind, colour: s.colour, minute: minutes(s.arrives),

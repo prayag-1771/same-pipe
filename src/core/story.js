@@ -40,11 +40,12 @@ export function caseAfterRepair({ dirty, clean }) {
 
 /**
  * Follow the story up to `day`, because a warning stays until residents say "clean".
- * Returns {trace, buildings: {id: {message, case}}}; case is "none", "open", "asking",
- * "reopened" or "closed".
+ * Returns {trace, buildings: {id: {message, case}}, history: [{day, buildings}]}; case is
+ * "none", "open", "asking", "reopened" or "closed".
  */
 export function follow(sites, day) {
   const state = Object.fromEntries(sites.map((s) => [s.id, { message: "none", case: "none" }]));
+  const history = [];
   let trace = traceDirt([]);
   for (let d = 1; d <= day; d += 1) {
     const today = sites.map((s) => onDay(s, d));
@@ -63,8 +64,9 @@ export function follow(sites, day) {
         state[site.id] = { message: fresh, case: fresh === "strong" ? "open" : before.case };
       }
     });
+    history.push({ day: d, buildings: { ...state } });
   }
-  return { trace, buildings: state };
+  return { trace, buildings: state, history };
 }
 
 /**

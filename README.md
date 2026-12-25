@@ -8,17 +8,32 @@ When sewage gets into a drinking water pipe, one home sees brown water and think
 
 Same Pipe gives every apartment building a website whose assistant can ask the neighbouring buildings' websites. Together they work out where the dirt gets in, and warn the buildings further down the pipe before their first glass.
 
-![Gulmohar Residency's site on day 3: do not drink from the tap, beside a live model of the town with water in its pipes](docs/building.jpg)
+![Gulmohar Residency's page on day 3: do not drink from the tap, four glasses to press, and the message for every home](docs/building.jpg)
 
-![Where the dirt gets in: the pipe from Saraswati School, 58% likely, with the pit where the road was dug up](docs/leak.jpg)
+![The live town, close up: the dirt gets in on the pipe from Saraswati School, 58% likely, where the road was dug up](docs/leak.jpg)
 
 ## What it does
 
-1. **A resident says how their tap looks**, by picking a glass or in their own words, in Hindi or English.
+1. **A resident says how their tap looks**, with one press on a glass or in their own words, in Hindi or English.
 2. **The building's site reads what the other buildings publish**: how many homes say dirty or clean, and the minute water arrives each morning.
 3. **It works out the pipe.** Water reaches buildings nearer the tank first, so arrival times hint at who feeds whom. The code tries 240 possible pipe maps and trusts the ones that explain the answers.
 4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes. The school's assistant knows the road was dug up outside Gate 2. That settles it.
 5. **It writes the warning and the letter.** A person presses send. The case closes only when residents say the water is clean, not when a repair is announced.
+
+## What is on a building's page
+
+The [front page](https://same-pipe.vercel.app) tells the story. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
+
+| Part | What it is for |
+|---|---|
+| Today | Whether to drink the water, and why |
+| How is your tap today? | Press the glass that looks like yours, or say it in your own words |
+| What our homes say | How many said dirty, clean, or nothing yet, and a WhatsApp link to ask the rest |
+| Message for our homes | The warning, ready to send, share or play aloud |
+| Where does the dirt get in? | The likely pipes, a live model of the town, and what each building's website said |
+| Did something happen near us? | Digging, a broken drain, a tank cleaning. The neighbours' assistants ask for this |
+| Ask | The building's assistant, which can do all of the above and ask the other buildings' assistants |
+| Letter | For the water department, to copy, or to print with the record of every day |
 
 ## How the agents work
 
@@ -37,7 +52,7 @@ Each building has its own site at its own address, its own agent network and its
 
 | Agent | Job | What it can use |
 |---|---|---|
-| Desk | Talks to residents, answers other buildings | water facts, tap report, day replay |
+| Desk | Talks to residents, answers other buildings | water facts, tap report, notices, day replay |
 | Pipe tracer | Finds where dirt gets in | the pipe calculation, up to four neighbouring sites' agents |
 | Message keeper | Writes warnings and letters | message writer, sending (always asks the visitor first) |
 
@@ -85,7 +100,7 @@ The second is the challenge's own conformance check. Leave out `--local-site` to
 ## Where things are
 
 - `src/core/` the pipe calculation, reading answers, case rules, messages
-- `src/site/` the pages, the site actions and the agent network
+- `src/site/` the front page (`front.html`), a building's page (`index.html`), the site actions and the agent network
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
 - `scripts/` build, serve and deploy

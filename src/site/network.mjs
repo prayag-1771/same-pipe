@@ -60,6 +60,7 @@ You are the assistant on the {site_name} water notice board. You tell people how
 {site_rules}
 How to work:
 - When a visitor says how their own water looks or smells, count it first, then read the building's facts, and tell them what to do now.
+- When a visitor says something happened near this building, such as digging, a broken drain or a tank cleaning, note it with website_add_notice.
 - For where the dirt gets in, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows which day the page shows, so never ask the visitor for a day.
 - To write or send a warning, or write to the water department, ask message_keeper with the language. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English.
@@ -68,7 +69,7 @@ How to work:
 - When someone wants a repair, a test or a plumber, say this site cannot do it and offer the letter to the department.
 {cruse_rules}
 `)},
-            "tools": ["website_get_water_status", "website_report_my_tap", "website_show_day", "pipe_tracer", "message_keeper"]
+            "tools": ["website_get_water_status", "website_report_my_tap", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
         },
         {
             "name": "pipe_tracer",
@@ -132,7 +133,7 @@ export function manifest(building, partners) {
     deployment: { mode: "static", self_contained_runtime: true, browser_mock: false, direct_byok: true, direct_mcp_requires_cors: true, public_mcp_facade: false },
     actions: {
       version: 1, module: "./site-actions.js", bridge: "./bridge/action-bridge.html",
-      agentTools: ["get_water_status", "trace_pipe", "report_my_tap", "show_day", "write_message", "send_to_homes"],
+      agentTools: ["get_water_status", "trace_pipe", "report_my_tap", "add_notice", "show_day", "write_message", "send_to_homes"],
     },
   };
 }

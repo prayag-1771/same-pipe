@@ -6,7 +6,7 @@ const BOIL = {
   en: "Drink only water that has boiled for a full minute, or sealed bottled water. Use it for brushing teeth, washing fruit and a baby's milk too.",
   hi: "पीने का पानी एक मिनट तक खौलाकर ही पिएँ, या सीलबंद बोतल का पानी लें। ब्रश करने, फल धोने और बच्चे के दूध में भी वही पानी लें।",
 };
-const DOCTOR = {
+export const DOCTOR = {
   en: "Loose motions: start ORS at once. Blood, high fever, or a child too weak to drink: go to a doctor today.",
   hi: "दस्त हो तो तुरंत ORS शुरू करें। खून आए, तेज़ बुखार हो या बच्चा पानी न पी पाए, तो आज ही डॉक्टर के पास जाएँ।",
 };
@@ -67,7 +67,7 @@ export function departmentLetter({ place, rows, roads, notes, names, day, town }
     `Subject: Sewage may be entering the drinking water pipe before ${names(place.before)}, ${town}`,
     "",
     `Residents of ${rows.length} buildings checked their taps. On day ${day}:`,
-    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty} homes dirty, ${r.clean} clean`),
+    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty} ${r.dirty === 1 ? "home" : "homes"} dirty, ${r.clean} clean`),
     "",
     place.kind === "tank"
       ? `The buildings around ${names(place.before)} are clean, so its own roof tank is the likely cause.`

@@ -3,7 +3,7 @@
 import { shuffledPanes } from "../panes.js";
 import { PAINT, SPARE_COLOURS, mix } from "./paint.js";
 import { BASE, METRES, halfway, layTown, measure, route, streetDirt, treeSpots } from "./plan.js";
-import { Plates, freeSpace } from "./plates.js";
+import { Plates, freeSpace, wholeAngle } from "./plates.js";
 
 const DEPTH = 3.6;
 /** How far a shadow falls along the ground for each unit of height. */
@@ -55,7 +55,8 @@ export class Drawing {
 
   draw() {
     const { view } = this;
-    const [yaw, pitch] = (freeSpace(this.holder).w < 520 ? [35, 37] : [24, 34]).map((d) => (d * Math.PI) / 180);
+    const angle = wholeAngle(freeSpace(this.holder));
+    const [yaw, pitch] = [angle.yaw, angle.pitch].map((d) => (d * Math.PI) / 180);
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
     this.flatten = Math.sin(pitch);
     this.stand = Math.cos(pitch);

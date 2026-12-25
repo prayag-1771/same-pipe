@@ -5,6 +5,7 @@ import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
 import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
+import { WORDS } from "../src/site/words.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 
@@ -86,6 +87,11 @@ test("a repair claim does not end a warning, residents do", () => {
   for (const id of ["gulmohar", "lakeview", "saikrupa", "ashirwad"]) {
     assert.deepEqual(five[id], { case: "closed", message: "none" }, id);
   }
+});
+
+test("the record keeps every day as it was", () => {
+  const { history } = follow(TOWN_SITES, 5);
+  assert.deepEqual(history.map((h) => [h.day, h.buildings.gulmohar.case]), [[1, "none"], [2, "open"], [3, "open"], [4, "reopened"], [5, "closed"]]);
 });
 
 test("silence never closes a case", () => {
@@ -192,4 +198,18 @@ test("messages say why, in both languages, and the letter has no contacts", () =
   });
   assert.match(letter, /before Gulmohar Residency/);
   assert.ok(!/\d{6,}|@/.test(letter));
+});
+
+test("the page says the same things in English and Hindi", () => {
+  const shape = (words) => Object.entries(words).map(([key, value]) => `${key}:${typeof value}`).sort();
+  assert.deepEqual(shape(WORDS.hi), shape(WORDS.en));
+});
+
+test("the letter counts one home as one home", () => {
+  const letter = departmentLetter({
+    place: { kind: "pipe", before: "b" }, roads: [], notes: [], names: () => "B", day: 4, town: "Motipura",
+    rows: [{ name: "B", arrives: "06:08", dirty: 1, clean: 2 }, { name: "C", arrives: "06:12", dirty: 3, clean: 0 }],
+  });
+  assert.match(letter, /: 1 home dirty, 2 clean/);
+  assert.match(letter, /: 3 homes dirty, 0 clean/);
 });

@@ -6,7 +6,7 @@ import { shuffledPanes } from "../panes.js";
 import { dig, ground, house, painted, tower, trees, underShadow, valves } from "./model.js";
 import { PAINT, SPARE_COLOURS } from "./paint.js";
 import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
-import { Plates, freeSpace } from "./plates.js";
+import { Plates, freeSpace, wholeAngle } from "./plates.js";
 import { PIPE_Y, tubes, waterMaterial } from "./water.js";
 
 const FOV = 24;
@@ -55,10 +55,11 @@ export class Stage {
   /**
    * `holder` is the box to fill; `.town-window` inside it marks where the town should sit.
    * With `still`, nothing moves by itself: each change is drawn once, finished.
+   * With `brief`, the town is simply there, and only the water runs in.
    * `onSlow` is called when the computer cannot keep up, even with fewer dots.
    */
-  constructor(holder, { still = false, onPick = () => {}, onClock = () => {}, onSlow = () => {} } = {}) {
-    Object.assign(this, { holder, still, onPick, onClock, onSlow });
+  constructor(holder, { still = false, brief = false, onPick = () => {}, onClock = () => {}, onSlow = () => {} } = {}) {
+    Object.assign(this, { holder, still, brief, onPick, onClock, onSlow });
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -295,6 +296,11 @@ export class Stage {
       return;
     }
     const { water } = this;
+    if (this.brief) {
+      water.open = this.plan.far + 5;
+      this.run(1.7);
+      return;
+    }
     const list = [...this.houses.values()];
     this.trouble.visible = false;
     this.troubleShown = false;
@@ -440,7 +446,7 @@ export class Stage {
     if (name === "asking") {
       return { points: [...this.hull, new THREE.Vector3(0, 13, 0)], yaw: narrow ? 34 : 14, pitch: 30 };
     }
-    return { points: this.hull, yaw: narrow ? 35 : 24, pitch: narrow ? 37 : 34 };
+    return { points: this.hull, ...wholeAngle(freeSpace(this.holder)) };
   }
 
   /** Of a few directions, the first from which no other building stands in front of `spot`. */
@@ -557,8 +563,8 @@ export class Stage {
       this.look(this.looking, 0);
     });
     this.watch.observe(this.holder);
-    this.eye = new IntersectionObserver(([e]) => {
-      this.seen = e.isIntersecting;
+    this.eye = new IntersectionObserver((changes) => {
+      this.seen = changes.at(-1).isIntersecting; // Several can come at once. The last is how it is now.
       this.stir();
     });
     this.eye.observe(this.holder);

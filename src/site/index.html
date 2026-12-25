@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{name}}: is our tap water safe today?</title>
   <meta name="description" content="{{name}} asks the other buildings on its water pipe whether their taps are dirty too, and finds where the dirt gets in.">
-  <meta name="theme-color" content="#1550b0">
+  <meta name="theme-color" content="#0d3a86">
   <meta property="og:title" content="{{name}}: is our tap water safe today?">
   <meta property="og:description" content="{{name}} asks the other buildings on its water pipe whether their taps are dirty too, and finds where the dirt gets in.">
   <meta property="og:image" content="{{preview}}">
@@ -18,11 +18,11 @@
   <script type="module" src="app.js"></script>
   <script type="module" src="site.js"></script>
 </head>
-<body style="--accent: {{accent}}">
+<body>
   <svg width="0" height="0" class="shapes" aria-hidden="true"><defs>
     <clipPath id="tumbler"><path d="M12 10h76l-9 118a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7z"/></clipPath>
     <symbol id="glass" viewBox="0 0 100 142">
-      <g clip-path="url(#tumbler)"><rect class="empty" width="100" height="142"/><g class="water"><path class="deep" d="M-100 46q12.5-7 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V160H-100z"/><path class="top" d="M-100 50q12.5 6 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V160H-100z"/></g><path class="shine" d="M20 14h9l7 116h-8z"/></g>
+      <g clip-path="url(#tumbler)"><rect class="empty" width="100" height="142"/><g class="water"><path class="deep" d="M-100 46q12.5-7 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V160H-100z"/><path class="top" d="M-100 50q12.5 6 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V160H-100z"/></g><path class="shine" d="M20 14h9l7 116h-8z"/></g>
       <path class="edge" d="M12 10h76l-9 118a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7z"/>
     </symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
@@ -30,117 +30,170 @@
     <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 5 5.9V21h2v-4.1A6 6 0 0 0 18 11h-2a4 4 0 0 1-8 0z"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7l1.4 1.4a7 7 0 0 0 0-9.8z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></symbol>
+    <symbol id="i-bigger" viewBox="0 0 24 24"><path d="M4 4h7v2H7.4l4 4L10 11.400l-4-4V11H4zM20 20h-7v-2h3.600l-4-4 1.400-1.400 4 4V13h2z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c3.900 5.200 6.500 7.900 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 10.900 8.100 8.200 12 3z"/></symbol>
+    <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M3 5h2v10H3zM19 9h2v10h-2zM6 7h7a2 2 0 0 1 2 2v2h3v6h-7a2 2 0 0 1-2-2v-2H6z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></symbol>
+    <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zm3 7v1.800h6V10zm0 4v1.800h6V14z"/></symbol>
   </defs></svg>
 
   <a class="skip" href="#today" data-t="skip">Skip to today's water</a>
-  <header class="top">
-    <div class="nameplate"><h1><span>{{name}}</span> <span lang="hi">{{nameHi}}</span></h1><p data-t="board">Water notice board</p></div>
-    <nav class="top-links" aria-label="On this page">
-      <a href="#pipe" data-t="navPipe">Where it gets in</a><a href="#tap" data-t="navTap">Your tap</a><a href="#act" data-t="navAct">What to do</a><a href="#assistant" data-t="navAsk">Ask</a>
+  <header class="bar" data-behind>
+    <h1 class="nameplate"><span>{{name}}</span> <span lang="hi">{{nameHi}}</span></h1>
+    <nav class="sections" aria-label="On this page">
+      <a href="#today"><svg aria-hidden="true"><use href="#i-drop"/></svg><span data-t="navToday">Today</span></a>
+      <a href="#pipe"><svg aria-hidden="true"><use href="#i-pipe"/></svg><span data-t="navPipe">Pipe map</span></a>
+      <a href="#assistant"><svg aria-hidden="true"><use href="#i-chat"/></svg><span data-t="navAsk">Ask</span></a>
+      <a href="#papers"><svg aria-hidden="true"><use href="#i-paper"/></svg><span data-t="navPapers">Letter</span></a>
     </nav>
+    <p class="all">{{front}}</p>
     <div class="languages" role="group" aria-label="Language">
       <button type="button" id="language-en" aria-pressed="true" lang="en">English</button>
       <button type="button" id="language-hi" aria-pressed="false" lang="hi">हिन्दी</button>
     </div>
   </header>
 
-  <main id="walk">
-    <section id="today" class="hero" aria-labelledby="verdict" data-look="whole">
-      <div class="hero-side">
-        <div class="sign" id="verdict-box" role="status">
-          <p id="verdict-day" class="sign-day"></p>
-          <h2 id="verdict">Asking the neighbours…</h2>
-          <p id="reason"></p>
-          <p id="advice"></p>
-          <p id="case-line" class="case-line"></p>
-        </div>
-        <div class="hero-actions">
-          <a class="button solid" href="#tap" data-t="tellUs">Tell us about your tap</a>
-          <a class="button" href="#assistant" data-t="ask">Ask the neighbours' assistants why</a>
-        </div>
-        <figure class="homes"><div id="windows" class="windows" aria-hidden="true"></div><figcaption id="windows-caption"></figcaption></figure>
+  <section class="replay" aria-labelledby="replay-title">
+    <button type="button" class="play" id="play"><svg aria-hidden="true"><use href="#i-play"/></svg><span class="visually-hidden" data-t="play">Play the five days</span></button>
+    <ol id="days" class="days"></ol>
+    <p id="happened" class="happened"></p>
+    <p id="replay-title" class="replay-note"><strong data-t="replay">Replay.</strong> <span data-t="replayNote">Motipura is an invented town.</span> <span class="wide" data-t="replayOrder">The order of events follows Indore, December 2025.</span></p>
+  </section>
+
+  <main class="desk">
+    <section id="today" class="sign" aria-labelledby="verdict" data-behind>
+      <div id="verdict-box" role="status">
+        <p id="verdict-day" class="sign-day"></p>
+        <h2 id="verdict">Asking the neighbours…</h2>
+        <p id="reason"></p>
+        <p id="advice"></p>
+      </div>
+      <div class="sign-foot">
+        <p id="case-line" role="status"></p>
+        <a id="why" class="button" href="#assistant" data-t="why">Ask the neighbours' assistants why</a>
       </div>
     </section>
 
-    <div class="stage-track">
-      <div class="stage" id="stage">
-        <div class="town-window"></div>
-        <p class="clock"><span data-t="clock">Morning water</span> <b id="clock">06:00</b></p>
-        <ol class="ledger" id="ledger" aria-live="polite"></ol>
-        <div class="stage-tools"><button type="button" class="button" id="follow" hidden><svg aria-hidden="true"><use href="#i-play"/></svg><span data-t="follow">Follow the water</span></button></div>
-        <aside class="house-card" id="house-card" hidden>
-          <button type="button" id="house-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-          <h3 id="house-name"></h3><p id="house-said"></p><div id="house-notes"></div><a id="house-link" data-t="openSite">Open its website</a>
-        </aside>
-      </div>
-    </div>
-
-    <section class="days-bar" aria-labelledby="replay-title">
-      <button type="button" class="play" id="play"><svg aria-hidden="true"><use href="#i-play"/></svg><span class="visually-hidden" data-t="play">Play the five days</span></button>
-      <ol id="days" class="days"></ol>
-      <p id="replay-title" class="replay"><strong data-t="replay">Replay.</strong> <span data-t="replayNote">Motipura is an invented town. The order of events follows Indore, December 2025.</span></p>
-    </section>
-
-    <section id="pipe" class="panel earth" aria-labelledby="pipe-title" data-look="leak">
-      <h2 id="pipe-title" data-t="pipeTitle">Where does the dirt get in?</h2>
-      <p id="pipe-answer" class="answer" aria-live="polite"></p>
-      <ul id="roads" class="roads"></ul>
-      <button type="button" id="circle-button" class="switch" aria-pressed="false"><i></i><span id="circle-words" data-t="circleOn">Show the usual 250 m circle</span></button>
-      <p id="circle-says" class="circle-says" aria-live="polite"></p>
-      <h3 data-t="table">What each building's website said</h3>
-      <p id="asked" class="fine"></p>
-      <ol id="rows" class="said"></ol>
-      <details>
-        <summary data-t="how">How can it know the pipe?</summary>
-        <p data-t="howText">Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.</p>
-      </details>
-    </section>
-
-    <section id="tap" class="panel aqua" aria-labelledby="tap-title" data-look="home">
+    <section id="tap" class="card tap" aria-labelledby="tap-title" data-behind>
       <h2 id="tap-title" data-t="tapTitle">How is your tap today?</h2>
+      <div class="after">
+        <p id="tap-note" role="status">Press the glass that looks like yours. It is counted at once.</p>
+        <button type="button" id="tap-undo" class="plain" data-t="undo" hidden>Remove my answer</button>
+      </div>
+      <div class="glasses" role="group" aria-labelledby="tap-title">
+        <button type="button" class="glass" data-glass="clean" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gClear">Clear</span></button>
+        <button type="button" class="glass yellow" data-glass="yellow" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gYellow">Yellow</span></button>
+        <button type="button" class="glass brown" data-glass="brown" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gBrown">Brown</span></button>
+        <button type="button" class="glass smells" data-glass="smell" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gSmell">Clear but smells</span></button>
+      </div>
       <form id="tap-form">
-        <fieldset class="glasses">
-          <legend data-t="pick">Pick the glass that looks like yours</legend>
-          <label class="glass clear"><input type="radio" name="glass" value="clean"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gClear">Clear</span></label>
-          <label class="glass yellow"><input type="radio" name="glass" value="yellow"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gYellow">Yellow</span></label>
-          <label class="glass brown"><input type="radio" name="glass" value="brown"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gBrown">Brown</span></label>
-          <label class="glass smells"><input type="radio" name="glass" value="smell"><svg aria-hidden="true"><use href="#glass"/></svg><i class="scent" aria-hidden="true"></i><span data-t="gSmell">Clear but smells</span></label>
-        </fieldset>
-        <label class="or" for="words" data-t="orSay">or say it in your own words, in Hindi or English</label>
-        <div class="say">
+        <label for="words" data-t="orSay">Or say it in your own words, in Hindi or English</label>
+        <div class="write">
           <input id="words" name="words" maxlength="300" autocomplete="off" placeholder="पानी पीला है, बदबू आ रही है">
           <button type="button" id="mic" class="button" hidden><svg aria-hidden="true"><use href="#i-mic"/></svg><span data-t="mic">Speak</span></button>
+          <button type="submit" class="button solid" data-t="tell">Tell the building</button>
         </div>
-        <button type="submit" class="button solid" data-t="tell">Tell the building</button>
-        <p id="tap-note" class="form-note" role="status"></p>
-        <p class="fine" data-t="tapFine">No name, flat or phone number is asked. In this replay your answer stays in your browser.</p>
       </form>
+      <p id="words-note" class="note" role="status"></p>
+      <p class="fine" data-t="tapFine">No name, flat or phone number is asked. In this replay your answer stays in your browser.</p>
     </section>
 
-    <section id="act" class="panel paper" aria-labelledby="act-title" data-look="home">
-      <h2 id="act-title" data-t="actTitle">What to do now</h2>
-      <article class="notice" id="notice">
-        <h3 data-t="homesTitle">Message for our homes</h3>
-        <pre id="homes-text"></pre>
-        <div class="paper-buttons">
-          <button type="button" id="send" class="button solid" data-t="send">Send to every home</button>
-          <button type="button" id="speak" class="button"><svg aria-hidden="true"><use href="#i-sound"/></svg><span data-t="listen">Listen</span></button>
-          <a id="whatsapp" class="button" target="_blank" rel="noopener" data-t="whatsapp">Share on WhatsApp</a>
-        </div>
-        <p id="send-note" class="form-note" role="status"></p>
-      </article>
-      <article class="letter">
-        <h3 data-t="letterTitle">Letter to the water department</h3>
-        <pre id="letter-text" lang="en"></pre>
-        <div class="paper-buttons"><button type="button" id="copy-letter" class="button" data-t="copy">Copy the letter</button></div>
-        <p id="copy-note" class="form-note" role="status"></p>
-      </article>
+    <section class="card homes" aria-labelledby="homes-title" data-behind>
+      <h2 id="homes-title"></h2>
+      <ul id="homes-counts" class="homes-counts"></ul>
+      <div id="homes-bar" class="homes-bar" aria-hidden="true"></div>
+      <a id="ask-homes" class="button" target="_blank" rel="noopener" data-t="askHomes">Ask the homes that have not said</a>
     </section>
+
+    <section id="warn" class="card warn" aria-labelledby="warn-title" data-behind>
+      <h2 id="warn-title" data-t="homesTitle">Message for our homes</h2>
+      <pre id="homes-text"></pre>
+      <div class="buttons" id="send-buttons">
+        <button type="button" id="send" class="button solid" data-t="send">Send to every home</button>
+        <a id="whatsapp" class="button" target="_blank" rel="noopener" data-t="whatsapp">Share on WhatsApp</a>
+        <button type="button" id="speak" class="button"><svg aria-hidden="true"><use href="#i-sound"/></svg><span data-t="listen">Listen</span></button>
+      </div>
+      <div class="sure" id="send-sure" hidden>
+        <p id="send-question"></p>
+        <div class="buttons"><button type="button" id="send-yes" class="button solid" data-t="yesSend">Yes, send it</button><button type="button" id="send-no" class="button" data-t="noSend">Do not send</button></div>
+      </div>
+      <p id="send-note" class="note" role="status"></p>
+    </section>
+
+    <div class="stack">
+    <section id="pipe" class="card pipe" aria-labelledby="pipe-title">
+      <div class="found" data-behind>
+        <h2 id="pipe-title" data-t="pipeTitle">Where does the dirt get in?</h2>
+        <p id="pipe-answer" class="answer" aria-live="polite"></p>
+        <div id="roads-box" hidden><p data-t="roadsTitle">Two pipes could be the one. Open the likelier one first.</p><ul id="roads" class="roads"></ul></div>
+      </div>
+      <div class="stage-place">
+        <div class="stage" id="stage">
+          <div class="town-window"></div>
+          <p class="clock" data-keep-clear><span data-t="clock">Morning water</span> <b id="clock">06:00</b></p>
+          <div class="looks" id="looks" role="group" aria-labelledby="pipe-title" hidden>
+            <button type="button" id="look-whole" aria-pressed="true" data-t="lookWhole">Whole town</button>
+            <button type="button" id="look-leak" aria-pressed="false" data-t="lookLeak">Where it gets in</button>
+          </div>
+          <div class="stage-tools">
+            <button type="button" class="button" id="follow" hidden><svg aria-hidden="true"><use href="#i-play"/></svg><span data-t="follow">Follow the water</span></button>
+            <button type="button" class="button" id="bigger" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bigger"/></svg><span id="bigger-words">Make it bigger</span></button>
+          </div>
+          <section class="house-card" id="house-card" aria-labelledby="house-name" hidden>
+            <button type="button" id="house-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+            <h3 id="house-name"></h3><p id="house-said"></p><div id="house-notes"></div><a id="house-link" data-t="openSite">Open its website</a>
+          </section>
+        </div>
+      </div>
+      <div class="said" data-behind>
+        <h3 id="said-title" data-t="table">What each building's website said</h3>
+        <p id="asked" class="fine"></p>
+        <table class="facts" aria-labelledby="said-title">
+          <thead><tr><th scope="col" data-t="thTime">Water arrives</th><th scope="col" data-t="thBuilding">Building</th><th scope="col" data-t="thHomes">Homes say</th><th scope="col" data-t="thChance">Chance it is dirty</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <details>
+          <summary data-t="how">How can it know the pipe?</summary>
+          <p data-t="howText">Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.</p>
+        </details>
+      </div>
+    </section>
+    <section id="near" class="card near" aria-labelledby="near-title" data-behind>
+      <h2 id="near-title" data-t="nearTitle">Did something happen near us?</h2>
+      <p data-t="nearWhy">Digging, a broken drain, a tank cleaning. The neighbours' assistants ask for this, because it can show which pipe to open.</p>
+      <ul id="near-list" class="near-list"></ul>
+      <form id="near-form">
+        <label for="near-words" data-t="nearLabel">What happened today</label>
+        <div class="write"><input id="near-words" maxlength="200" autocomplete="off" placeholder="Road dug up outside the gate"><button type="submit" class="button solid" data-t="nearAdd">Add</button></div>
+      </form>
+      <p id="near-note" class="note" role="status"></p>
+    </section>
+    <section class="card record" aria-labelledby="record-title" data-behind>
+      <h2 id="record-title" data-t="recordTitle">Our record, day by day</h2>
+      <table class="facts" aria-labelledby="record-title">
+        <thead><tr><th scope="col" data-t="thDay">Day</th><th scope="col" data-t="thHomes">Homes say</th><th scope="col" data-t="thCase">Case</th></tr></thead>
+        <tbody id="record"></tbody>
+      </table>
+      <p class="fine" data-t="recordHow">A repair notice does not close the case. It closes when our homes say the water is clean.</p>
+    </section>
+    </div>
 
     {{assistant}}
+
+    <section id="papers" class="card letter" aria-labelledby="letter-title" data-behind>
+      <h2 id="letter-title" data-t="letterTitle">Letter to the water department</h2>
+      <p class="fine" data-t="letterHow">Print it or copy it. This page does not send it.</p>
+      <pre id="letter-text" lang="en"></pre>
+      <button type="button" id="letter-more" class="plain" aria-expanded="false" aria-controls="letter-text">Show the whole letter</button>
+      <div class="buttons">
+        <button type="button" id="copy-letter" class="button solid" data-t="copy">Copy the letter</button>
+        <button type="button" id="print" class="button" data-t="print">Print letter and record</button>
+      </div>
+      <p id="copy-note" class="note" role="status"></p>
+    </section>
   </main>
 
-  <footer>
+  <footer data-behind>
     <p data-t="foot1">This page points to where to look. It does not test water. Only a lab test can say water is safe.</p>
     <p data-t="foot2">Every building, home and answer here is invented. Same Pipe is an independent project and is not run by any water department.</p>
     <p>{{front}}<a href="https://github.com/prayag-1771/same-pipe" data-t="code">Code and how it works</a></p>

@@ -7,6 +7,14 @@ export function freeSpace(holder) {
   return { x: mark.left - box.left + mark.width / 2, y: mark.top - box.top + mark.height / 2, w: Math.max(80, mark.width), h: Math.max(80, mark.height), full: box };
 }
 
+/** The direction to look at the whole town from, in degrees, so it fills the room it has. */
+export function wholeAngle({ w, h }) {
+  if (w < 520) {
+    return { yaw: 35, pitch: 37 };
+  }
+  return w / h > 1.45 ? { yaw: 12, pitch: 33 } : { yaw: 24, pitch: 34 };
+}
+
 export class Plates {
   /** `picture` is the canvas or drawing they stand over. */
   constructor(picture) {
@@ -14,6 +22,7 @@ export class Plates {
     this.layer.className = "town-labels";
     this.layer.setAttribute("aria-hidden", "true");
     picture.after(this.layer);
+    this.corner = picture.parentElement.querySelector("[data-keep-clear]");
     this.all = new Map();
   }
 
@@ -53,28 +62,42 @@ export class Plates {
 
   /**
    * Put every plate over its spot. `project` turns a spot into pixels. A plate that would
-   * cover another moves up until it is clear: slowly while the camera moves, or at once.
+   * cover another moves up until it is clear: slowly while the camera moves, or at once. One
+   * that would end up far from its building stays away, until somebody points at the building.
+   * On a page with a corner to keep clear, plates also stay whole inside the frame.
    */
   move(project, { waiting = false, atOnce = false } = {}) {
+    this.again = () => this.move(project, { waiting, atOnce });
     const taken = [];
+    const { clientWidth: wide, clientHeight: high } = this.layer;
+    const most = high * 0.17;
+    const corner = this.corner && { left: this.corner.offsetLeft, bottom: this.corner.offsetTop + this.corner.offsetHeight };
+    const inside = (x, y, { w, h }) => corner ? Math.max(w / 2 + 5, Math.min((y - h < corner.bottom ? corner.left : wide) - w / 2 - 5, x)) : x;
     for (const p of this.all.values()) {
-      const show = Boolean(p.at) && !(waiting && p.kind === "building");
+      let show = Boolean(p.at) && !(waiting && p.kind === "building");
       if (show) {
         p.size ||= { w: p.node.offsetWidth, h: p.node.offsetHeight };
         const spot = project(p.at);
-        let { y } = spot;
-        for (let tries = 0; tries < 6 && p.size.w; tries += 1) {
-          const hit = taken.find((t) => Math.abs(t.x - spot.x) < (t.w + p.size.w) / 2 + 4 && y > t.y - t.h - 3 && y - p.size.h < t.y + 3);
+        let y = corner && spot.y > -20 ? Math.max(spot.y, p.size.h + 5) : spot.y;
+        let x = inside(spot.x, y, p.size);
+        for (let tries = 0; tries < 6 && p.size.w && !p.pointed; tries += 1) {
+          const hit = taken.find((t) => Math.abs(t.x - x) < (t.w + p.size.w) / 2 + 4 && y > t.y - t.h - 3 && y - p.size.h < t.y + 3);
           if (!hit) {
             break;
           }
           y = hit.y - hit.h - 4;
+          x = inside(spot.x, y, p.size);
         }
-        if (p.size.w) {
-          taken.push({ x: spot.x, y, w: p.size.w, h: p.size.h });
+        const outside = corner && (spot.x < 0 || spot.x > wide || spot.y > high || y < p.size.h);
+        if (p.kind === "building" && (spot.y - y > most || outside)) {
+          show = false;
+        } else if (p.size.w) {
+          taken.push({ x, y, w: p.size.w, h: p.size.h });
         }
-        p.lift = atOnce ? y - spot.y : p.lift === undefined ? 0 : p.lift + (y - spot.y - p.lift) * 0.2;
-        p.node.style.transform = `translate(-50%, -100%) translate(${spot.x.toFixed(1)}px, ${(spot.y + p.lift).toFixed(1)}px)`;
+        const ease = (was, to) => atOnce ? to : was === undefined ? 0 : was + (to - was) * 0.2;
+        p.lift = ease(p.lift, y - spot.y);
+        p.shift = ease(p.shift, x - spot.x);
+        p.node.style.transform = `translate(-50%, -100%) translate(${(spot.x + p.shift).toFixed(1)}px, ${(spot.y + p.lift).toFixed(1)}px)`;
       }
       if (show !== p.was) {
         p.node.classList.toggle("on", show);
@@ -85,8 +108,10 @@ export class Plates {
 
   hover(id) {
     for (const [key, p] of this.all) {
-      p.node.classList.toggle("hover", key === id);
+      p.pointed = key === id;
+      p.node.classList.toggle("hover", p.pointed);
     }
+    this.again?.();
   }
 
   remove() {

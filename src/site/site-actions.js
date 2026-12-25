@@ -36,6 +36,19 @@ export function registerActions(actions) {
     execute: (args) => App.page.reportMyTap(args),
   });
   actions.register({
+    name: "add_notice",
+    description: "Note something that happened near this building on the day shown, such as digging, a broken drain, a burst pipe or a tank cleaning, only when the visitor says it happened. It goes into this building's facts and letter. Use their own words, short, with no names, flats or phone numbers. Returns ok false with a reason when it cannot be noted.",
+    effect: "write",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["text"],
+      properties: { text: { type: "string", minLength: 6, maxLength: 200, description: "What happened and where, for example: Road dug up outside the gate." } },
+    },
+    execute: async (args) => {
+      await App.page.ready;
+      return App.page.addNotice(args.text);
+    },
+  });
+  actions.register({
     name: "show_day",
     description: "Show another day of the replay on the page, only when the visitor asks. Returns that day's advice for this building.",
     effect: "write",

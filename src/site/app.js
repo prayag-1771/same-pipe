@@ -1,11 +1,10 @@
 // One building's page. The page's buttons and the assistant call the same methods, so both
 // follow the same rules. Works without the assistant and without an AI key.
 import { readAnswer } from "../core/answers.js";
-import { departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
+import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { circle, follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts } from "./facts.js";
-import { shuffledPanes } from "./panes.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
@@ -16,6 +15,8 @@ const percent = (x) => Math.min(99, Math.round(x * 100));
 const HERE = new URL("./water.json", import.meta.url).href;
 /** Seconds each day stays on screen while the replay plays by itself. */
 const DAY_SECONDS = 7.5;
+/** Notes one building may add for one day. The neighbours read no more than five. */
+const MOST_NOTES = 5;
 
 /** A new element with classes and text. Text is set as text: names come from other sites. */
 function make(tag, className, ...children) {
@@ -25,6 +26,17 @@ function make(tag, className, ...children) {
   }
   node.append(...children.filter((c) => c !== null && c !== undefined));
   return node;
+}
+
+/** One row of a table, and under it a wide row for anything longer. */
+function rows(cells, more, className) {
+  const main = make("tr", className, ...cells);
+  return more.length ? [main, make("tr", className ? `${className} more` : "more", make("td"), wide(make("td", "", ...more.map((m) => make("p", "", m))), cells.length - 1))] : [main];
+}
+
+function wide(cell, columns) {
+  cell.colSpan = columns;
+  return cell;
 }
 
 export class App {
@@ -37,9 +49,16 @@ export class App {
     this.sites = [];
     this.silent = [];
     this.asking = true;
-    this.showCircle = false;
+    /** This visitor's own answers and notes, by day. */
     this.mine = {};
+    this.near = {};
     this.sent = {};
+    /** What the town's card shows: "whole", or "leak" for the place the dirt gets in. */
+    this.view = "whole";
+    /** The words under a form, by their key, so they follow the language. */
+    this.notes = { words: null, near: null, copy: null };
+    this.wholeLetter = false;
+    this.calls = 0;
     this.version = 0;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -55,13 +74,13 @@ export class App {
     return (language === "hi" && site?.nameHi) || site?.name || (id === "main" ? "the main" : id);
   }
 
-  /** Every site as published, with this visitor's own answer added to this building. */
+  /** Every site as published, with this visitor's own answer and notes added to this building. */
   town() {
     return this.sites.map((site, i) => (i > 0 ? site : {
       ...site,
       days: site.days.map((d) => {
-        const answer = this.mine[d.day];
-        return answer ? { ...d, dirty: d.dirty + (answer.water === "dirty" ? 1 : 0), clean: d.clean + (answer.water === "clean" ? 1 : 0) } : d;
+        const { water } = this.mine[d.day] ?? {};
+        return { ...d, dirty: d.dirty + (water === "dirty" ? 1 : 0), clean: d.clean + (water === "clean" ? 1 : 0), notices: [...d.notices, ...(this.near[d.day] ?? [])] };
       }),
     }));
   }
@@ -70,7 +89,7 @@ export class App {
   today() {
     if (this.worked?.version !== this.version) {
       const town = this.town();
-      const { trace, buildings } = follow(town, this.day);
+      const { trace, buildings, history } = follow(town, this.day);
       const facts = Object.fromEntries(town.map((s) => [s.id, onDay(s, this.day)]));
       const place = whereItEnters(trace);
       const mine = buildings[this.me.id];
@@ -78,7 +97,7 @@ export class App {
         me: this.me.id, place, facts: facts[this.me.id], level: mine.message, caseState: mine.case,
         nameOf: (id) => ({ en: this.name(id, "en"), hi: this.name(id, "hi") }),
       });
-      this.worked = { version: this.version, town, trace, buildings, facts, place, mine, why };
+      this.worked = { version: this.version, town, trace, buildings, history, facts, place, mine, why };
     }
     return this.worked;
   }
@@ -102,7 +121,7 @@ export class App {
   async waterStatus(day) {
     await this.ready;
     if (day !== undefined && day !== this.day) {
-      return ownFacts(this.me, day);
+      return ownFacts(this.town()[0], day);
     }
     const { mine, why, facts, place } = this.today();
     return {
@@ -118,8 +137,10 @@ export class App {
   /** Read every neighbour again and work out where the dirt gets in. */
   async tracePipe() {
     await this.ready;
+    this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
     await this.askNeighbours();
+    this.showAsking(false);
     const { trace, buildings, place, facts, town } = this.today();
     const usual = circle(town, this.day);
     // The buildings that could settle it, and whose assistants this site may ask.
@@ -159,10 +180,37 @@ export class App {
       answer.water = "dirty";
     }
     this.mine[this.day] = answer;
+    this.notes.words = null;
     this.remember();
     this.changed();
     const { mine, why, facts } = this.today();
     return { ok: true, counted: answer, homesDirtyHere: facts[this.me.id].dirty, homesCleanHere: facts[this.me.id].clean, advice: mine.message, reason: why.en, reasonHindi: why.hi };
+  }
+
+  forgetMyTap() {
+    delete this.mine[this.day];
+    this.remember();
+    this.changed();
+  }
+
+  /** Note something that happened near this building today. It can settle which pipe it is. */
+  addNotice(text) {
+    const words = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    const today = this.near[this.day] ?? [];
+    const problem = words.length < 6 ? "nearShort" : /\d(?:[\s-]?\d){7,}/.test(words) ? "nearPrivate" : today.length + (this.published(this.me).notices ?? []).length >= MOST_NOTES ? "nearFull" : null;
+    if (problem) {
+      return { ok: false, field: "text", problem, reason: WORDS[this.language][problem] };
+    }
+    this.near[this.day] = [...today, words];
+    this.remember();
+    this.changed();
+    return { ok: true, day: this.day, noted: words, note: "Replay: the note stays in this browser. Neighbours' sites do not get it." };
+  }
+
+  removeNotice(day, index) {
+    this.near[day] = this.near[day].filter((_, i) => i !== index);
+    this.remember();
+    this.changed();
   }
 
   /** The message for this building's homes, or the letter for the department. */
@@ -220,6 +268,8 @@ export class App {
       return { ok: false, field: "day", reason: `Choose a day from 1 to ${TOWN.lastDay}.` };
     }
     this.day = day;
+    this.notes = { words: null, near: null, copy: null };
+    this.askToSend(false);
     this.changed();
     const { mine, why } = this.today();
     return { ok: true, day, happened: TOWN.days.find((d) => d.day === day).what, advice: mine.message, reason: why.en, case: mine.case };
@@ -239,36 +289,40 @@ export class App {
     }
     const me = checkedSite(await readPublicFile(HERE), HERE);
     this.sites = [me];
-    try {
-      this.mine = JSON.parse(localStorage.getItem(this.memoryKey())) || {};
-    } catch {
-      this.mine = {};
+    for (const kept of ["mine", "near"]) {
+      try {
+        this[kept] = JSON.parse(localStorage.getItem(this.memoryKey(kept))) || {};
+      } catch {
+        this[kept] = {};
+      }
     }
     this.changed();
     await this.askNeighbours();
-    this.raiseTown();
+    // The town is heavy, so it loads last, and on a phone only when it is about to be seen.
+    new IntersectionObserver((entries, eye) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        eye.disconnect();
+        this.raiseTown();
+      }
+    }, { rootMargin: "500px 0px" }).observe($("stage"));
   }
 
-  /** Load the town last, so everything else on the page is ready first. */
   async raiseTown() {
     await Promise.all(["700 48px \"Anek Latin\"", "700 48px \"Anek Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
     await openTown($("stage"), {
-      still: this.calm, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; },
+      still: this.calm, brief: true, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; },
       use: (stage) => {
-        const first = !this.stage;
         this.stage = stage;
+        stage.looking = this.view;
         stage.show(this.townView());
         $("follow").hidden = this.calm || !stage.flies;
-        if (first) {
-          this.watchSections();
-        }
       },
     });
   }
 
   townView() {
     const w = WORDS[this.language];
-    return modelView({ ...this.today(), day: this.day, me: this.me.id, name: TOWN.name, words: w, nameOf: (id) => this.name(id), usual: this.showCircle ? circle(this.town(), this.day) : null });
+    return modelView({ ...this.today(), day: this.day, me: this.me.id, name: TOWN.name, words: w, nameOf: (id) => this.name(id), usual: null });
   }
 
   async askNeighbours() {
@@ -290,13 +344,14 @@ export class App {
     this.changed();
   }
 
-  memoryKey() {
-    return `same-pipe:${this.me.id}`;
+  memoryKey(kept) {
+    return kept === "mine" ? `same-pipe:${this.me.id}` : `same-pipe:${this.me.id}:${kept}`;
   }
 
   remember() {
     try {
-      localStorage.setItem(this.memoryKey(), JSON.stringify(this.mine));
+      localStorage.setItem(this.memoryKey("mine"), JSON.stringify(this.mine));
+      localStorage.setItem(this.memoryKey("near"), JSON.stringify(this.near));
     } catch {
       // Private windows may refuse storage. The answer still counts until the page closes.
     }
@@ -320,9 +375,13 @@ export class App {
     $("language-en").setAttribute("aria-pressed", String(this.language === "en"));
     $("language-hi").setAttribute("aria-pressed", String(this.language === "hi"));
     this.renderDays(w);
-    this.renderVerdict(w);
+    this.renderSign(w);
+    this.renderTap(w);
+    this.renderHomes(w);
     this.renderPipe(w);
     this.renderPapers(w);
+    this.renderNear(w);
+    $("assistant-heading").textContent = w.askTitle(this.name(this.me.id));
     this.stage?.show(this.townView());
     this.openHouse(this.house, false);
   }
@@ -330,7 +389,7 @@ export class App {
   renderDays(w) {
     if (!$("days").children.length) {
       $("days").replaceChildren(...TOWN.days.map(({ day }) => {
-        const button = make("button", "", make("i"), make("strong"), make("span"));
+        const button = make("button");
         button.type = "button";
         button.id = `day-${day}`;
         button.addEventListener("click", () => {
@@ -340,26 +399,24 @@ export class App {
         return make("li", "", button);
       }));
     }
-    TOWN.days.forEach(({ day, what, whatHi }) => {
-      const button = $(`day-${day}`);
-      button.setAttribute("aria-pressed", String(day === this.day));
-      button.classList.toggle("past", day < this.day);
-      button.querySelector("strong").replaceChildren(`${w.day} ${day}`, day === TOWN.today ? make("small", "", `, ${w.today}`) : "");
-      button.querySelector("span").textContent = this.language === "hi" ? whatHi : what;
-    });
-    $("days").style.setProperty("--done", String((this.day - 1) / (TOWN.days.length - 1)));
+    for (const { day, what, whatHi } of TOWN.days) {
+      $(`day-${day}`).setAttribute("aria-pressed", String(day === this.day));
+      $(`day-${day}`).replaceChildren(`${w.day} ${day}`, day === TOWN.today ? make("small", "", `, ${w.today}`) : "");
+      if (day === this.day) {
+        $("happened").textContent = this.language === "hi" ? whatHi : what;
+      }
+    }
     $("play").setAttribute("aria-pressed", String(Boolean(this.playing)));
     $("play").querySelector("use").setAttribute("href", this.playing ? "#i-pause" : "#i-play");
     $("play").querySelector("span").textContent = this.playing ? w.pause : w.play;
   }
 
-  renderVerdict(w) {
-    const { mine, why, facts, place } = this.today();
-    const here = facts[this.me.id];
+  /** The sign at the top: may we drink it, why, and what to do. */
+  renderSign(w) {
+    const { mine, why, place } = this.today();
     const ownTank = place.kind === "tank" && place.before === this.me.id;
     const kind = mine.case === "closed" && mine.message === "none" ? "closed" : mine.message;
     $("verdict-box").dataset.level = kind;
-    document.documentElement.dataset.level = kind;
     $("verdict-day").textContent = `${w.day} ${this.day}${this.day === TOWN.today ? `, ${w.today}` : ""}`;
     $("verdict").textContent = kind === "strong" && ownTank ? w.tank : w[kind];
     $("reason").textContent = why[this.language];
@@ -367,90 +424,160 @@ export class App {
     const claim = this.published(this.me).repairClaim;
     const state = { open: w.caseOpen, reopened: w.caseReopened, asking: w.caseAsking, closed: w.caseClosed }[mine.case];
     $("case-line").textContent = [claim && w.claimed(claim), state].filter(Boolean).join(" ");
-    const homes = this.me.homes;
-    const quiet = Math.max(0, homes - here.dirty - here.clean);
-    $("windows").replaceChildren(...shuffledPanes({ homes, dirty: here.dirty, clean: here.clean }, this.day).map((state) => make("i", state)));
-    $("windows-caption").textContent = w.windows(here.dirty, here.clean, quiet);
+    $("why").hidden = place.kind === "none" || kind === "closed";
+  }
+
+  renderTap(w) {
+    const mine = this.mine[this.day];
+    const glass = !mine ? null : mine.water === "clean" ? "clean" : mine.colour ?? (mine.smell ? "smell" : null);
+    for (const button of document.querySelectorAll("[data-glass]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.glass === glass));
+    }
+    $("tap-note").textContent = mine ? [w.counted(mine), mine.ill ? DOCTOR[this.language] : ""].join(" ").trim() : w.pick;
+    $("tap-note").classList.toggle("note", Boolean(mine));
+    $("tap-undo").hidden = !mine;
+    $("words-note").textContent = this.notes.words ? w[this.notes.words] : "";
+  }
+
+  renderHomes(w) {
+    const { dirty, clean } = this.today().facts[this.me.id];
+    const { homes } = this.me;
+    const said = { dirty, clean, quiet: Math.max(0, homes - dirty - clean) };
+    $("homes-title").textContent = w.homesCount(homes);
+    $("homes-bar").replaceChildren(...Object.entries(said).filter(([, n]) => n).map(([kind, n]) => {
+      const part = make("i", kind);
+      part.style.flexGrow = String(n);
+      return part;
+    }));
+    $("homes-counts").replaceChildren(...Object.entries(said).map(([kind, n]) => make("li", kind, make("strong", "", String(n)), make("span", "", w.homesSay[kind]))));
+    $("ask-homes").hidden = !said.quiet;
+    $("ask-homes").href = `https://wa.me/?text=${encodeURIComponent(w.askText(this.name(this.me.id), `${location.origin}${location.pathname}#tap`))}`;
   }
 
   renderPipe(w) {
-    const { trace, buildings, place, facts, town } = this.today();
+    const { trace, place, facts, town } = this.today();
     const roads = place.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2);
     let answer = w.nowhere;
     if (this.asking) {
       answer = w.asking;
-    } else if (place.kind === "tank") {
-      answer = w.inTank(this.name(place.before), percent(place.sure));
-    } else if (place.kind === "pipe") {
-      answer = w.enters(this.name(place.before), percent(place.sure));
-      if (roads.length > 1) {
-        answer += ` ${w.roads(roads.map((r) => w.road(this.name(r.from), percent(r.chance))).join(w.or))}`;
-      }
+    } else if (place.kind !== "none") {
+      answer = (place.kind === "tank" ? w.inTank : w.enters)(this.name(place.before), percent(place.sure));
     }
     $("pipe-answer").textContent = answer;
-    $("roads").replaceChildren(...(this.asking || roads.length < 2 ? [] : roads.map((r) => {
+    $("roads-box").hidden = this.asking || roads.length < 2;
+    $("roads").replaceChildren(...roads.map((r) => {
       const pipe = make("i", "road-pipe", make("b"));
       pipe.style.setProperty("--share", String(r.chance));
-      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), make("strong", "", `${percent(r.chance)}%`), pipe);
-    })));
-    const usual = circle(town, this.day);
+      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), pipe, make("strong", "", `${percent(r.chance)}%`));
+    }));
+    $("looks").hidden = place.kind === "none";
+    if (place.kind === "none" && this.view === "leak") {
+      this.lookAt("whole");
+    }
+    $("look-whole").setAttribute("aria-pressed", String(this.view === "whole"));
+    $("look-leak").setAttribute("aria-pressed", String(this.view === "leak"));
+    $("bigger-words").textContent = this.big ? w.smaller : w.bigger;
     $("asked").textContent = [w.askedAll(this.sites.length - 1), this.silent.length ? w.silent(this.silent.length) : ""].filter(Boolean).join(" ");
-    const list = (ids) => ids.map((id) => this.name(id)).join(", ");
-    $("circle-says").textContent = this.showCircle && usual.centre
-      ? w.circleSays(list(usual.inside.filter((id) => buildings[id].message === "none")) || w.nobody, list(this.missedBy(usual))) : "";
-    $("circle-words").textContent = this.showCircle ? w.circleOff : w.circleOn;
-    $("circle-button").setAttribute("aria-pressed", String(this.showCircle));
-    $("circle-button").disabled = !usual.centre;
-    // In the order the water arrives, like stops along the pipe.
-    $("rows").replaceChildren(...[...town].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => {
-      const mine = s.id === this.me.id;
+    // In the order the water arrives.
+    $("rows").replaceChildren(...[...town].sort((a, b) => a.arrives.localeCompare(b.arrives)).flatMap((s) => {
+      const ours = s.id === this.me.id;
       const link = make("a", "", this.name(s.id));
       link.href = `${s.page}?day=${this.day}`;
-      const { dirty, clean } = facts[s.id];
-      const chance = trace.chance[s.id];
-      const row = make("li", mine ? "mine" : "", make("time", "", s.arrives), make("i", "stop"),
-        make("div", "", make("p", "who", link, mine ? make("em", "", w.ours) : null),
-          make("p", "what", w.homesSaid(dirty, clean), place.kind === "none" ? null : make("span", "", w.chanceDirty(percent(chance)))),
-          ...this.notices(s).map((n) => make("blockquote", "", `${w.day} ${n.day}: ${n.text}`))));
-      row.style.setProperty("--dirt", String(place.kind === "none" ? 0 : chance));
-      return row;
+      const name = make("th", "", ours ? this.name(s.id) : link, ours ? make("em", "", w.ours) : null);
+      name.scope = "row";
+      const known = place.kind !== "none";
+      const chance = make("span", "chance", known ? make("i") : null, !known ? w.noChance : trace.chance[s.id] < 0.01 ? w.rare : `${percent(trace.chance[s.id])}%`);
+      chance.style.setProperty("--dirt", String(trace.chance[s.id]));
+      const lines = rows([make("td", "", s.arrives), name, make("td", "", w.homesSaid(facts[s.id].dirty, facts[s.id].clean)), make("td", "", chance)],
+        this.notices(s).map((n) => `${w.day} ${n.day}: ${n.text}`), ours ? "mine" : "");
+      lines.forEach((line) => {
+        line.addEventListener("pointerenter", () => this.stage?.plates.hover(s.id));
+        line.addEventListener("pointerleave", () => this.stage?.plates.hover(null));
+      });
+      return lines;
     }));
   }
 
   renderPapers(w) {
     const homes = this.writeMessage("homes");
     $("homes-text").textContent = homes.text;
+    $("homes-text").dataset.level = homes.level;
     $("whatsapp").href = `https://wa.me/?text=${encodeURIComponent(homes.text)}`;
     $("send").disabled = homes.level === "none";
+    $("send-question").textContent = w.sendSure(this.me.homes);
     $("send-note").textContent = this.sent[this.day] ? w.sent(this.me.homes) : "";
-    $("notice").dataset.level = homes.level;
     const letter = this.writeMessage("department");
     $("letter-text").textContent = letter.ok ? letter.text : w.noLetter;
+    $("letter-text").classList.toggle("cut", letter.ok && !this.wholeLetter);
+    $("letter-more").hidden = !letter.ok;
+    $("letter-more").textContent = this.wholeLetter ? w.letterLess : w.letterMore;
+    $("letter-more").setAttribute("aria-expanded", String(this.wholeLetter));
     $("copy-letter").disabled = !letter.ok;
+    $("copy-note").textContent = this.notes.copy ? w[this.notes.copy] : "";
+    const { town, history } = this.today();
+    $("record").replaceChildren(...history.flatMap(({ day, buildings }) => {
+      const facts = onDay(town[0], day);
+      const claim = this.published(this.me, day).repairClaim;
+      const head = make("th", "", String(day));
+      head.scope = "row";
+      return rows([head, make("td", "", w.homesSaid(facts.dirty, facts.clean)), make("td", "", w.cases[buildings[this.me.id].case])],
+        [claim && w.claimed(claim), this.sent[day] && w.warned(this.me.homes)].filter(Boolean));
+    }));
+  }
+
+  /** What happened near this building: published notes, and this visitor's own, which can go. */
+  renderNear(w) {
+    const lines = this.me.days.filter((d) => d.day <= this.day).flatMap(({ day, notices }) => [
+      ...notices.map((text) => make("li", "", make("span", "", `${w.day} ${day}: ${text}`))),
+      ...(this.near[day] ?? []).map((text, i) => {
+        const remove = make("button", "plain", w.nearRemove);
+        remove.type = "button";
+        remove.addEventListener("click", () => {
+          this.notes.near = null;
+          this.removeNotice(day, i);
+        });
+        return make("li", "", make("span", "", `${w.day} ${day}: ${text}`), remove);
+      }),
+    ]);
+    $("near-list").replaceChildren(...(lines.length ? lines : [make("li", "", make("span", "", w.nearNone))]));
+    $("near-words").placeholder = w.nearHint;
+    $("near-note").textContent = this.notes.near ? w[this.notes.near] : "";
   }
 
   // ---- the town --------------------------------------------------------------------------
 
-  /** Point the camera at what the section on screen talks about. */
-  watchSections() {
-    const onScreen = new Map();
-    const pick = () => {
-      const best = [...onScreen].filter(([, seen]) => seen).map(([node]) => node).at(-1);
-      const look = this.showCircle && best?.dataset.look !== "home" ? "above" : best?.dataset.look;
-      if (look && look !== this.stage.looking) {
-        this.stage.look(look);
+  /** Show the whole town, or the place where the dirt gets in. */
+  lookAt(view) {
+    this.view = view;
+    this.stage?.look(view);
+    $("look-whole").setAttribute("aria-pressed", String(view === "whole"));
+    $("look-leak").setAttribute("aria-pressed", String(view === "leak"));
+  }
+
+  /** While assistants are asked, the camera steps back far enough to see the calls go out. */
+  showAsking(start = true) {
+    this.calls = Math.max(0, this.calls + (start ? 1 : -1));
+    clearTimeout(this.settling);
+    if (start) {
+      if (this.stage?.looking !== "asking") {
+        this.stage?.look("asking");
       }
-    };
-    this.lookAgain = pick;
-    const eye = new IntersectionObserver((entries) => {
-      entries.forEach((e) => onScreen.set(e.target, e.isIntersecting));
-      pick();
-    }, { rootMargin: "-48% 0px -48% 0px" });
-    document.querySelectorAll("[data-look]").forEach((section) => eye.observe(section));
-    // On a phone, later sections slide over the town; nothing needs drawing under them.
-    addEventListener("scroll", () => {
-      this.stage.covered = innerWidth < 1000 && $("tap").getBoundingClientRect().top < 0;
-    }, { passive: true });
+    } else if (!this.calls) {
+      this.settling = setTimeout(() => this.lookAt(this.view), 2500);
+    }
+  }
+
+  /** The town over the whole window, with the days still at hand, or back in its card. */
+  makeBig(big) {
+    this.big = big;
+    document.documentElement.classList.toggle("big-town", big);
+    document.querySelectorAll("[data-behind]").forEach((node) => { node.inert = big; });
+    $("bigger").setAttribute("aria-pressed", String(big));
+    $("bigger").querySelector("use").setAttribute("href", big ? "#i-close" : "#i-bigger");
+    $("bigger-words").textContent = WORDS[this.language][big ? "smaller" : "bigger"];
+    if (!big) {
+      this.stage?.look(this.view, 0);
+    }
   }
 
   /** A small card with what one building's own website said. */
@@ -464,7 +591,7 @@ export class App {
     const w = WORDS[this.language];
     const { facts } = this.today();
     $("house-name").textContent = this.name(id);
-    $("house-said").textContent = `${w.arrivesAt(site.arrives)}. ${w.homesSaid(facts[id].dirty, facts[id].clean)}.`;
+    $("house-said").textContent = `${w.arrivesAt(site.arrives)}. ${w.thHomes}: ${w.homesSaid(facts[id].dirty, facts[id].clean)}.`;
     $("house-notes").replaceChildren(...this.notices(site).map((n) => make("blockquote", "", `${w.day} ${n.day}: ${n.text}`)));
     $("house-link").href = `${site.page}?day=${this.day}`;
     $("house-link").hidden = id === this.me.id;
@@ -483,6 +610,7 @@ export class App {
       return;
     }
     const w = WORDS[this.language];
+    this.showAsking(phase === "start");
     if (phase === "start") {
       this.stage?.ask(to);
       const line = make("li", "asking", w.asks(this.name(this.me.id), this.name(to)));
@@ -525,65 +653,108 @@ export class App {
   listen() {
     $("language-en").addEventListener("click", () => this.setLanguage("en"));
     $("language-hi").addEventListener("click", () => this.setLanguage("hi"));
-    $("circle-button").addEventListener("click", () => {
-      this.showCircle = !this.showCircle;
-      this.render();
-      this.lookAgain?.();
-    });
     $("play").addEventListener("click", () => this.playDays());
+    this.listenToTown();
+    // A question from the page goes into the chat box, for the visitor to send.
+    const askInChat = (question) => {
+      const box = document.querySelector("#ns-input");
+      if (box) {
+        box.value = question;
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.focus({ preventScroll: true });
+      }
+    };
+    document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
+    $("why").addEventListener("click", () => askInChat(WORDS[this.language].ask2));
+
+    for (const button of document.querySelectorAll("[data-glass]")) {
+      button.addEventListener("click", () => {
+        const { glass } = button.dataset;
+        this.reportMyTap({ clean: { water: "clean" }, smell: { water: "dirty", smell: true } }[glass] ?? { water: "dirty", colour: glass });
+      });
+    }
+    $("tap-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const words = $("words").value.trim();
+      if (words && this.reportMyTap({ words }).ok) {
+        event.target.reset();
+        return;
+      }
+      this.say("words", words ? "unread" : "needOne");
+      $("words").focus();
+    });
+    $("tap-undo").addEventListener("click", () => {
+      this.forgetMyTap();
+      document.querySelector("[data-glass]").focus({ preventScroll: true });
+    });
+
+    $("send").addEventListener("click", () => this.askToSend(true));
+    $("send-no").addEventListener("click", () => this.askToSend(false, $("send")));
+    $("send-yes").addEventListener("click", () => {
+      this.sendToHomes();
+      this.askToSend(false, $("send"));
+    });
+    $("copy-letter").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("letter-text").textContent);
+        this.say("copy", "copied");
+      } catch {
+        this.say("copy", "notCopied");
+      }
+    });
+    $("letter-more").addEventListener("click", () => {
+      this.wholeLetter = !this.wholeLetter;
+      this.render();
+    });
+    $("print").addEventListener("click", () => window.print());
+    $("near-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const added = this.addNotice($("near-words").value);
+      if (added.ok) {
+        event.target.reset();
+      }
+      this.say("near", added.ok ? "nearAdded" : added.problem);
+    });
+    this.listenForSpeech();
+  }
+
+  /** Put one of the page's sentences under a form. */
+  say(where, key) {
+    this.notes[where] = key;
+    this.render();
+  }
+
+  /** A message to every home cannot be taken back, so the button asks once more. */
+  askToSend(asking, focus = $("send-yes")) {
+    $("send-buttons").hidden = asking;
+    $("send-sure").hidden = !asking;
+    if (asking || focus !== $("send-yes")) {
+      focus.focus({ preventScroll: true });
+    }
+  }
+
+  listenToTown() {
+    $("look-whole").addEventListener("click", () => this.lookAt("whole"));
+    $("look-leak").addEventListener("click", () => this.lookAt("leak"));
+    $("bigger").addEventListener("click", () => this.makeBig(!this.big));
     $("follow").addEventListener("click", () => {
       $("follow").disabled = true;
-      document.documentElement.classList.add("flying");
       this.stage.follow(() => setTimeout(() => {
         $("follow").disabled = false;
-        document.documentElement.classList.remove("flying");
-        this.stage.look(this.stage.looking);
+        this.stage.look(this.view);
       }, 1800));
     });
     $("house-close").addEventListener("click", () => {
       this.openHouse(null);
-      $("follow").focus({ preventScroll: true });
+      $("bigger").focus({ preventScroll: true });
     });
     addEventListener("keydown", (event) => {
       if (event.key === "Escape" && this.house) {
         this.openHouse(null);
+      } else if (event.key === "Escape" && this.big) {
+        this.makeBig(false);
       }
     });
-    document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => {
-      const box = document.querySelector("#ns-input");
-      if (box) {
-        box.value = chip.textContent;
-        box.dispatchEvent(new Event("input", { bubbles: true }));
-        box.focus();
-      }
-    }));
-    $("tap-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const w = WORDS[this.language];
-      const glass = new FormData(event.target).get("glass");
-      const words = $("words").value.trim();
-      if (!glass && !words) {
-        $("tap-note").textContent = w.needOne;
-        return;
-      }
-      const picked = { clean: { water: "clean" }, smell: { water: "dirty", smell: true } }[glass] || (glass && { water: "dirty", colour: glass });
-      const result = this.reportMyTap(picked || { words });
-      $("tap-note").textContent = result.ok ? w.told : result.reason;
-      if (result.ok) {
-        event.target.reset();
-      }
-    });
-    $("send").addEventListener("click", () => this.sendToHomes());
-    $("copy-letter").addEventListener("click", async () => {
-      const w = WORDS[this.language];
-      try {
-        await navigator.clipboard.writeText($("letter-text").textContent);
-        $("copy-note").textContent = w.copied;
-      } catch {
-        $("copy-note").textContent = w.notCopied;
-      }
-    });
-    this.listenForSpeech();
   }
 
   listenForSpeech() {
@@ -603,18 +774,16 @@ export class App {
     }
     $("mic").hidden = false;
     $("mic").addEventListener("click", () => {
-      const w = WORDS[this.language];
       const ear = new Recognition();
       ear.lang = this.language === "hi" ? "hi-IN" : "en-IN";
-      $("tap-note").textContent = w.listening;
+      this.say("words", "listening");
       ear.onresult = (event) => {
         $("words").value = event.results[0][0].transcript;
-        $("tap-note").textContent = "";
+        this.say("words", null);
         $("words").focus();
       };
-      ear.onerror = () => {
-        $("tap-note").textContent = w.micFailed;
-      };
+      ear.onerror = () => this.say("words", "micFailed");
+      ear.onend = () => this.notes.words === "listening" && this.say("words", null);
       ear.start();
     });
   }
