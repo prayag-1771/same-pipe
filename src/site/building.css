@@ -20,7 +20,7 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 /* ---- the replay, one slim line ---- */
 .replay { display: flex; align-items: center; gap: 8px 14px; padding: 9px var(--gutter); background: var(--panel); border-bottom: 1px solid var(--line); }
 .play { flex: none; display: grid; place-items: center; width: 46px; height: 44px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); } .play:hover { background: var(--wash); border-color: var(--water); } .play svg { width: 20px; height: 20px; fill: currentColor; }
-.days small { font-size: 13.5px; font-weight: 400; }
+.days { flex: none; } .days small { font-size: 13.5px; font-weight: 400; }
 .happened { font-weight: 500; } .replay-note { margin-left: auto; font-size: 14px; line-height: 1.4; color: var(--soft); }
 
 /* ---- the page ---- */
