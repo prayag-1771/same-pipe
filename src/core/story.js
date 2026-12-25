@@ -6,7 +6,7 @@ import { HOMES_FOR_ALARM, messageFor, metresApart, traceDirt } from "./pipe.js";
 
 /** Homes that must say "clean" after a repair before a case closes. Silence never counts. */
 export const CLEAN_TO_CLOSE = 3;
-/** The usual way to warn: everyone this close to a home that complained. */
+/** A simple way to warn, for comparison: everyone this close to a home that complained. */
 export const CIRCLE_METRES = 250;
 
 export function minutes(clock) {
@@ -92,7 +92,7 @@ export function chanceOfPipe(trace, after, before) {
   return trace.entries.find((e) => e.kind === "pipe" && e.after === after && e.before === before)?.chance ?? 0;
 }
 
-/** Whom the usual 250 m circle would warn, for comparison. */
+/** Whom a 250 m radius would warn, for comparison. */
 export function circle(sites, day) {
   const today = sites.map((s) => onDay(s, day));
   if (today.reduce((sum, b) => sum + b.dirty, 0) < HOMES_FOR_ALARM) {

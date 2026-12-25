@@ -4,35 +4,35 @@
 
 **Try it: [same-pipe.vercel.app](https://same-pipe.vercel.app)**, or go straight to a building's own site: [Gulmohar Residency](https://same-pipe-gulmohar.vercel.app). No sign-up, and everything except the chat works without an AI key.
 
-When sewage gets into a drinking water pipe, one home sees brown water and thinks it is their own tank. The building next door thinks the same. Nobody joins the answers until people are ill.
+When sewage enters a drinking-water main, one home sees brown water and thinks it is their own tank. The building next door thinks the same. Nobody joins the answers until people are ill.
 
-Same Pipe gives every apartment building a website whose assistant can ask the neighbouring buildings' websites. Together they work out where the dirt gets in, and warn the buildings further down the pipe before their first glass.
+Same Pipe gives every apartment building a website whose agent can ask the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, and warn the buildings downstream.
 
-![Gulmohar Residency's page on day 3: do not drink from the tap, four glasses to press, and the message for every home](docs/building.jpg)
+![Gulmohar Residency's page on day 3: do not drink from the tap, a colour reference for the visitor's own tap, and the message for every home](docs/building.jpg)
 
-![The live town, close up: the dirt gets in on the pipe from Saraswati School, 58% likely, where the road was dug up](docs/leak.jpg)
+![After a recorded agent run: the evidence for one pipe goes from 58% to 95%, and the live model of the town shows where contamination enters](docs/leak.jpg)
 
 ## What it does
 
-1. **A resident says how their tap looks**, with one press on a glass or in their own words, in Hindi or English.
+1. **A resident says how their tap looks**, with one press on a colour sample or in their own words, in Hindi or English.
 2. **The building's site reads what the other buildings publish**: how many homes say dirty or clean, and the minute water arrives each morning.
 3. **It works out the pipe.** Water reaches buildings nearer the tank first, so arrival times hint at who feeds whom. The code tries 240 possible pipe maps and trusts the ones that explain the answers.
-4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes, 58% and 39%. The school's assistant knows the road was dug up outside Gate 2. That counts as evidence, and one pipe stands at 95%.
+4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes, 58% and 39%. The school's assistant knows the road was dug up outside Gate 2 and the drain was hit. That counts as evidence, and one pipe stands at 95%.
 5. **It writes the warning and the letter.** A person presses send. The case closes only when residents say the water is clean, not when a repair is announced.
 
 ## What is on a building's page
 
-The [front page](https://same-pipe.vercel.app) tells the story. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
+The [front page](https://same-pipe.vercel.app) explains the case, the method and the evidence. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
 
 | Part | What it is for |
 |---|---|
 | Today | Whether to drink the water, and why |
-| How is your tap today? | Press the glass that looks like yours, or say it in your own words |
+| How is your tap today? | Choose the sample that looks like your water, or say it in your own words |
 | What our homes say | How many said dirty, clean, or nothing yet, and a WhatsApp link to ask the rest |
 | Message for our homes | The warning, ready to send, share or play aloud |
-| Where does the dirt get in? | The likely pipes, a live model of the town, and what each building's website said |
+| Where does the contamination enter? | The likely pipes, a live model of the town, and what each building's website said |
 | Did something happen near us? | Digging, a broken drain, a tank cleaning. The neighbours' assistants ask for this |
-| Ask | The building's assistant, which can do all of the above and ask the other buildings' assistants |
+| Ask | The building's assistant, which can do all of the above and ask the other buildings' assistants. Gulmohar Residency's page can also play a recorded run, for visitors without an AI key |
 | Letter | For the water department, to copy, or to print with the record of every day |
 
 ## How the agents work
@@ -53,7 +53,7 @@ Each building has its own site at its own address, its own agent network and its
 | Agent | Job | What it can use |
 |---|---|---|
 | Desk | Talks to residents, answers other buildings | water facts, tap report, notices, day replay |
-| Pipe tracer | Finds where dirt gets in | the pipe calculation, up to four neighbouring sites' agents |
+| Pipe tracer | Finds where the contamination enters | the pipe calculation, up to four neighbouring sites' agents |
 | Message keeper | Writes warnings and letters | message writer, sending (always asks the visitor first) |
 
 Every number comes from the site's code, never from the model. The visitor must agree before a neighbour's assistant is asked. Until then their browser talks only to the building they opened: that building's own server fetches the neighbours' public files. No names, flats or phone numbers are collected or shared.
@@ -68,16 +68,32 @@ Three rules keep the answer right, even with a small language model:
 
 While the assistants talk to each other, the town on the page shows each call as it happens.
 
+### A real run, recorded
+
+![Who worked when in a 53 second run: the desk, the pipe tracer, the school's desk and Palm Grove's desk](docs/run.jpg)
+
+A resident asked "Where does the contamination enter, and what do the neighbours say happened there?" Four agents on three websites answered it with a real 2 GB model, Gemma 4 E2B, on a laptop with a 4 GB graphics card. It took 53 seconds, 11 model calls, two permissions and two private hand-overs. [Watch it on the map](https://same-pipe-gulmohar.vercel.app/?run#assistant), or read [the whole record](src/site/run.json). `scripts/record.mjs` copies it from the kit's own event log and changes nothing. In this run a test script gave the permissions at once; a resident reads the question first.
+
+## How the entry point is calculated
+
+![Three plans of the same town: pipes that could exist, the two that explain the homes' answers, and the one left after asking two neighbours](docs/method.jpg)
+
+1. **Supply times.** Water reaches nearer buildings first, so each pair of buildings gets a chance of being joined by a pipe.
+2. **Homes' answers.** 240 complete pipe maps are drawn from those chances. Each one is weighed by how well it explains who reports dirty water.
+3. **What the neighbours' agents say.** A broken drain beside a pipe counts 8 times, a dug-up road 3 times, and "nothing happened" 0.6 times.
+
+The assumptions stand at the top of [src/core/pipe.js](src/core/pipe.js), and the front page prints them from there. The language model never calculates.
+
 The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. All eight sites pass through the same build, and the pages work without a key.
 
 ## Does it work better than a circle?
 
-The usual answer to a dirty water report is to warn everyone within 250 metres. In 100 invented towns per setting, with random pipes and missing answers:
+A simple answer to a dirty water report is to warn everyone within a set radius, here 250 metres. In 100 invented towns per setting, with random pipes and missing answers:
 
 | | Warns homes that get dirty water | Warned although their water is clean |
 |---|---|---|
-| 250 m circle | 88 to 91% | 56 to 58% |
-| Same Pipe, strong warning | 83 to 88% | 8 to 14% |
+| 250 m circle | 88–91% | 56–58% |
+| Same Pipe, strong warning | 83–88% | 8–14% |
 
 And what does asking the neighbours' assistants add? In 400 invented towns of 24 apartment buildings, about half ended with two possible pipes. How often could the page name one with at least 75% certainty?
 
@@ -103,7 +119,7 @@ Open http://localhost:8100/ for the front page, or http://localhost:8103/ for Gu
 
 ### With a model on your own computer
 
-The whole question "Where does the dirt get in, and what do the neighbours say happened there?" has been run with a real 2 GB model, Gemma 4 E2B, on a laptop with a 4 GB graphics card. It asked both neighbours' assistants and named the dug-up road. That took 49 seconds with the model warm, and about 90 the first time.
+The recorded run above took 53 seconds with the model warm. The first question after starting it takes about 100 seconds, which is longer than the kit's 90 second limit for one message, so ask something small first.
 
 It ran in llama.cpp's `llama-server`:
 
@@ -135,10 +151,10 @@ The second is the challenge's own conformance check. Leave out `--local-site` to
 ## Where things are
 
 - `src/core/` the pipe calculation, reading answers, case rules, messages
-- `src/site/` the front page (`front.html`), a building's page (`index.html`), the site actions and the agent network
+- `src/site/` the front page (`front.html`), a building's page (`index.html`), the site actions, the agent network and the recorded run (`run.json`)
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
-- `scripts/` build, serve and deploy
+- `scripts/` build, serve, deploy, and turning a chat into a recorded run
 - `vendor/agentic-web/` the kit, unchanged (Apache 2.0)
 
 ## Limits
@@ -149,4 +165,4 @@ The second is the challenge's own conformance check. Leave out `--local-site` to
 
 ## License
 
-MIT for this project. The `vendor/agentic-web` folder keeps its own Apache 2.0 license. The pages also use [three.js](https://threejs.org) and [Lenis](https://lenis.dev) (MIT), [GSAP](https://gsap.com) (its own free licence) and the [Anek](https://github.com/EkType/Anek) typefaces (Open Font License).
+MIT for this project. The `vendor/agentic-web` folder keeps its own Apache 2.0 license. The pages also use [three.js](https://threejs.org) (MIT), [GSAP](https://gsap.com) (its own free licence) and the [IBM Plex](https://github.com/IBM/plex) typefaces (Open Font License).

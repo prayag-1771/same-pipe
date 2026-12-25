@@ -163,7 +163,7 @@ export function runHtml(run) {
       <div class="run-text">
         <ol class="log">${log.join("")}</ol>
         <div><div class="answer-box"><h3>The answer, after ${run.seconds.toFixed(0)} seconds</h3>${answer}</div>
-        <p class="fine">Permission was given at once by a test script; a resident reads the question first. Every number in the answer comes from the page's code. The model only words it. <a href="{{gulmohar}}#assistant">Play this run on Gulmohar Residency's page</a>, or ask your own question there with an AI key.</p></div>
+        <p class="fine">Permission was given at once by a test script; a resident reads the question first. Every number in the answer comes from the page's code. The model only words it. <a href="{{gulmohar}}?run#assistant">Play this run on Gulmohar Residency's page</a>, or ask your own question there with an AI key.</p></div>
       </div>`;
 }
 

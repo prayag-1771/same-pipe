@@ -8,6 +8,7 @@ import { chanceOfPipe, follow, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts, stillToAsk, traceFacts } from "./facts.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
+import { Playback } from "./playback.js";
 import { WORDS } from "./words.js";
 import { NEIGHBOURS, RELAY, TOWN } from "./town.js";
 
@@ -181,6 +182,21 @@ export class App {
     if (news.length) {
       this.changed();
     }
+  }
+
+  /** A recorded run starts from the numbers alone, on the day it was recorded. */
+  startRun(day) {
+    this.stopPlaying();
+    this.played = true;
+    this.told = {};
+    this.setDay(day);
+  }
+
+  /** How likely the first pipe was from the numbers alone, and is now. */
+  numbers() {
+    const { alone, trace, place } = this.today();
+    const [first] = alone.roads;
+    return { from: percent(first?.chance ?? 0), to: percent(first ? chanceOfPipe(trace, first.from, place.before) : 0) };
   }
 
   /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. */
@@ -399,6 +415,7 @@ export class App {
     this.renderPapers(w);
     this.renderNear(w);
     $("assistant-heading").textContent = w.askTitle(this.name(this.me.id));
+    this.playback?.render();
     this.stage?.show(this.townView());
     this.openHouse(this.house, false);
   }
@@ -629,6 +646,13 @@ export class App {
   heard({ kind, phase, network, status, id }) {
     if (kind === "run" && phase === "start") {
       this.asked.clear();
+      if (this.played) {
+        // What a recording told is not evidence for the visitor's own question.
+        this.playback.stop();
+        this.played = false;
+        this.told = {};
+        this.changed();
+      }
       return;
     }
     if (kind !== "remote_call" || !["start", "end"].includes(phase)) {
@@ -683,6 +707,7 @@ export class App {
     $("language-en").addEventListener("click", () => this.setLanguage("en"));
     $("language-hi").addEventListener("click", () => this.setLanguage("hi"));
     $("play").addEventListener("click", () => this.playDays());
+    this.playback = $("run-play") ? new Playback(this) : null;
     this.listenToTown();
     // A question from the page goes into the chat box, for the visitor to send.
     const askInChat = (question) => {
@@ -827,4 +852,11 @@ if (typeof window !== "undefined") {
     console.error("This building's water file could not be read", error);
     $("verdict").textContent = "This page could not read its own water file. Please reload.";
   });
+  // The front page's link to the recorded run plays it at once.
+  if (App.page.playback && new URLSearchParams(location.search).has("run")) {
+    App.page.ready.then(() => {
+      $("assistant").scrollIntoView();
+      setTimeout(() => App.page.playback.play(), 1500);
+    });
+  }
 }

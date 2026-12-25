@@ -35,6 +35,8 @@ const address = (id) => {
   }
   return url;
 };
+/** The building whose recorded run (src/site/run.json) can be played on its page. */
+const RECORDED = "gulmohar";
 // Neighbours' public files come through the building's own server, so a visitor's browser
 // meets another building's site only after the visitor has said yes to it.
 const RELAY = {
@@ -79,12 +81,16 @@ async function assistantSection(building) {
   const section = await readFile(path.join(KIT, "templates/assistant-section.html"), "utf8");
   const chips = ["ask1", "ask2", "ask3"].map((key) => `<button type="button" data-ask data-t="${key}">${WORDS.en[key]}</button>`).join("");
   let privacy = "";
+  const recorded = building.id === RECORDED
+    ? `<div class="recorded"><p data-t="runWhy">${WORDS.en.runWhy}</p><button type="button" id="run-play" class="button">${WORDS.en.runPlay}</button>
+    <div id="run-box" hidden><p id="run-note" class="fine"></p><ol id="run-lines" class="log" aria-live="polite" tabindex="0"></ol><div id="run-answer" class="answer-box" hidden></div></div></div>`
+    : `<p class="recorded"><a href="${address(RECORDED)}?run#assistant" data-t="runElsewhere">${WORDS.en.runElsewhere}</a></p>`;
   return section.replace(/<!--[\s\S]*?-->\s*/, "")
     .replace('class="assistant"', 'class="card assistant" data-behind')
     .replace("Ask <Site name>", `Ask ${building.name}`)
     .replace("<p>TODO: one sentence on what the assistant can do here.</p>", `<p data-t="askIntro">${WORDS.en.askIntro}</p>`)
     .replace(/\n *<p class="assistant-note">[\s\S]*?<\/p>/, (note) => { privacy = note; return ""; })
-    .replace('<div id="agent-app">', `<p class="key-note" data-t="keyNote">${WORDS.en.keyNote}</p>\n  <ol id="ledger" class="ledger" aria-live="polite"></ol>\n  <div class="chips">${chips}</div>\n  <div id="agent-app">`)
+    .replace('<div id="agent-app">', `<p class="key-note" data-t="keyNote">${WORDS.en.keyNote}</p>\n  ${recorded}\n  <ol id="ledger" class="ledger" aria-live="polite"></ol>\n  <div class="chips">${chips}</div>\n  <div id="agent-app">`)
     .replace("\n</section>", () => `${privacy}\n</section>`);
 }
 
@@ -125,6 +131,9 @@ async function buildSite(building) {
   }
   await fonts(out);
   await cp(path.join(ROOT, "src/site/bridge-actions.js"), path.join(out, "bridge/bridge-actions.js"));
+  if (building.id === RECORDED) {
+    await cp(path.join(ROOT, "src/site/run.json"), path.join(out, "run.json"));
+  }
 
   const partners = building.neighbours.map((id) => {
     const url = `${address(id)}${id}_water`;

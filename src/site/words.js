@@ -27,13 +27,14 @@ export const WORDS = {
     homesSaid: (d, c) => (d + c ? [d && `${d} dirty`, c && `${c} clean`].filter(Boolean).join(", ") : "nothing yet"),
     how: "How the pipe is worked out", lgWindow: "Each window is one home:", lgClean: "clean", lgDirty: "dirty", lgQuiet: "no answer", lgStrong: "told not to drink", lgCareful: "told to boil",
     howText: "Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.",
-    arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "The usual 250 m circle", tankMark: "Overhead tank",
+    arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "250 m radius", tankMark: "Overhead tank",
 
     askTitle: (name) => `Ask ${name}`, askIntro: "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।",
     keyNote: "Everything else on this page works without a key.",
     asks: (a, b) => `${a}'s assistant asks ${b}'s`, answered: (b) => `${b}'s assistant answered`, failedToAsk: (b) => `${b}'s assistant did not answer`, ask1: "Where does the contamination enter?", ask2: "What do the neighbours say happened there?", ask3: "Write the letter to the department",
 
-    runPlay: "Play a recorded run", runStop: "Stop", runWhy: "No AI key? See how four agents answered this question before.", runNote: (date, model, computer) => `Recorded on ${date} with ${model} on ${computer}, played four times as fast. Times, questions and answers are as recorded.`, runDone: "The recorded answer",
+    runPlay: "Play a recorded run", runStop: "Stop", runAgain: "Play it again", runWhy: "No AI key? See how four agents on three websites answered “Where does the contamination enter?”", runElsewhere: "No AI key? Play a recorded run on Gulmohar Residency's page",
+    runNote: (date, model, computer) => `Recorded on ${date} with ${model}, on ${computer}. It plays three times as fast. The times, requests and answers are as recorded.`, runDone: "The recorded answer",
     runAsked: () => "A resident asks:", runPassed: () => "The desk passes the question to the pipe tracer.",
     runHeld: () => "The page's code holds its numbers back. Two pipes still fit, so it names the neighbours to ask first.",
     runAllowed: ({ building }) => `The resident is asked before ${building} is contacted, and allows it.`, runRequested: ({ building }) => `${building}'s agent is asked:`,
@@ -75,13 +76,14 @@ export const WORDS = {
     homesSaid: (d, c) => (d + c ? [d && `${d} गंदा`, c && `${c} साफ़`].filter(Boolean).join(", ") : "अभी कुछ नहीं"),
     how: "पाइप का पता कैसे लगाया जाता है", lgWindow: "हर खिड़की एक घर है:", lgClean: "साफ़", lgDirty: "गंदा", lgQuiet: "जवाब नहीं", lgStrong: "पीने से मना किया", lgCareful: "उबालने को कहा",
     howText: "टंकी के पास की इमारतों में पानी पहले आता है। हर इमारत की साइट अपने पानी का समय बताती है, जिससे अंदाज़ा होता है कि पानी किससे होकर किस तक जाता है। साइट 240 संभावित नक्शे जाँचती है और जो जवाबों से सबसे ज़्यादा मेल खाएँ उन पर भरोसा करती है। यह ग़लत भी हो सकती है, इसलिए यह बताती है कि कितनी पक्की है। पानी की जाँच फिर भी ज़रूरी है।",
-    arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "आम 250 मीटर का घेरा", tankMark: "पानी की टंकी",
+    arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "250 मीटर का घेरा", tankMark: "पानी की टंकी",
 
     askTitle: (name) => `${name} से पूछें`, askIntro: "यह आपके नल का जवाब गिनता है, पड़ोसी इमारतों के सहायकों से पूछता है कि उनके पास क्या हुआ, और चेतावनी या पत्र लिखता है।",
     keyNote: "बाकी पूरा पेज key के बिना चलता है।",
     asks: (a, b) => `${a} का सहायक ${b} के सहायक से पूछ रहा है`, answered: (b) => `${b} के सहायक ने जवाब दिया`, failedToAsk: (b) => `${b} के सहायक ने जवाब नहीं दिया`, ask1: "गंदगी कहाँ मिल रही है?", ask2: "पड़ोसी क्या कहते हैं, वहाँ क्या हुआ था?", ask3: "विभाग को पत्र लिखें",
 
-    runPlay: "रिकॉर्ड की हुई बातचीत चलाएँ", runStop: "रोकें", runWhy: "AI key नहीं है? देखें कि चार सहायकों ने पहले इसी सवाल का जवाब कैसे दिया।", runNote: (date, model, computer) => `${date} को ${computer} पर ${model} के साथ रिकॉर्ड किया गया, यहाँ चार गुना तेज़ चलता है। समय, सवाल और जवाब वैसे ही हैं जैसे रिकॉर्ड हुए।`, runDone: "रिकॉर्ड किया हुआ जवाब",
+    runPlay: "रिकॉर्ड की हुई बातचीत चलाएँ", runStop: "रोकें", runAgain: "फिर से चलाएँ", runWhy: "AI key नहीं है? देखें कि तीन वेबसाइटों के चार सहायकों ने “गंदगी कहाँ मिलती है?” का जवाब कैसे दिया।", runElsewhere: "AI key नहीं है? गुलमोहर रेज़िडेंसी के पेज पर रिकॉर्ड की हुई बातचीत देखें",
+    runNote: (date, model) => `${date} को एक लैपटॉप पर ${model.split(",")[0]} मॉडल के साथ रिकॉर्ड किया गया। यहाँ तीन गुना तेज़ चलता है। समय, सवाल और जवाब वैसे ही हैं जैसे रिकॉर्ड हुए।`, runDone: "रिकॉर्ड किया हुआ जवाब",
     runAsked: () => "एक निवासी पूछते हैं:", runPassed: () => "डेस्क सवाल को पाइप खोजने वाले सहायक को देता है।",
     runHeld: () => "पेज का कोड अपने अंक रोक लेता है। दो पाइपें अब भी मेल खाती हैं, इसलिए वह बताता है कि पहले किन पड़ोसियों से पूछना है।",
     runAllowed: ({ building }) => `${building} से बात करने से पहले निवासी से पूछा जाता है, और वे अनुमति देते हैं।`, runRequested: ({ building }) => `${building} के सहायक से पूछा गया:`,
