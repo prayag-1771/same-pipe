@@ -144,8 +144,10 @@ export class App {
     const next = stillToAsk({ place: this.today().place, direct, asked: this.asked });
     if (next.length) {
       next.forEach((id) => this.asked.add(id));
-      const [names, tools] = [next.map((id) => this.name(id, "en")), next.map((id) => `${id}_water`)].map((list) => list.join(" and "));
-      return { ok: false, reason: `${names} ${next.length > 1 ? "have" : "has"} not been asked yet. Call ${tools}${next.length > 1 ? ", each" : ""} with the request "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?" After ${next.length > 1 ? "their answers" : "its answer"}, call website_trace_pipe again for the numbers.` };
+      // Tried with a small model on a laptop: named one after the other, it asks them all.
+      const [first, ...others] = next.map((id) => `${id}_water`);
+      const then = others.map((tool) => ` Then call ${tool} with the same request.`).join("");
+      return { ok: false, reason: `The neighbours have not been asked yet. Call ${first} now with the request "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?"${then} Then call website_trace_pipe again for the numbers.` };
     }
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));

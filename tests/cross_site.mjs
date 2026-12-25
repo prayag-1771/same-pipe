@@ -29,11 +29,11 @@ function next(system, messages, tools) {
   }
   if (who === "tracer") {
     // It does what the page says: asks each neighbour the page names, then reads the numbers.
-    const order = /Call (\w+(?: and \w+)*),? (?:each )?with the request \\"(.+?)\\"/.exec(results[0] ?? "");
-    const next = order?.[1].split(" and ")[results.length - 1];
+    const order = results[0] ?? "";
+    const next = [...order.matchAll(/call (\w+_water)/gi)].map((m) => m[1])[results.length - 1];
     if (next) {
       assert(tools.includes(next), `The tracer cannot reach ${next}: ${tools}`);
-      return { call: next, args: { request: order[2] } };
+      return { call: next, args: { request: /the request \\"(.+?)\\"/.exec(order)[1] } };
     }
     return results.at(-1)?.includes("dirtGetsIn") ? { say: `TRACER: ${results.join("\n")}` } : { call: "website_trace_pipe", args: {} };
   }
