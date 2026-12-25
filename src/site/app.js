@@ -107,6 +107,9 @@ export class App {
     await this.askNeighbours();
     const { trace, buildings, place, facts, town } = this.today();
     const usual = circle(town, this.day);
+    // The buildings that could settle it, and whose assistants this site may ask.
+    const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
+    const toAsk = place.roads.length > 1 ? place.roads.slice(0, 2).map((r) => r.from).filter((id) => direct.includes(id)).map((id) => this.name(id, "en")) : [];
     return {
       day: this.day,
       asked: this.sites.length - 1,
@@ -116,7 +119,7 @@ export class App {
         surePercent: percent(place.sure),
         possiblePipes: place.roads.map((r) => ({ from: this.name(r.from, "en"), chancePercent: percent(r.chance) })),
       },
-      stillToSettle: place.roads.length > 1 ? `The numbers leave ${place.roads.length} possible pipes. Ask ${place.roads.slice(0, 2).map((r) => this.name(r.from, "en")).join(" and ")} what happened near them.` : "",
+      nextStep: toAsk.length ? `Not finished. The numbers leave ${place.roads.length} possible pipes. Before you answer, call the assistant of ${toAsk.join(" and of ")} yourself with this request: "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?"` : "",
       buildings: town.map((s) => ({
         name: s.name, page: s.page, waterArrives: s.arrives, homesDirty: facts[s.id].dirty, homesClean: facts[s.id].clean,
         chanceDirtyPercent: percent(trace.chance[s.id]), advice: buildings[s.id].message, case: buildings[s.id].case,
