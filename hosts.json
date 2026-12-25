@@ -1,11 +1,4 @@
 {
   "front": "https://same-pipe.vercel.app/",
-  "shanti": "https://same-pipe-shanti.vercel.app/",
-  "vidyalaya": "https://same-pipe-vidyalaya.vercel.app/",
-  "gulmohar": "https://same-pipe-gulmohar.vercel.app/",
-  "lakeview": "https://same-pipe-lakeview.vercel.app/",
-  "saikrupa": "https://same-pipe-saikrupa.vercel.app/",
-  "ashirwad": "https://same-pipe-ashirwad.vercel.app/",
-  "palm": "https://same-pipe-palm.vercel.app/",
-  "greenpark": "https://same-pipe-greenpark.vercel.app/"
+  "building": "https://same-pipe-:id.vercel.app/"
 }

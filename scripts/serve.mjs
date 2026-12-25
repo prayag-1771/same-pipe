@@ -10,6 +10,7 @@ import { localAddress, portOf } from "./ports.mjs";
 const DIST = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "dist");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain" };
 const OPEN = /^(water|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
+const NEIGHBOUR = /^neighbours\/(\d+)\.json$/;
 const without = process.argv.includes("--without") ? process.argv[process.argv.indexOf("--without") + 1] : null;
 
 for (const id of ["front", ...BUILDINGS.map((b) => b.id)].filter((b) => b !== without)) {
@@ -17,6 +18,12 @@ for (const id of ["front", ...BUILDINGS.map((b) => b.id)].filter((b) => b !== wi
   http.createServer(async (request, response) => {
     try {
       const wanted = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/+/, "") || "index.html";
+      const neighbour = wanted.match(NEIGHBOUR)?.[1];
+      if (neighbour && BUILDINGS.some((b) => portOf(b.id) === Number(neighbour))) {
+        const answer = await fetch(`http://localhost:${neighbour}/water.json`);
+        response.writeHead(answer.status, { "content-type": TYPES[".json"], "cache-control": "no-store" }).end(await answer.text());
+        return;
+      }
       const file = path.join(root, wanted);
       if (!file.startsWith(root + path.sep) || !(await stat(file)).isFile()) {
         throw new Error("not found");

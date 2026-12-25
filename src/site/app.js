@@ -9,7 +9,7 @@ import { shuffledPanes } from "./panes.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
-import { TOWN } from "./town.js";
+import { RELAY, TOWN } from "./town.js";
 
 const $ = (id) => document.getElementById(id);
 const percent = (x) => Math.min(99, Math.round(x * 100));
@@ -275,7 +275,7 @@ export class App {
     this.asking = true;
     const known = this.sites;
     const { sites, silent } = await askAround(this.me, {
-      read: readPublicFile,
+      read: (address) => readPublicFile(address.replace(new RegExp(RELAY.from), RELAY.to)),
       onAnswer: (site) => {
         // The first time, buildings light up on the map as they answer.
         if (!this.sites.some((s) => s.id === site.id)) {

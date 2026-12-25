@@ -1,8 +1,8 @@
 // Builds one agentic website per building into dist/<building>/, and the front page into
 // dist/front/. Usage: node scripts/build.mjs [--hosts hosts.json] [--only gulmohar] [--out folder]
 // Each building is its own website at its own address, so its assistant answers for it alone.
-// hosts.json maps every id (and "front") to an address ending in "/". Without it, each one
-// gets its own port on this computer, which the browser also treats as a separate site.
+// hosts.json holds the public addresses, with :id where a building's name goes. Without it,
+// each one gets its own port on this computer, which the browser also treats as a separate site.
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -24,11 +24,20 @@ const OUT = path.resolve(ROOT, option("--out") ?? "dist");
 
 const hosts = option("--hosts") ? JSON.parse(await readFile(option("--hosts"), "utf8")) : null;
 const address = (id) => {
-  const url = hosts ? hosts[id] : localAddress(id);
-  if (!url || !url.endsWith("/")) {
-    throw new Error(`No address ending in "/" for ${id}`);
+  if (!hosts) {
+    return localAddress(id);
+  }
+  const url = id === "front" ? hosts.front : hosts.building.replace(":id", id);
+  if (!url.endsWith("/")) {
+    throw new Error(`The address must end in "/": ${url}`);
   }
   return url;
+};
+// Neighbours' public files come through the building's own server, so a visitor's browser
+// meets another building's site only after the visitor has said yes to it.
+const RELAY = {
+  from: `^${(hosts ? hosts.building : localAddress(":id")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(":id", "([a-z0-9]+)")}water\\.json$`,
+  to: "./neighbours/$1.json",
 };
 const { parseExternalAgent } = await import(kitUrl("runtime/kernel.js"));
 const { safeName } = await import(kitUrl("runtime/runner.js"));
@@ -115,14 +124,14 @@ async function buildSite(building) {
     .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi).replaceAll("{{accent}}", building.accent)
     .replace("{{assistant}}", (await assistantSection(building)).trim())
     .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
-    .replace("{{front}}", hosts && !hosts.front ? "" : `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
+    .replace("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
     .replaceAll("#2563eb", "#0d3a86").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #e8f1fa");
   await Promise.all([
     writeFile(path.join(out, "index.html"), page),
     writeFile(path.join(out, "styles.css"), [await readFile(path.join(ROOT, "src/site/styles.css"), "utf8"), kitStyles, await readFile(path.join(ROOT, "src/site/assistant.css"), "utf8")].join("\n")),
     writeFile(path.join(out, "site.js"), await mountScript(building)),
-    writeFile(path.join(out, "town.js"), `// The replay's days. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\n`),
+    writeFile(path.join(out, "town.js"), `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\nexport const RELAY = ${JSON.stringify(RELAY, null, 2)};\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
     writeFile(path.join(out, "favicon.svg"), drop(building.accent)),
     writeFile(path.join(out, `${network}.hocon`), networkSource(building, partners, kitRules)),
@@ -150,6 +159,7 @@ function hostSettings(network) {
   const open = ["water.json", "agent-manifest.json", `${network}.network.json`, "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
   return {
     ...PLAIN_HOST,
+    rewrites: hosts ? [{ source: "/neighbours/:id([a-z0-9]+).json", destination: `${hosts.building}water.json` }] : [],
     headers: [
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
       { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
