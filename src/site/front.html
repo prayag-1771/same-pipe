@@ -4,30 +4,82 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Same Pipe: buildings that ask each other about their tap water</title>
-  <meta name="description" content="Eight apartment buildings' websites ask each other about dirty tap water and find where the dirt gets into the pipe.">
-  <link rel="icon" href="gulmohar/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="gulmohar/styles.css">
-  <style>
-    .front { max-width: 1000px; margin: 0 auto; padding: 48px clamp(16px, 4vw, 40px) 64px; }
-    .front h1 { font-size: clamp(34px, 6vw, 62px); line-height: 1.05; text-wrap: balance; }
-    .front > p { font-size: 19px; max-width: 62ch; margin-top: 16px; }
-    .front h2 { margin-top: 44px; }
-    .start { display: inline-block; margin-top: 22px; padding: 12px 22px; border-radius: 8px; background: var(--enamel); color: #fff; font-weight: 600; text-decoration: none; }
-    .start:hover { background: var(--enamel-dark); }
-    .plates { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 16px; }
-    .plates a { display: block; height: 100%; padding: 14px 18px; border-radius: 12px; background: var(--enamel); color: #fff; text-decoration: none; box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 5px #fff; }
-    .plates a:hover { background: var(--enamel-dark); }
-    .plates strong, .plates span { display: block; } .plates span { font-size: 15px; opacity: .9; }
-  </style>
+  <meta name="description" content="Eight apartment buildings' websites ask each other about dirty tap water, find where the dirt gets into the pipe, and warn the buildings further down.">
+  <meta name="theme-color" content="#1550b0">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="front.js"></script>
 </head>
-<body>
-  <main class="front">
-    <h1>Dirty water travels in pipes, not circles.</h1>
-    <p>Each building below has its own website and its own assistant. When a tap runs brown, that assistant asks the neighbouring buildings' assistants, works out where the dirt gets into the pipe, and warns the buildings further down before their first glass.</p>
-    <a class="start" href="gulmohar/">Start at Gulmohar Residency</a>
-    <h2>The eight buildings</h2>
-    <ul class="plates">{{plates}}</ul>
-    <p class="fine">Motipura and its buildings are invented. The order of events follows Indore, December 2025. <a href="https://github.com/prayag-1771/same-pipe">Code and how it works</a></p>
+<body class="front">
+  <a class="skip" href="#buildings">Skip to the eight buildings</a>
+  <header class="top">
+    <a class="nameplate" href="#start"><strong>Same Pipe</strong> <span lang="hi">एक ही पाइप</span></a>
+    <nav class="top-links" aria-label="On this page"><a href="#ask">How it works</a><a href="#circle">Why not a circle</a><a href="#buildings">The buildings</a><a href="https://github.com/prayag-1771/same-pipe">Code</a></nav>
+  </header>
+
+  <main>
+    <section class="hero" id="start" data-day="3" data-look="whole" aria-labelledby="line">
+      <div class="hero-side">
+        <h1 id="line">Dirty water travels in pipes, not circles.</h1>
+        <p class="lead">Same Pipe gives every apartment building a website whose assistant asks the neighbouring buildings' websites. Together they find where the dirt gets in, and warn the buildings further down before their first glass.</p>
+        <div class="hero-actions"><a class="button solid" href="{{gulmohar}}">Open Gulmohar Residency</a><a class="button" href="#one">See how they find it</a></div>
+      </div>
+    </section>
+
+    <div class="stage-track"><div class="stage" id="stage">
+      <div class="town-window"></div>
+      <p class="clock"><span id="clock-day">Day 3</span> <b id="clock">06:00</b></p>
+    </div></div>
+
+    <div class="scenes" id="scenes">
+      <div class="long-pipe" aria-hidden="true"><i></i></div>
+
+      <section class="panel mud" id="one" data-day="1" data-look="home">
+        <h2>One home sees brown water</h2>
+        <p>On day 1 a home at Gulmohar Residency says its tap runs brown. It looks like a dirty tank.</p>
+        <p>By day 2 it is four homes in two buildings. Each building still thinks it is alone.</p>
+      </section>
+
+      <section class="panel aqua" id="ask" data-day="3" data-look="asking" data-ask="all">
+        <h2>Its website asks the websites next door</h2>
+        <p>Every building has its own site, its own assistant and its own facts: how many homes say dirty or clean, and the minute the water arrives.</p>
+        <p>There is no central list. Each site knows a few neighbours, and the question travels from site to site.</p>
+      </section>
+
+      <section class="panel earth" id="found" data-day="3" data-look="leak">
+        <h2>The answers draw the pipe</h2>
+        <p>Water reaches the buildings nearest the tank first, so the minutes hint at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that fit. Clean above and dirty below: the dirt gets in between.</p>
+        <p>The numbers still leave two pipes. Then the school's assistant is asked. It knows the road was dug up outside Gate 2, and that the crew hit the drain.</p>
+      </section>
+
+      <section class="panel red" id="circle" data-day="3" data-look="above" data-circle>
+        <h2>A circle warns the wrong people</h2>
+        <p>The usual answer is to warn everyone within 250 metres. Here that would frighten <strong id="wrong">four buildings</strong> with clean water, and miss <strong id="missed">one</strong>, further down the same pipe.</p>
+        <table class="compare">
+          <caption>In 100 invented towns per setting, with random pipes and missing answers</caption>
+          <thead><tr><td></td><th scope="col">Homes with dirty water that are warned</th><th scope="col">Warned although their water is clean</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">250 m circle</th><td style="--n: 89.5">88 to 91%</td><td style="--n: 57" class="bad">56 to 58%</td></tr>
+            <tr><th scope="row">Same Pipe</th><td style="--n: 85.5">83 to 88%</td><td style="--n: 11" class="bad">8 to 14%</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel green" id="closed" data-day="5" data-look="whole">
+        <h2>Only residents can close the case</h2>
+        <p>On day 4 the department says it is fixed. Three homes at Gulmohar still see dirty water, so the case stays open.</p>
+        <p>On day 5 the cracked pipe is replaced, the homes say their water is clean, and only then it closes. That same morning Green Park has trouble too, but its neighbours are clean, so its site points at its own roof tank.</p>
+      </section>
+    </div>
+
+    <section class="panel paper buildings" id="buildings" data-day="3" data-look="whole">
+      <h2>Eight buildings, eight websites</h2>
+      <p>Each one answers for itself, at its own address. Open any of them, or press a building in the model.</p>
+      <ul class="plates">{{plates}}</ul>
+      <p class="fine">Motipura, its buildings and every answer are invented. The order of events follows Indore, December 2025. The websites, their assistants and the pipe calculation are real, and run in your browser. Only a lab test can say water is safe.</p>
+      <a class="button solid" href="https://github.com/prayag-1771/same-pipe">Read the code</a>
+    </section>
   </main>
 </body>
 </html>

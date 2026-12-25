@@ -1,0 +1,32 @@
+/* The front page only. Loaded after the shared styles. */
+html:has(.front) { scroll-behavior: auto; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; } .lenis.lenis-stopped { overflow: hidden; }
+.front { --days: 0px; }
+.front .nameplate { text-decoration: none; font-size: 23px; line-height: 1.15; } .front .nameplate strong { font-weight: 760; font-stretch: 88%; } .front .nameplate span { margin-left: 8px; font-weight: 600; font-size: 20px; }
+.front .hero { min-height: 100svh; padding-bottom: 60px; }
+.front h1 { font-size: clamp(56px, min(7.3vw, 15svh), 128px); line-height: .87; font-weight: 790; font-stretch: 76%; letter-spacing: -.015em; }
+.lead { margin-top: 26px; font-size: clamp(19px, 1.55vw, 23px); line-height: 1.4; max-width: 34em; }
+.front .hero-actions { margin-top: 28px; } .front .hero .button { min-height: 54px; padding: 10px 24px; font-size: 19px; }
+.front .town-window { top: 60px; bottom: 40px; } .front .clock { top: auto; bottom: 34px; }
+.scenes { position: relative; }
+.scenes .panel { display: flex; flex-direction: column; justify-content: center; padding-right: calc(var(--gutter) + 26px); }
+.scenes .panel h2 { font-size: clamp(44px, 5.4vw, 92px); line-height: .9; font-weight: 780; font-stretch: 77%; margin-bottom: 30px; }
+.scenes .panel p { font-size: clamp(19px, 1.6vw, 24px); line-height: 1.42; max-width: 31em; } .scenes .panel p + p { margin-top: 16px; }
+.mud { background: linear-gradient(#835014, #5f370a); color: #fff; } .red { background: linear-gradient(#cf2417, #a5180d); color: #fff; } .green { background: linear-gradient(#0a7650, #075c3e); color: #fff; }
+.long-pipe { position: absolute; z-index: 3; left: calc(var(--panel) - 15px); top: 0; bottom: 0; width: 30px; background: linear-gradient(90deg, #0a2f73, #2a62b8 45%, #0a2f73); box-shadow: 0 0 22px rgba(3, 16, 52, .55); pointer-events: none; }
+.long-pipe i { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .28), rgba(255, 255, 255, .5) 34%, rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, .3)), repeating-linear-gradient(172deg, rgba(255, 255, 255, .28) 0, rgba(255, 255, 255, 0) 46px, rgba(255, 255, 255, .28) 92px), linear-gradient(#18a8ee 0 44%, #a9691a 48% 82%, #18a8ee 86%); background-size: auto, 100% 92px, auto; animation: down 1.5s linear infinite; }
+@keyframes down { to { background-position: 0 0, 0 92px, 0 0; } }
+.compare { margin-top: 30px; width: 100%; border-collapse: collapse; font-size: 17px; line-height: 1.25; } .compare caption { caption-side: bottom; text-align: left; padding-top: 12px; font-size: 16px; } .compare th { text-align: left; font-weight: 650; } .compare thead th { padding: 0 12px 10px 0; vertical-align: bottom; font-weight: 520; } .compare tbody th { padding: 14px 14px 14px 0; font-size: 20px; white-space: nowrap; }
+.compare td[style] { position: relative; width: 36%; padding: 12px 12px 24px 0; font-size: 25px; font-weight: 720; font-stretch: 86%; } .compare td[style]::before, .compare td[style]::after { content: ""; position: absolute; left: 0; bottom: 8px; height: 10px; border-radius: 5px; } .compare td[style]::before { right: 16px; background: rgba(60, 4, 0, .45); } .compare td[style]::after { width: calc((100% - 16px) * var(--n) / 100); background: #fff; } .compare .bad::after { background: #ffc94d !important; }
+.compare tbody tr + tr > * { border-top: 1px solid rgba(255, 255, 255, .3); }
+.buildings > p { font-size: 20px; max-width: 34em; } .plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 28px 0; }
+.plates a { --sign: #f7fafc; --on: var(--blue-deep); display: grid; align-content: start; min-height: 122px; height: 100%; padding: 18px 20px 15px; border-radius: 14px; background: linear-gradient(158deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 34%), var(--sign); color: var(--on); text-decoration: none; box-shadow: inset 0 0 0 3px var(--sign), inset 0 0 0 5px var(--on), 0 14px 26px -18px rgba(11, 31, 63, .9); transition: transform .24s cubic-bezier(.3, 1.6, .5, 1); }
+.plates a:hover { transform: translateY(-5px) rotate(-.7deg); } .plates a[data-level="strong"] { --sign: var(--alarm); --on: #fff; } .plates a[data-level="careful"] { --sign: var(--care); --on: #2a1a00; }
+.plates strong { font-size: 23px; line-height: 1.08; font-weight: 740; font-stretch: 86%; } .plates span { font-size: 17px; font-weight: 600; } .plates em { font-style: normal; font-size: 16px; line-height: 1.25; margin-top: 8px; }
+.buildings .button { margin-top: 24px; }
+@media (max-width: 999px) {
+  .front h1 { font-size: clamp(58px, 17.4vw, 124px); } .front .hero { min-height: 0; padding-bottom: 28px; } .long-pipe { display: none; }
+  .scenes { display: contents; } .front .stage { height: 45svh; } .scenes .panel { z-index: 1; padding: 44px var(--gutter) 52px; min-height: 55svh; justify-content: flex-start; scroll-margin-top: 45svh; } .scenes .panel h2 { font-size: clamp(42px, 11.4vw, 84px); margin-bottom: 18px; } .front .clock { bottom: auto; }
+  .buildings { z-index: 3; } .front .town-window { top: 14px; bottom: 6px; }
+}
+@media (max-width: 560px) { .compare tbody th { white-space: normal; font-size: 18px; } .compare td[style] { font-size: 21px; } .plates a { padding: 15px 15px 12px; min-height: 128px; } .plates strong { font-size: 20px; } }

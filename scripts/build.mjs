@@ -121,7 +121,7 @@ async function buildSite(building) {
     writeFile(path.join(out, "site.js"), await mountScript(building)),
     writeFile(path.join(out, "town.js"), `// The replay's days. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
-    writeFile(path.join(out, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#123f7a"/><path d="M16 5c5 7 8 10 8 14a8 8 0 0 1-16 0c0-4 3-7 8-14z" fill="#fff"/><path d="M8.300 20h15.400a8 8 0 0 1-15.400 0z" fill="${building.accent}"/></svg>\n`),
+    writeFile(path.join(out, "favicon.svg"), drop(building.accent)),
     writeFile(path.join(out, `${network}.hocon`), networkSource(building, partners, kitRules)),
     writeFile(path.join(out, "agent-manifest.json"), `${JSON.stringify(manifest(building, partners), null, 2)}\n`),
     writeFile(path.join(out, "links.json"), `${JSON.stringify({ version: 1, networks: { [network]: {} } }, null, 2)}\n`),
@@ -136,25 +136,47 @@ async function buildSite(building) {
   return report;
 }
 
+/** A drop of water on an enamel plate, half filled with the building's colour. */
+const drop = (colour) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0d3a86"/><path d="M16 4.5c5.2 7.2 8.5 10.5 8.5 15a8.5 8.5 0 0 1-17 0c0-4.5 3.3-7.8 8.5-15z" fill="#fff"/><path d="M7.7 20.5h16.6a8.5 8.5 0 0 1-16.6 0z" fill="${colour}"/></svg>\n`;
+
+const PLAIN_HOST = { framework: null, buildCommand: null, installCommand: null, outputDirectory: "." };
+const KEEP = { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] };
+
 /** Settings for Vercel: other sites may read the public files, and fonts and code are kept. */
 function hostSettings(network) {
   const open = ["water.json", "agent-manifest.json", `${network}.network.json`, "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
   return {
-    framework: null, buildCommand: null, installCommand: null, outputDirectory: ".",
+    ...PLAIN_HOST,
     headers: [
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
       { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
-      { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      KEEP,
     ],
   };
 }
 
 const appCode = await pageCode("src/site/app.js");
+/** The page that tells the story and links to the eight buildings. */
+async function buildFront() {
+  const out = path.join(ROOT, "dist/front");
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  await cp(await pageCode("src/site/front.js"), out, { recursive: true });
+  await fonts(out);
+  const plates = BUILDINGS.map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}"><strong>${b.name}</strong><span lang="hi">${b.nameHi}</span><em></em></a></li>`).join("\n");
+  const page = (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates).replaceAll("{{gulmohar}}", address("gulmohar"));
+  const styles = await Promise.all(["styles.css", "front.css"].map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
+  await Promise.all([
+    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), styles.join("\n")), writeFile(path.join(out, "favicon.svg"), drop("#14aef0")),
+    writeFile(path.join(out, "vercel.json"), `${JSON.stringify({ ...PLAIN_HOST, headers: [KEEP] }, null, 2)}\n`),
+  ]);
+}
+
 const only = option("--only");
 const chosen = BUILDINGS.filter((b) => !only || b.id === only);
-const reports = await Promise.all(chosen.map(buildSite));
+const [reports] = await Promise.all([Promise.all(chosen.map(buildSite)), only ? null : buildFront()]);
 const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsWith("WARNING")).map((l) => `${chosen[i].id}: ${l}`));
 if (process.argv.includes("--verbose")) {
   console.log(reports[0]);
 }
-console.log(`Built ${chosen.length} sites in dist/. Warnings: ${warnings.length ? `\n${warnings.join("\n")}` : "none"}`);
+console.log(`Built ${chosen.length} sites${only ? "" : " and the front page"} in dist/. Warnings: ${warnings.length ? `\n${warnings.join("\n")}` : "none"}`);
