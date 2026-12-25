@@ -4,11 +4,23 @@
   "private": true,
   "description": "Neighbouring buildings' websites ask each other about their tap water and find where dirt enters the pipe.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
     "sim": "node tests/sim_pipe.mjs 0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-devanagari": "5.3.1",
+    "@fontsource-variable/anek-latin": "5.3.1",
+    "gsap": "3.15.1",
+    "lenis": "1.3.32",
+    "three": "0.188.0"
   }
 }

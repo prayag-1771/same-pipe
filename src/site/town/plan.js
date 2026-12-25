@@ -1,0 +1,167 @@
+// Lays the town out as a model: where each building stands, and how the pipes run along the
+// streets between them. Plain numbers in and out, so the tests can check it without a screen.
+
+/** Metres in one model unit. */
+export const METRES = 12;
+/** Half the width of the trench dug along a pipe. */
+export const TRENCH = 0.95;
+/** Metres between the town's tank and the first building it feeds. */
+export const TANK_METRES = 95;
+const PANE = { wide: 0.72, tall: 0.86 };
+const DEEP = 3.3;
+const TO_STREET = 2.0;
+const CORNER = 1.5;
+const STEP = 0.3;
+/** The least room between a trench and a wall. */
+const ROOM = 1.2;
+
+const hash = (text) => [...text].reduce((h, c) => Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0, 2166136261);
+
+/** Rows and columns of windows: one window for each home, in a shape that suits the building. */
+export function facade({ id, homes, kind }) {
+  if (kind === "school") {
+    return { across: Math.max(3, Math.min(8, homes)), floors: Math.ceil(homes / 8) };
+  }
+  const wanted = [0.62, 1, 1.7][hash(id) % 3];
+  let best = null;
+  for (let across = 3; across <= 8; across += 1) {
+    const floors = Math.ceil(homes / across);
+    if (floors < 2 || floors > 9) {
+      continue;
+    }
+    const cost = (across * floors - homes) * 0.6 + Math.abs(Math.log(across / floors / wanted));
+    if (!best || cost < best.cost) {
+      best = { across, floors, cost };
+    }
+  }
+  return best ? { across: best.across, floors: best.floors } : { across: 8, floors: Math.max(1, Math.ceil(homes / 8)) };
+}
+
+/** Bends of 45 degrees or a square corner, whichever way round, and side streets past a building. */
+function ways(a, b, houses) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const slant = Math.min(Math.abs(dx), Math.abs(dz));
+  const sx = Math.sign(dx);
+  const sz = Math.sign(dz);
+  const wide = Math.abs(dx) >= Math.abs(dz);
+  const rest = wide ? { x: sx * (Math.abs(dx) - slant), z: 0 } : { x: 0, z: sz * (Math.abs(dz) - slant) };
+  const cut = { x: sx * slant, z: sz * slant };
+  const add = (p, q, k = 1) => ({ x: p.x + q.x * k, z: p.z + q.z * k });
+  const past = houses.flatMap((h) => [-1, 1].map((side) => h.x + side * (h.w / 2 + ROOM + 0.5)));
+  return [
+    [a, add(a, cut), b],
+    [a, add(a, rest), b],
+    [a, add(a, rest, 0.5), add(add(a, rest, 0.5), cut), b],
+    [a, { x: a.x, z: b.z }, b],
+    [a, { x: b.x, z: a.z }, b],
+    ...past.map((x) => [a, { x, z: a.z }, { x, z: b.z }, b]),
+  ];
+}
+
+const apart = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+
+/** Points about every STEP along the corners, with each corner rounded. */
+function smooth(corners) {
+  const tidy = corners.filter((p, i) => i === 0 || apart(p, corners[i - 1]) > 0.05);
+  const points = [];
+  const line = (p, q) => {
+    const n = Math.max(1, Math.round(apart(p, q) / STEP));
+    for (let i = 0; i < n; i += 1) {
+      points.push({ x: p.x + ((q.x - p.x) * i) / n, z: p.z + ((q.z - p.z) * i) / n });
+    }
+  };
+  let from = tidy[0];
+  for (let i = 1; i < tidy.length - 1; i += 1) {
+    const [p, c, q] = [tidy[i - 1], tidy[i], tidy[i + 1]];
+    const r = Math.min(CORNER, apart(p, c) / 2, apart(c, q) / 2);
+    const start = { x: c.x + ((p.x - c.x) * r) / apart(p, c), z: c.z + ((p.z - c.z) * r) / apart(p, c) };
+    const end = { x: c.x + ((q.x - c.x) * r) / apart(c, q), z: c.z + ((q.z - c.z) * r) / apart(c, q) };
+    line(from, start);
+    for (let k = 0; k < 6; k += 1) {
+      const t = k / 6;
+      points.push({
+        x: (1 - t) ** 2 * start.x + 2 * t * (1 - t) * c.x + t ** 2 * end.x,
+        z: (1 - t) ** 2 * start.z + 2 * t * (1 - t) * c.z + t ** 2 * end.z,
+      });
+    }
+    from = end;
+  }
+  line(from, tidy.at(-1));
+  points.push(tidy.at(-1));
+  return points;
+}
+
+/** How much of a path runs under a building. */
+function under(points, houses, room) {
+  return points.filter((p) => houses.some((h) => Math.abs(p.x - h.x) < h.w / 2 + room && Math.abs(p.z - h.z) < h.d / 2 + room)).length;
+}
+
+export function route(a, b, houses) {
+  const choices = ways(a, b, houses).map((corners) => {
+    const points = smooth(corners);
+    return { points, cost: under(points, houses, ROOM) * 20 + points.length * STEP + (corners.length - 2) * 0.4 };
+  });
+  return choices.reduce((best, c) => (c.cost < best.cost ? c : best)).points;
+}
+
+export function measure(points) {
+  const along = [0];
+  for (let i = 1; i < points.length; i += 1) {
+    along.push(along[i - 1] + apart(points[i - 1], points[i]));
+  }
+  return along;
+}
+
+export function halfway(points) {
+  const along = measure(points);
+  const half = along.at(-1) / 2;
+  const i = Math.max(1, along.findIndex((d) => d >= half));
+  return { ...points[i], heading: Math.atan2(points[i].z - points[i - 1].z, points[i].x - points[i - 1].x) };
+}
+
+/**
+ * The whole town. `sites` are published facts with x and y in metres; `feeders` says who
+ * likely feeds whom. Returns {houses, tank, block, pipes}, all in model units around 0,0.
+ * Each pipe is {id, from, points, start}, with `start` the distance the water has come.
+ */
+export function layTown(sites, feeders) {
+  const first = sites.find((s) => feeders[s.id]?.from === "main") || sites[0];
+  const source = { x: first.x - TANK_METRES, y: first.y };
+  const xs = [...sites.map((s) => s.x), source.x];
+  const ys = sites.map((s) => s.y);
+  const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  const at = (p) => ({ x: (p.x - middle.x) / METRES, z: (p.y - middle.y) / METRES });
+  const houses = sites.map((site) => {
+    const { across, floors } = facade(site);
+    const spot = at(site);
+    return {
+      id: site.id, homes: site.homes, kind: site.kind, colour: site.colour, across, floors,
+      ...spot, w: across * PANE.wide + 0.7, d: DEEP, h: floors * PANE.tall + 0.9,
+      joint: { x: spot.x, z: spot.z + DEEP / 2 + TO_STREET },
+    };
+  });
+  const byId = Object.fromEntries(houses.map((h) => [h.id, h]));
+  const stand = at(source);
+  const tank = { x: stand.x, z: stand.z, joint: { x: stand.x, z: byId[first.id].joint.z } };
+  const pipes = [];
+  const come = { main: 0 };
+  // Nearest the tank first, so each pipe knows how far its water has already come.
+  const waiting = houses.map((h) => h.id);
+  while (waiting.length) {
+    const next = waiting.findIndex((id) => (feeders[id]?.from || "main") in come);
+    if (next < 0) {
+      break;
+    }
+    const [id] = waiting.splice(next, 1);
+    const from = feeders[id]?.from || "main";
+    const points = route(from === "main" ? tank.joint : byId[from].joint, byId[id].joint, houses);
+    pipes.push({ id, from, points, start: come[from] });
+    come[id] = come[from] + measure(points).at(-1);
+  }
+  const edge = {
+    left: Math.min(tank.x, ...houses.map((h) => h.x - h.w / 2)) - 4.2, right: Math.max(...houses.map((h) => h.x + h.w / 2)) + 3.4,
+    back: Math.min(...houses.map((h) => h.z - h.d / 2)) - 3.6, front: Math.max(...houses.map((h) => h.joint.z)) + 3.4,
+  };
+  return { houses, tank, pipes, edge, far: Math.max(1, ...Object.values(come)), pane: PANE };
+}
