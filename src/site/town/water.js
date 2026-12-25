@@ -26,16 +26,18 @@ float noise(vec2 p) {
 void main() {
   vec2 run = vec2(vCome * 1.15 - uTime * 2.6, sin(vTurn * 6.2831) * 1.4);
   float swirl = noise(run) * 0.62 + noise(run * 2.7 + 4.0) * 0.38;
-  vec3 clean = mix(vec3(0.045, 0.155, 0.29), vec3(0.15, 0.36, 0.54), smoothstep(0.28, 0.78, swirl));
-  vec3 dirty = mix(vec3(0.15, 0.075, 0.01), vec3(0.42, 0.235, 0.045), smoothstep(0.22, 0.82, swirl));
+  vec3 clean = mix(vec3(0.01, 0.20, 0.38), vec3(0.27, 0.68, 0.90), smoothstep(0.28, 0.78, swirl));
+  vec3 dirty = mix(vec3(0.17, 0.08, 0.012), vec3(0.72, 0.43, 0.10), smoothstep(0.22, 0.82, swirl));
   float mixing = clamp(vDirt + (swirl - 0.5) * 0.9 * smoothstep(0.0, 0.2, vDirt) * smoothstep(1.0, 0.8, vDirt), 0.0, 1.0);
   vec3 colour = mix(clean, dirty, mixing);
   float here = smoothstep(uFront, uFront - 0.5, vCome);
-  colour = mix(vec3(0.36, 0.43, 0.47), colour, here);
+  colour = mix(vec3(0.045, 0.06, 0.07), colour, here);
+  colour += vec3(0.55, 0.7, 0.8) * smoothstep(1.1, 0.0, abs(vCome - uFront + 0.5)) * here;
   vec3 n = normalize(vNormal2), e = normalize(vEye);
   float rim = pow(1.0 - abs(dot(n, e)), 2.2);
-  colour = mix(colour, vec3(0.78, 0.84, 0.87), rim * 0.4);
-  colour *= 0.86 + 0.24 * clamp(n.y, 0.0, 1.0);
+  colour = mix(colour, mix(vec3(0.62, 0.80, 0.90), vec3(0.92, 0.74, 0.46), vDirt * here), rim * 0.42);
+  float shine = pow(max(dot(reflect(-normalize(vec3(-0.35, 0.8, 0.55)), n), e), 0.0), 42.0);
+  colour += vec3(shine * 0.75);
   gl_FragColor = vec4(colour * uLit, 1.0);
   #include <colorspace_fragment>
 }`;

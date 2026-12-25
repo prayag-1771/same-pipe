@@ -146,7 +146,7 @@ async function buildSite(building) {
     .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
     .replaceAll("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
-    .replaceAll("#2563eb", "#17384a").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #eef2f4");
+    .replaceAll("#2563eb", "#1f4a60").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-bg: #ffffff", "--ns-bg: #e9eeed").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #f8faf9");
   await Promise.all([
     writeFile(path.join(out, "index.html"), page),
     writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "building.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
@@ -170,7 +170,7 @@ async function buildSite(building) {
 }
 
 /** A pipe that branches, with the place where contamination enters. */
-const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="#17384a"/><path d="M4 11h8" stroke="#8fc0e0" stroke-width="4"/><path d="M12 11h16M16 11v7a4 4 0 0 0 4 4h8" fill="none" stroke="#d3a65a" stroke-width="4"/><circle cx="13.500" cy="11" r="5" fill="#fff"/><circle cx="13.500" cy="11" r="3" fill="#a4262c"/></svg>\n`;
+const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#1b2e37"/><path d="M4 11h8" stroke="#4fb0e0" stroke-width="4"/><path d="M12 11h16M16 11v7a4 4 0 0 0 4 4h8" fill="none" stroke="#d08a2c" stroke-width="4"/><circle cx="13.500" cy="11" r="5" fill="#fff"/><circle cx="13.500" cy="11" r="3" fill="#bf352b"/></svg>\n`;
 
 const PLAIN_HOST = { framework: null, buildCommand: null, installCommand: null, outputDirectory: "." };
 const KEEP = { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] };

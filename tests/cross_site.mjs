@@ -128,7 +128,7 @@ try {
       }
       if (document.querySelector("[data-ns-slot=chat]").innerText.includes("DESK:")) { break; }
     }
-    return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText, page: document.querySelector("#pipe").innerText };`);
+    return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText, page: document.querySelector("#pipe").innerText + document.querySelector(".said").innerText };`);
   if (process.argv[2]) {
     await writeFile(process.argv[2], Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   }

@@ -202,7 +202,7 @@ export function otherHouses(plan, gapAt) {
   const spots = [];
   const { left, right, back, front } = plan.edge;
   const overlap = (a, b, room) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + room && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + room;
-  for (let i = 0; i < 2600 && spots.length < 60; i += 1) {
+  for (let i = 0; i < 2600 && spots.length < 34; i += 1) {
     const spot = { x: left + 1 + random() * (right - left - 2), z: back + 1 + random() * (front - back - 2), w: 1 + random() * 1.3, d: 0.9 + random() * 0.9, h: 0.3 + random() * 0.75 };
     const { x, z, w, d } = spot;
     const reach = Math.hypot(w, d) / 2;
@@ -210,6 +210,47 @@ export function otherHouses(plan, gapAt) {
     if (onBlock(plan.block, x, z, reach + 0.3) && seen && plan.houses.every((h) => !overlap(spot, h, 1.1)) && spots.every((s) => !overlap(spot, s, 0.35))
       && [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].every(([i2, k]) => gapAt(x + (i2 * w) / 2, z + (k * d) / 2) > 2.1) && Math.hypot(x - plan.tank.x, z - plan.tank.z) > 2.6 + reach) {
       spots.push(spot);
+    }
+  }
+  return spots;
+}
+
+/** Places for trees, wherever there is still room beside `taken`, the low houses. */
+export function treeSpots(plan, gapAt, taken = []) {
+  const random = seeded(31);
+  const spots = [];
+  const { left, right, back, front } = plan.edge;
+  for (let i = 0; i < 3200 && spots.length < 78; i += 1) {
+    const x = left + 1 + random() * (right - left - 2);
+    const z = back + 1 + random() * (front - back - 2);
+    const tall = random() < 0.34;
+    const size = 0.56 + random() * 0.46;
+    const clear = plan.houses.every((h) => Math.abs(x - h.x) > h.w / 2 + 1 + (h.kind === "school" ? 3.8 : 0) || Math.abs(z - h.z) > h.d / 2 + 1);
+    const seen = plan.houses.every((h) => Math.abs(x - h.x) > h.w / 2 + 0.4 || z < h.z || z > h.z + 6);
+    const apart = spots.every((s) => Math.hypot(s.x - x, s.z - z) > 0.95 * (s.size + size)) && taken.every((t) => Math.abs(t.x - x) > t.w / 2 + size * 0.8 || Math.abs(t.z - z) > t.d / 2 + size * 0.8);
+    if (onBlock(plan.block, x, z, 1) && clear && seen && apart && gapAt(x, z) > 2.4 && Math.hypot(x - plan.tank.x, z - plan.tank.z) > 2.9) {
+      spots.push({ x, z, tall, size, turn: random() * 6 });
+    }
+  }
+  return spots;
+}
+
+/** Street lamps along the pipes' streets, now on one side and now on the other. `reach` points over the road. */
+export function lampSpots(plan, gapAt) {
+  const spots = [];
+  for (const { points } of plan.pipes) {
+    const along = measure(points);
+    let side = 1;
+    for (let d = 2.6; d < along.at(-1) - 1.5; d += 4.6) {
+      const i = Math.max(1, along.findIndex((a) => a >= d));
+      const [a, b] = [points[i - 1], points[i]];
+      const long = apart(a, b) || 1;
+      side = -side;
+      const reach = { x: ((b.z - a.z) / long) * side, z: (-(b.x - a.x) / long) * side };
+      const spot = { x: b.x - reach.x * 2.02, z: b.z - reach.z * 2.02, reach };
+      if (gapAt(spot.x, spot.z) > 1.8 && onBlock(plan.block, spot.x, spot.z, 0.5) && spots.every((s) => apart(s, spot) > 3) && plan.houses.every((h) => Math.abs(spot.x - h.x) > h.w / 2 + 0.3 || Math.abs(spot.z - h.z) > h.d / 2 + 0.5)) {
+        spots.push(spot);
+      }
     }
   }
   return spots;

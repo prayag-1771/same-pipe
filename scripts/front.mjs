@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
 import { chanceOfPipe, circle, onDay } from "../src/core/story.js";
 import { ME, dayStory, nameOf, sites, told } from "../src/site/motipura.js";
+import { shuffledPanes } from "../src/site/panes.js";
 import { linesOf, plainLines } from "../src/site/record.js";
+import { coatOf } from "../src/site/town/paint.js";
+import { facade } from "../src/site/town/plan.js";
 import { WORDS } from "../src/site/words.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
@@ -112,10 +115,13 @@ const assumed = table([], [
   ["Homes reporting dirty water before anything is called an alarm", reading(HOMES_FOR_ALARM)], ["Chance of dirty water at which a building is told not to drink", reading(`${STRONG * 100}%`)],
 ]);
 
+/** One card for each building, with one small window for each home, as on the model. */
 const rows = (address) => [...sites].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => {
   const { dirty, clean } = asked.facts[s.id];
   const level = asked.buildings[s.id].message;
-  return `<tr><th scope="row"><a href="${address(s.id)}" data-building="${s.id}">${safe(s.name)}</a><span lang="hi">${safe(s.nameHi)}</span></th><td class="reading">${s.homes}</td><td class="reading">${s.arrives}</td><td>${words.homesSaid(dirty, clean)}</td><td><span class="level ${level}">${words[level]}</span></td></tr>`;
+  const { across } = facade(s);
+  const windows = shuffledPanes({ homes: s.homes, dirty, clean }, TOWN.today).map((state) => `<i class="${state}"></i>`).join("");
+  return `<li class="${level}"><span class="front" aria-hidden="true"><span class="wall" style="--across: ${across}; --coat: ${coatOf(s.id)}">${windows}</span></span><h3><a href="${address(s.id)}" data-building="${s.id}">${safe(s.name)}</a> <span lang="hi">${safe(s.nameHi)}</span></h3><p class="level">${words[level]}</p><p>${s.homes} homes: ${dirty + clean ? words.homesSaid(dirty, clean) : "no answers yet"}. Water arrives at <span class="reading">${s.arrives}</span>.</p></li>`;
 }).join("\n");
 
 // ---- the recorded run --------------------------------------------------------------------

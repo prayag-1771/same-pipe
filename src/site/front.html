@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Same Pipe: buildings' websites that trace contaminated tap water together</title>
   <meta name="description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0f1b21">
   <meta property="og:title" content="Same Pipe: buildings' websites that trace contaminated tap water together">
   <meta property="og:description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
   <meta property="og:image" content="{{preview}}">
@@ -20,66 +20,74 @@
   <a class="skip" href="#buildings">Skip to the eight buildings</a>
   <header class="top">
     <a class="nameplate" href="#start"><strong>Same Pipe</strong> <span lang="hi">एक ही पाइप</span></a>
-    <nav class="top-links" aria-label="On this page"><a href="#method">Method</a><a href="#run">Recorded run</a><a href="#evidence">Evidence</a><a href="#publish">Data</a><a href="#buildings">Buildings</a><a href="https://github.com/prayag-1771/same-pipe">Code</a></nav>
+    <nav class="top-links" aria-label="On this page"><a href="#case">Indore</a><a href="#method">Method</a><a href="#run">Recorded run</a><a href="#evidence">Evidence</a><a href="#publish">Data</a><a href="#buildings">Buildings</a><a href="https://github.com/prayag-1771/same-pipe">Code</a></nav>
   </header>
 
   <main>
-    <div class="story">
-      <div class="stage-track"><div class="stage" id="stage">
+    <section class="case-room" id="town" aria-label="The case in the town, step by step">
+      <div class="stage" id="stage">
         <div class="town-window"></div>
-        <p class="clock"><span id="clock-day">Day 3</span>, morning supply <b id="clock">06:00</b></p>
+        <p class="clock" data-keep-clear><span id="clock-day">Day 3</span>, morning supply <b id="clock">06:00</b></p>
         <p class="legend"><span>Each window is one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span> <span class="strong">told not to drink</span></p>
-      </div></div>
+      </div>
+      <div class="panels">
+        <section class="panel hero" id="start" data-day="3" data-look="whole" aria-labelledby="line">
+          <h1 id="line">Dirty water travels in pipes, not circles.</h1>
+          <p class="lead">When sewage enters a drinking-water main, each building sees only its own taps. Same Pipe gives every building a website whose agent asks the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, and warn the buildings downstream.</p>
+          <div class="hero-actions"><a class="button solid" href="{{gulmohar}}">Open a building's page</a><a class="button" href="#run">See a recorded agent run</a></div>
+          <dl class="status">{{status}}</dl>
+          <p class="fine">Motipura is an invented town. The order of events follows Indore, December 2025.</p>
+        </section>
+        <section class="panel" id="one" data-day="1" data-look="home">
+          <h2>Day 1: one home reports brown water</h2>
+          <p>At Gulmohar Residency it looks like a fault in the building's own tank. By day 2 it is four homes in two buildings, and each building still sees only its own.</p>
+          {{growth}}
+        </section>
+        <section class="panel" id="asking" data-day="3" data-look="asking" data-ask="all">
+          <h2>Each site asks the sites next to it</h2>
+          <p>Every building publishes its own counts at its own address: how many homes report dirty or clean water, and the minute the morning supply arrives. No names and no flat numbers.</p>
+          <p>There is no central list and no central server. Each site knows a few neighbours, and the question passes from site to site.</p>
+          <pre class="exchange">{{exchange}}</pre>
+        </section>
+        <section class="panel" id="found" data-day="3" data-look="leak">
+          <h2>The answers locate the entry point</h2>
+          <p>Water reaches the buildings nearest the tank first, so supply times show who is likely to feed whom. Where it is clean above and dirty below, contamination enters in between.</p>
+          <p>Two pipes still fit. So the agents ask the two neighbours beside them. The school's agent knows that the road was dug up outside Gate 2 and that the crew hit the drain. That counts as evidence.</p>
+          {{roads}}
+        </section>
+        <section class="panel" id="circle" data-day="3" data-look="above" data-circle>
+          <h2>A radius warns the wrong buildings</h2>
+          <p>A simple response is to warn everyone within a set radius. Here, 250 metres covers {{wrong}} with clean water, and misses {{missed}}, further down the same pipe.</p>
+          {{warned}}
+        </section>
+        <section class="panel" id="closed" data-day="5" data-look="whole">
+          <h2>Residents close the case</h2>
+          <p>On day 4 the department reports the fault as fixed. Three homes at Gulmohar still see dirty water, so the case stays open.</p>
+          <p>On day 5 the cracked pipe is replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble as well, but its neighbours are clean, so its site points at its own roof tank.</p>
+          {{closing}}
+        </section>
+      </div>
+      <div class="steps">
+        <button type="button" class="button play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M7 4.5v15l12-7.5z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play the case</span></button>
+        <ol id="steps">
+          <li><button type="button" data-step="start"><b>Overview</b> <span>Day 3</span></button></li>
+          <li><button type="button" data-step="one"><b>First reports</b> <span>Day 1 to 3</span></button></li>
+          <li><button type="button" data-step="asking"><b>Sites ask each other</b> <span>Day 3</span></button></li>
+          <li><button type="button" data-step="found"><b>Entry point</b> <span>Day 3</span></button></li>
+          <li><button type="button" data-step="circle"><b>Radius compared</b> <span>Day 3</span></button></li>
+          <li><button type="button" data-step="closed"><b>Case closed</b> <span>Day 5</span></button></li>
+        </ol>
+      </div>
+    </section>
 
-      <section class="panel hero" id="start" data-day="3" data-look="whole" aria-labelledby="line">
-        <h1 id="line">Dirty water travels in pipes, not circles.</h1>
-        <p class="lead">When sewage enters a drinking-water main, each building sees only its own taps. Same Pipe gives every building a website whose agent asks the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, and warn the buildings downstream.</p>
-        <div class="hero-actions"><a class="button solid" href="{{gulmohar}}">Open a building's page</a><a class="button" href="#run">See a recorded agent run</a></div>
-        <dl class="status">{{status}}</dl>
-        <p class="fine">Motipura is an invented town. The order of events follows Indore, December 2025.</p>
-      </section>
-
-      <section class="panel" id="case" data-day="1" data-look="whole">
-        <h2>Indore, December 2025</h2>
+    <section class="sheet split" id="case">
+      <div><h2>Indore, December 2025</h2><p class="big">The state government’s report linked 16 deaths to the water. Residents counted more.</p></div>
+      <div>
         <p>Raw sewage from a toilet built above a 30-year-old drinking-water main seeped in through a leaking joint. Residents had complained of foul-smelling, discoloured water days before. Testing and emergency chlorination began only after many people were ill.</p>
-        <p>The state government's report linked 16 deaths to the water.</p>
         <p>Same Pipe is built for those days between the first complaints and the first test.</p>
-        <p class="fine">Sources: <a href="https://www.outlookindia.com/national/indore-water-crisis-audit-links-contaminated-supply-to-15-deaths">Outlook, 14 January 2026</a> and <a href="https://asianews.network/contaminated-water-deaths-in-indias-indore-rise-to-30-in-unofficial-toll/">The Statesman, 29 January 2026</a>. Residents counted more deaths.</p>
-      </section>
-
-      <section class="panel" id="one" data-day="1" data-look="home">
-        <h2>Day 1: one home reports brown water</h2>
-        <p>At Gulmohar Residency it looks like a fault in the building's own tank. By day 2 it is four homes in two buildings, and each building still sees only its own.</p>
-        {{growth}}
-      </section>
-
-      <section class="panel" id="asking" data-day="3" data-look="asking" data-ask="all">
-        <h2>Each site asks the sites next to it</h2>
-        <p>Every building publishes its own counts at its own address: how many homes report dirty or clean water, and the minute the morning supply arrives. No names and no flat numbers.</p>
-        <p>There is no central list and no central server. Each site knows a few neighbours, and the question passes from site to site.</p>
-        <pre class="exchange">{{exchange}}</pre>
-      </section>
-
-      <section class="panel" id="found" data-day="3" data-look="leak">
-        <h2>The answers locate the entry point</h2>
-        <p>Water reaches the buildings nearest the tank first, so supply times show who is likely to feed whom. Where it is clean above and dirty below, contamination enters in between.</p>
-        <p>Two pipes still fit. So the agents ask the two neighbours beside them. The school's agent knows that the road was dug up outside Gate 2 and that the crew hit the drain. That counts as evidence.</p>
-        {{roads}}
-      </section>
-
-      <section class="panel" id="circle" data-day="3" data-look="above" data-circle>
-        <h2>A radius warns the wrong buildings</h2>
-        <p>A simple response is to warn everyone within a set radius. Here, 250 metres covers {{wrong}} with clean water, and misses {{missed}}, further down the same pipe.</p>
-        {{warned}}
-      </section>
-
-      <section class="panel" id="closed" data-day="5" data-look="whole">
-        <h2>Residents close the case</h2>
-        <p>On day 4 the department reports the fault as fixed. Three homes at Gulmohar still see dirty water, so the case stays open.</p>
-        <p>On day 5 the cracked pipe is replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble as well, but its neighbours are clean, so its site points at its own roof tank.</p>
-        {{closing}}
-      </section>
-    </div>
+        <p class="fine">Sources: <a href="https://www.outlookindia.com/national/indore-water-crisis-audit-links-contaminated-supply-to-15-deaths">Outlook, 14 January 2026</a> and <a href="https://asianews.network/contaminated-water-deaths-in-indias-indore-rise-to-30-in-unofficial-toll/">The Statesman, 29 January 2026</a>.</p>
+      </div>
+    </section>
 
     <section class="sheet" id="method">
       <h2>How the entry point is calculated</h2>
@@ -97,23 +105,27 @@
     <section class="sheet" id="evidence">
       <h2>Tested on simulated towns</h2>
       <div class="two">
-        <table class="compare">
-          <caption>Who gets warned. 100 towns in each setting, with random pipes and missing answers.</caption>
-          <thead><tr><td></td><th scope="col">Homes with contaminated water that are warned</th><th scope="col">Warnings that go to clean homes</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">250 m radius</th><td class="reading" style="--n: 89.5">88–91%</td><td class="reading bad" style="--n: 57">56–58%</td></tr>
-            <tr><th scope="row">Same Pipe</th><td class="reading" style="--n: 85.5">83–88%</td><td class="reading bad" style="--n: 11">8–14%</td></tr>
-          </tbody>
-        </table>
-        <table class="compare">
-          <caption>How often one pipe can be named with at least 75% certainty. 400 towns of 24 buildings.</caption>
-          <thead><tr><td></td><th scope="col">From the numbers</th><th scope="col">After asking two neighbours' agents</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">4 homes a building answer</th><td class="reading" style="--n: 9">9%</td><td class="reading" style="--n: 32">32%</td></tr>
-            <tr><th scope="row">2 homes a building answer</th><td class="reading" style="--n: 3">3%</td><td class="reading" style="--n: 19">19%</td></tr>
-            <tr><th scope="row">Supply times 3 minutes off</th><td class="reading" style="--n: 8">8%</td><td class="reading" style="--n: 31">31%</td></tr>
-          </tbody>
-        </table>
+        <div class="board">
+          <table class="compare">
+            <caption>Who gets warned. 100 towns in each setting, with random pipes and missing answers.</caption>
+            <thead><tr><td></td><th scope="col">Homes with contaminated water that are warned</th><th scope="col">Warnings that go to clean homes</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">250 m radius</th><td class="reading" style="--n: 89.5">88–91%</td><td class="reading bad" style="--n: 57">56–58%</td></tr>
+              <tr><th scope="row">Same Pipe</th><td class="reading" style="--n: 85.5">83–88%</td><td class="reading bad" style="--n: 11">8–14%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="board">
+          <table class="compare">
+            <caption>How often one pipe can be named with at least 75% certainty. 400 towns of 24 buildings.</caption>
+            <thead><tr><td></td><th scope="col">From the numbers</th><th scope="col">After asking two neighbours' agents</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">4 homes a building answer</th><td class="reading" style="--n: 9">9%</td><td class="reading" style="--n: 32">32%</td></tr>
+              <tr><th scope="row">2 homes a building answer</th><td class="reading" style="--n: 3">3%</td><td class="reading" style="--n: 19">19%</td></tr>
+              <tr><th scope="row">Supply times 3 minutes off</th><td class="reading" style="--n: 8">8%</td><td class="reading" style="--n: 31">31%</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <p class="fine">When it named a pipe after asking, it was right 76–89% of the time. How often digging causes a leak, or gets noted, is an assumption written at the top of the simulation. Both simulations are in <a href="https://github.com/prayag-1771/same-pipe/tree/main/tests">the repository</a>. It has not been tried on a real pipe, and only a laboratory can say that water is safe.</p>
     </section>
@@ -134,11 +146,8 @@
 
     <section class="sheet" id="buildings">
       <h2>Eight buildings, eight websites</h2>
-      <p>Each one answers for itself, at its own address. This is what their sites say on day 3.</p>
-      <table class="files buildings">
-        <thead><tr><th scope="col">Building</th><th scope="col">Homes</th><th scope="col">Supply arrives</th><th scope="col">Homes report</th><th scope="col">Its site's advice</th></tr></thead>
-        <tbody>{{rows}}</tbody>
-      </table>
+      <p>Each one answers for itself, at its own address. This is what their sites say on day 3. Every small window is one home.</p>
+      <ul class="town-list">{{rows}}</ul>
     </section>
   </main>
 

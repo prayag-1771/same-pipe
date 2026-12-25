@@ -17,7 +17,7 @@ export function modelView({ town, trace, buildings, facts, place, day, me, name,
     drain: place.kind === "pipe" && near.some((s) => notesUpTo(s, day).some((n) => n.kind === "drain")),
     words: { here: words.here, tank: words.tankMark, leak: words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0), maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark },
     buildings: town.map((s) => ({
-      id: s.id, name: nameOf(s.id), x: s.x, y: s.y, homes: s.homes, kind: s.kind, minute: minutes(s.arrives),
+      id: s.id, name: nameOf(s.id), board: s.name, x: s.x, y: s.y, homes: s.homes, kind: s.kind, minute: minutes(s.arrives),
       dirty: facts[s.id].dirty, clean: facts[s.id].clean, chance: trace.chance[s.id], level: buildings[s.id].message,
     })),
   };

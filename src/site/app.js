@@ -6,7 +6,9 @@ import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
 import { chanceOfPipe, follow, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts, stillToAsk, traceFacts } from "./facts.js";
+import { shuffledPanes } from "./panes.js";
 import { openTown } from "./town/open.js";
+import { coatOf } from "./town/paint.js";
 import { modelView } from "./town/view.js";
 import { Playback } from "./playback.js";
 import { WORDS } from "./words.js";
@@ -346,7 +348,7 @@ export class App {
   }
 
   async raiseTown() {
-    await Promise.all(["500 13px \"IBM Plex Sans\"", "500 13px \"IBM Plex Sans Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
+    await Promise.all(["600 13px \"IBM Plex Sans\"", "600 13px \"IBM Plex Sans Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
     await openTown($("stage"), {
       still: this.calm, brief: true, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; },
       use: (stage) => {
@@ -481,11 +483,10 @@ export class App {
     const { homes } = this.me;
     const said = { dirty, clean, quiet: Math.max(0, homes - dirty - clean) };
     $("homes-title").textContent = w.homesCount(homes);
-    $("homes-bar").replaceChildren(...Object.entries(said).filter(([, n]) => n).map(([kind, n]) => {
-      const part = make("i", kind);
-      part.style.flexGrow = String(n);
-      return part;
-    }));
+    // One small window for each home, as on the model of the town.
+    $("homes-wall").style.setProperty("--across", String(Math.ceil(homes / (homes > 24 ? 4 : homes > 8 ? 3 : 1))));
+    $("homes-wall").style.setProperty("--coat", coatOf(this.me.id));
+    $("homes-wall").replaceChildren(...shuffledPanes({ homes, dirty, clean }, this.day).map((state) => make("i", state)));
     $("homes-counts").replaceChildren(...Object.entries(said).map(([kind, n]) => make("li", kind, make("strong", "", String(n)), make("span", "", w.homesSay[kind]))));
     $("ask-homes").hidden = !said.quiet;
     $("ask-homes").href = `https://wa.me/?text=${encodeURIComponent(w.askText(this.name(this.me.id), `${location.origin}${location.pathname}#tap`))}`;
