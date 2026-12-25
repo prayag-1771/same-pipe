@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readAnswer } from "../src/core/answers.js";
+import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.js";
+import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
+import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
+import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
+import { waterFile } from "../src/town/publish.mjs";
+import { BUILDINGS } from "../src/town/town.mjs";
+
+const address = (id) => `https://${id}.example/`;
+const FILES = Object.fromEntries(BUILDINGS.map((b) => [`${address(b.id)}water.json`, waterFile(b, address)]));
+const site = (id) => checkedSite(FILES[`${address(id)}water.json`], `${address(id)}water.json`);
+const TOWN_SITES = BUILDINGS.map((b) => site(b.id));
+const read = async (a) => {
+  if (!FILES[a]) throw new Error("no such site");
+  return structuredClone(FILES[a]);
+};
+
+test("reads Hindi, Roman Hindi and English", () => {
+  const cases = [
+    ["पानी पीला है और बदबू आ रही है", "dirty", "yellow", true],
+    ["paani bhura aa raha hai, badbu bhi hai", "dirty", "brown", true],
+    ["The water is brown and smells", "dirty", "brown", true],
+    ["पानी साफ़ है", "clean", null, false],
+    ["paani bilkul saaf hai, badbu nahi hai", "clean", null, false],
+    ["paani saaf nahi hai", "dirty", null, false],
+    ["badbu nahi hai lekin peela hai", "dirty", "yellow", false],
+    ["पानी गंदा है", "dirty", null, false],
+    ["no smell, clear water", "clean", null, false],
+  ];
+  for (const [text, water, colour, smell] of cases) {
+    const got = readAnswer(text);
+    assert.deepEqual([got.water, got.colour, got.smell], [water, colour, smell], text);
+  }
+});
+
+test("asks instead of guessing", () => {
+  for (const text of ["", "hello", "paani kab saaf aayega?", "कल मीटिंग है", "My child has fever since yesterday"]) {
+    assert.equal(readAnswer(text).water, null, text);
+  }
+  assert.equal(readAnswer("बच्चे को दस्त हैं").ill, true);
+  assert.equal(readAnswer("dast nahi hai").ill, false);
+});
+
+test("one bad sign beats good ones", () => {
+  assert.equal(readAnswer("subah saaf tha, ab peela hai").water, "dirty");
+});
+
+test("the town: finds the stretch before Gulmohar on day 3", () => {
+  const { trace, buildings } = follow(TOWN_SITES, 3);
+  const place = whereItEnters(trace);
+  assert.equal(place.kind, "pipe");
+  assert.equal(place.before, "gulmohar");
+  assert.ok(place.sure > 0.9, `sure ${place.sure}`);
+  assert.equal(place.roads[0].from, "vidyalaya");
+  assert.equal(buildings.ashirwad.message, "strong", "no complaint there yet, but it is on the pipe");
+  assert.equal(onDay(site("ashirwad"), 3).dirty, 0);
+  for (const id of ["shanti", "vidyalaya", "palm"]) {
+    assert.equal(buildings[id].message, "none", id);
+  }
+});
+
+test("the 250 m circle warns the wrong buildings and misses Ashirwad", () => {
+  const { centre, inside } = circle(TOWN_SITES, 3);
+  assert.equal(centre, "gulmohar");
+  assert.ok(!inside.includes("ashirwad"));
+  for (const id of ["shanti", "vidyalaya", "palm", "greenpark"]) {
+    assert.ok(inside.includes(id), id);
+  }
+});
+
+test("one complaint is not an alarm", () => {
+  const { trace, buildings } = follow(TOWN_SITES, 1);
+  assert.equal(trace.alarm, false);
+  assert.ok(Object.values(buildings).every((b) => b.message !== "strong"));
+  assert.equal(whereItEnters(trace).kind, "none");
+});
+
+test("a repair claim does not end a warning, residents do", () => {
+  const four = follow(TOWN_SITES, 4).buildings;
+  assert.equal(four.gulmohar.case, "reopened");
+  assert.equal(four.gulmohar.message, "strong");
+  assert.equal(four.saikrupa.message, "strong");
+  const five = follow(TOWN_SITES, 5).buildings;
+  for (const id of ["gulmohar", "lakeview", "saikrupa", "ashirwad"]) {
+    assert.deepEqual(five[id], { case: "closed", message: "none" }, id);
+  }
+});
+
+test("silence never closes a case", () => {
+  assert.equal(caseAfterRepair({ dirty: 0, clean: 0 }), "asking");
+  assert.equal(caseAfterRepair({ dirty: 0, clean: 2 }), "asking");
+  assert.equal(caseAfterRepair({ dirty: 0, clean: 3 }), "closed");
+  assert.equal(caseAfterRepair({ dirty: 1, clean: 30 }), "reopened");
+});
+
+test("one building with a dirty tank does not frighten the street", () => {
+  const { trace, buildings } = follow(TOWN_SITES, 5);
+  const place = whereItEnters(trace);
+  assert.deepEqual([place.kind, place.before], ["tank", "greenpark"]);
+  assert.deepEqual(Object.keys(buildings).filter((id) => buildings[id].message !== "none"), ["greenpark"]);
+});
+
+test("one lying site cannot move the leak", () => {
+  for (const [dirty, clean] of [[500, 0], [0, 500]]) {
+    const sites = TOWN_SITES.map((s) => (s.id === "greenpark"
+      ? { ...s, days: s.days.map((d) => ({ ...d, dirty, clean, pipeTap: undefined })) } : s));
+    const place = whereItEnters(traceDirt(sites.map((s) => onDay(s, 3))));
+    const all = traceDirt(sites.map((s) => onDay(s, 3)));
+    assert.ok(all.chance.gulmohar > 0.9 && all.chance.ashirwad > 0.9, `${dirty}/${clean}: ${JSON.stringify(all.chance)}`);
+    assert.ok(place.before === "gulmohar" || dirty > 0, JSON.stringify(place));
+  }
+});
+
+test("a known feeder beats a guess, and the same answers give the same result", () => {
+  const today = TOWN_SITES.map((s) => onDay(s, 3));
+  today.find((b) => b.id === "gulmohar").fedBy = "palm";
+  const feeder = likelyFeeders(today).find((f) => today[f.index].id === "gulmohar");
+  assert.deepEqual(feeder.choices.map((c) => [today[c.from].id, c.chance]), [["palm", 1]]);
+  assert.deepEqual(traceDirt(today), traceDirt(today));
+});
+
+test("an empty town and a town with no answers are not alarms", () => {
+  assert.equal(traceDirt([]).alarm, false);
+  const quiet = traceDirt(TOWN_SITES.map((s) => ({ ...onDay(s, 3), dirty: 0, clean: 0 })));
+  assert.equal(quiet.alarm, false);
+  assert.ok(Object.values(quiet.chance).every(Number.isFinite));
+});
+
+test("a big town does not overflow", () => {
+  const big = Array.from({ length: 300 }, (_, i) => ({ id: `b${i}`, x: i * 40, y: 0, minute: i, dirty: i > 100 ? 40 : 0, clean: i > 100 ? 0 : 40 }));
+  const t = traceDirt(big, { maps: 60 });
+  assert.ok(t.chance.b299 > 0.95 && t.chance.b50 < 0.05, `${t.chance.b299} ${t.chance.b50}`);
+});
+
+test("walks from site to site and finds the whole street", async () => {
+  const { sites, silent } = await askAround(site("ashirwad"), { read });
+  assert.deepEqual(sites.map((s) => s.id).sort(), BUILDINGS.map((b) => b.id).sort());
+  assert.deepEqual(silent, []);
+});
+
+test("a site that is down is named, and the rest still answer", async () => {
+  const { sites, silent } = await askAround(site("gulmohar"), {
+    read: async (a) => (a.includes("lakeview") ? Promise.reject(new Error("down")) : read(a)),
+  });
+  assert.deepEqual(silent, ["https://lakeview.example/water.json"]);
+  assert.ok(sites.length >= 5);
+});
+
+test("does not trust what other sites write", async () => {
+  assert.equal(checkedSite(null, "https://a.example/"), null);
+  assert.equal(checkedSite({ version: 1, id: "<img>", x: 0, y: 0, arrives: "06:00" }, "https://a.example/"), null);
+  const odd = checkedSite({
+    version: 1, id: "odd", x: 1, y: 2, arrives: "06:10", homes: 10, page: "javascript:alert(1)",
+    neighbours: ["javascript:alert(1)", "data:text/html,x", "https://b.example/water.json"],
+    days: [{ day: 3, dirty: 9999, clean: 9999, ill: "Mrs Rao", notices: ["x".repeat(5000)], pipeTap: "maybe" }],
+  }, "https://a.example/water.json");
+  assert.equal(odd.page, null);
+  assert.deepEqual(odd.neighbours, ["https://b.example/water.json"]);
+  assert.deepEqual([odd.days[0].dirty, odd.days[0].clean, odd.days[0].ill, odd.days[0].notices[0].length, odd.days[0].pipeTap], [10, 0, "none", 240, undefined]);
+  assert.equal(webAddress("https://user:pw@a.example/", "https://a.example/"), null);
+  const twin = { ...FILES["https://palm.example/water.json"], id: "gulmohar" };
+  const { sites, silent } = await askAround(site("gulmohar"), { read: async (a) => (a.includes("palm") ? twin : read(a)) });
+  assert.equal(sites.filter((s) => s.id === "gulmohar").length, 1);
+  assert.ok(silent.includes("https://palm.example/water.json"));
+});
+
+test("published files never point to a home", () => {
+  for (const file of Object.values(FILES)) {
+    const body = JSON.stringify(file);
+    assert.ok(!/flat|phone|\b\d{10}\b/i.test(body.replace(file.note, "")), file.id);
+    for (const d of file.days) {
+      assert.ok(["none", "some", "3 or more"].includes(d.ill));
+      assert.ok(d.dirty + d.clean <= file.homes);
+    }
+  }
+});
+
+test("messages say why, in both languages, and the letter has no contacts", () => {
+  const { trace, buildings } = follow(TOWN_SITES, 3);
+  const place = whereItEnters(trace);
+  const nameOf = (id) => ({ en: site(id).name, hi: site(id).nameHi });
+  const why = reasonFor({ me: "ashirwad", place, facts: onDay(site("ashirwad"), 3), level: buildings.ashirwad.message, caseState: "open", nameOf });
+  assert.match(why.en, /Nobody here has complained yet/);
+  assert.match(homesMessage("strong", why, "hi"), /नल का पानी सीधे न पिएँ/);
+  const letter = departmentLetter({
+    place, day: 3, town: "Motipura", names: (id) => site(id).name,
+    rows: ["gulmohar", "lakeview"].map((id) => ({ name: site(id).name, arrives: site(id).arrives, ...onDay(site(id), 3) })),
+    roads: place.roads.map((r) => ({ ...r, name: site(r.from).name })),
+    notes: [{ name: "Saraswati School", day: 1, text: "Road dug up outside Gate 2." }],
+  });
+  assert.match(letter, /before Gulmohar Residency/);
+  assert.ok(!/\d{6,}|@/.test(letter));
+});

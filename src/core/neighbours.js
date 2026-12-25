@@ -1,0 +1,100 @@
+// Reads what other buildings' sites publish. There is no central list: each site names a
+// few neighbours, and the question walks from site to site. Everything that comes back was
+// written by someone else, so it is checked field by field, and only plain, bounded values
+// are kept.
+export const MOST_SITES = 24;
+export const PATIENCE_MS = 6000;
+
+const text = (value, most) => (typeof value === "string" ? value.replace(/\p{C}/gu, " ").trim().slice(0, most) : "");
+const whole = (value, most) => (Number.isInteger(value) && value >= 0 ? Math.min(value, most) : 0);
+const metres = (value) => (Number.isFinite(value) && Math.abs(value) < 100000 ? value : null);
+
+/** An http(s) address, resolved against the file that named it, or null. */
+export function webAddress(value, base) {
+  try {
+    const url = new URL(value, base);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keep the parts of a published water.json that make sense. Returns null when it is unusable. */
+export function checkedSite(raw, address) {
+  if (!raw || typeof raw !== "object" || raw.version !== 1) {
+    return null;
+  }
+  const id = text(raw.id, 40);
+  const x = metres(raw.x);
+  const y = metres(raw.y);
+  if (!/^[a-z][a-z0-9-]*$/.test(id) || x === null || y === null || !/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.arrives || "")) {
+    return null;
+  }
+  const homes = whole(raw.homes, 5000);
+  const days = (Array.isArray(raw.days) ? raw.days : []).slice(0, 31).map((d) => {
+    const dirty = whole(d?.dirty, homes);
+    return {
+      day: whole(d?.day, 31), dirty, clean: Math.min(whole(d?.clean, homes), homes - dirty),
+      pipeTap: ["dirty", "clean"].includes(d?.pipeTap) ? d.pipeTap : undefined,
+      ill: ["none", "some", "3 or more"].includes(d?.ill) ? d.ill : "none",
+      colours: (Array.isArray(d?.colours) ? d.colours : []).filter((c) => ["yellow", "brown", "black"].includes(c)),
+      smell: d?.smell === true,
+      repairClaim: text(d?.repairClaim, 200),
+      notices: (Array.isArray(d?.notices) ? d.notices : []).slice(0, 5).map((n) => text(n, 240)).filter(Boolean),
+    };
+  });
+  return {
+    id, address, x, y, arrives: raw.arrives, homes, days,
+    name: text(raw.name, 60) || id, nameHi: text(raw.nameHi, 60), kind: text(raw.kind, 40),
+    fedBy: raw.fedBy === "main" || /^[a-z][a-z0-9-]*$/.test(raw.fedBy || "") ? raw.fedBy : undefined,
+    page: webAddress(raw.page || "./", address),
+    neighbours: (Array.isArray(raw.neighbours) ? raw.neighbours : []).slice(0, 8)
+      .map((n) => webAddress(n, address)).filter(Boolean),
+  };
+}
+
+/**
+ * Walk from site to site, starting next to `mine`.
+ * `read(address)` returns the parsed file or throws. `onAnswer(site)` runs as each one answers.
+ * Returns {sites: [mine, ...answered], silent: [addresses that did not answer]}.
+ */
+export async function askAround(mine, { read, onAnswer = () => {}, most = MOST_SITES } = {}) {
+  const sites = [mine];
+  const silent = [];
+  const seen = new Set([mine.address]);
+  const names = new Set([mine.id]);
+  let next = mine.neighbours;
+  while (next.length && seen.size <= most) {
+    const batch = [...new Set(next)].filter((a) => !seen.has(a)).slice(0, most - seen.size + 1);
+    batch.forEach((a) => seen.add(a));
+    const answers = await Promise.all(batch.map(async (address) => {
+      try {
+        return checkedSite(await read(address), address);
+      } catch {
+        return null;
+      }
+    }));
+    next = [];
+    answers.forEach((site, i) => {
+      // A second site using a name already taken could pretend to be a neighbour.
+      if (!site || names.has(site.id)) {
+        silent.push(batch[i]);
+        return;
+      }
+      names.add(site.id);
+      sites.push(site);
+      next.push(...site.neighbours);
+      onAnswer(site);
+    });
+  }
+  return { sites, silent };
+}
+
+/** Fetch a site's public file, without cookies, and give up after a few seconds. */
+export async function readPublicFile(address) {
+  const response = await fetch(address, { credentials: "omit", signal: AbortSignal.timeout(PATIENCE_MS) });
+  if (!response.ok) {
+    throw new Error(`${address} answered ${response.status}`);
+  }
+  return response.json();
+}

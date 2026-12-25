@@ -1,0 +1,14 @@
+{
+  "name": "same-pipe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Neighbouring buildings' websites ask each other about their tap water and find where dirt enters the pipe.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "sim": "node tests/sim_pipe.mjs 0"
+  }
+}

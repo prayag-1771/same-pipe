@@ -1,0 +1,83 @@
+// Every message the site writes. Numbers and names come from code, never from a model.
+// Health advice follows WHO and CDC basics: a rolling boil for one minute, ORS for loose
+// motions, a doctor for blood, high fever, or a very weak child.
+
+const BOIL = {
+  en: "Drink only water that has boiled for a full minute, or sealed bottled water. Use it for brushing teeth, washing fruit and a baby's milk too.",
+  hi: "पीने का पानी एक मिनट तक खौलाकर ही पिएँ, या सीलबंद बोतल का पानी लें। ब्रश करने, फल धोने और बच्चे के दूध में भी वही पानी लें।",
+};
+const DOCTOR = {
+  en: "Loose motions: start ORS at once. Blood, high fever, or a child too weak to drink: go to a doctor today.",
+  hi: "दस्त हो तो तुरंत ORS शुरू करें। खून आए, तेज़ बुखार हो या बच्चा पानी न पी पाए, तो आज ही डॉक्टर के पास जाएँ।",
+};
+
+/** The message for this building's homes. `why` is from reasonFor(). */
+export function homesMessage(level, why, language = "en") {
+  const hi = language === "hi";
+  if (level === "strong") {
+    return [hi ? "⚠️ नल का पानी सीधे न पिएँ।" : "⚠️ Do not drink water straight from the tap.", why[language], BOIL[language], DOCTOR[language]].join("\n");
+  }
+  if (level === "careful") {
+    return [hi ? "ध्यान दें: आज पानी उबालकर पिएँ।" : "Take care: boil your drinking water today.", why[language],
+      hi ? "पानी का रंग या गंध बदले तो यहाँ बताएँ।" : "If its colour or smell changes, tell this page."].join("\n");
+  }
+  return hi ? "आज आपके पानी में कोई दिक्कत नहीं दिखी। कुछ बदले तो यहाँ बताएँ।" : "Nothing points to a problem with your water today. If that changes, tell this page.";
+}
+
+/** Why this building gets its message, in both languages, from facts only. */
+export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
+  const n = facts.dirty;
+  const homes = { en: `${n} ${n === 1 ? "home" : "homes"} here ${n === 1 ? "says" : "say"} the water is dirty.`, hi: `यहाँ ${n} ${n === 1 ? "घर" : "घरों"} ने पानी गंदा बताया है।` };
+  if (caseState === "closed") {
+    return { en: `${facts.clean} homes here checked their taps after the repair and all say the water is clean.`, hi: `मरम्मत के बाद यहाँ के ${facts.clean} घरों ने नल देखा और सबने पानी साफ़ बताया।` };
+  }
+  if (["reopened", "asking"].includes(caseState)) {
+    return caseState === "reopened"
+      ? { en: `The department says it is fixed, but ${homes.en.charAt(0).toLowerCase()}${homes.en.slice(1)} The case stays open.`, hi: `विभाग का कहना है कि ठीक हो गया, लेकिन ${homes.hi} केस खुला है।` }
+      : { en: "The department says it is fixed. Not enough homes here have checked their taps yet, so the case stays open.", hi: "विभाग का कहना है कि ठीक हो गया। अभी यहाँ के काफ़ी घरों ने नल नहीं देखा, इसलिए केस खुला है।" };
+  }
+  if (level === "none") {
+    return place.kind === "none"
+      ? { en: "No trouble has been reported on your pipe.", hi: "आपकी पाइप पर कोई शिकायत नहीं है।" }
+      : { en: "Dirty water has been reported nearby, but the answers say it is not on your pipe.", hi: "पास में गंदे पानी की शिकायत है, पर जवाबों के अनुसार वह आपकी पाइप पर नहीं है।" };
+  }
+  if (place.kind === "tank" && place.before === me) {
+    return { en: `${homes.en} The buildings around you are clean, so look at your own roof tank first.`, hi: `${homes.hi} आस-पास की इमारतों में पानी साफ़ है, इसलिए पहले अपनी छत की टंकी देखें।` };
+  }
+  if (place.kind === "pipe" && level === "strong") {
+    const at = nameOf(place.before);
+    if (n === 0) {
+      return { en: `Nobody here has complained yet. But your water comes down the same pipe, after ${at.en}, where homes already say it is dirty.`, hi: `यहाँ अभी किसी ने शिकायत नहीं की। लेकिन आपका पानी उसी पाइप से, ${at.hi} के बाद आता है, जहाँ घर पानी को गंदा बता चुके हैं।` };
+    }
+    return place.before === me
+      ? { en: `${homes.en} The buildings before you on the pipe are clean, so the dirt gets in just before you.`, hi: `${homes.hi} पाइप पर आपसे पहले की इमारतों में पानी साफ़ है, यानी गंदगी आपके ठीक पहले मिल रही है।` }
+      : { en: `${homes.en} The dirt gets into the pipe before ${at.en} and flows on to you.`, hi: `${homes.hi} गंदगी ${at.hi} से पहले पाइप में मिलकर आप तक आ रही है।` };
+  }
+  return n > 0 ? homes : { en: "Homes on what may be your pipe say their water is dirty.", hi: "जो पाइप शायद आपकी भी है, उस पर घरों ने पानी गंदा बताया है।" };
+}
+
+/**
+ * The letter for the water department. It has counts and places, never a name, a flat or a
+ * phone number. `rows` are the buildings on the dirty stretch.
+ */
+export function departmentLetter({ place, rows, roads, notes, names, day, town }) {
+  const lines = [
+    "To the Executive Engineer, Water Supply",
+    "",
+    `Subject: Sewage may be entering the drinking water pipe before ${names(place.before)}, ${town}`,
+    "",
+    `Residents of ${rows.length} buildings checked their taps. On day ${day}:`,
+    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty} homes dirty, ${r.clean} clean`),
+    "",
+    place.kind === "tank"
+      ? `The buildings around ${names(place.before)} are clean, so its own roof tank is the likely cause.`
+      : `Buildings that get water earlier are clean. Everything points to the stretch just before ${names(place.before)}.`,
+    ...(roads.length ? [`Pipes to check first: ${roads.map((r) => `${r.name} to ${names(place.before)} (${Math.round(r.chance * 100)}%)`).join(", ")}.`] : []),
+    ...(notes.length ? ["", "What neighbours wrote on their own sites:", ...notes.map((n) => `- ${n.name}, day ${n.day}: ${n.text}`)] : []),
+    "",
+    "Please test the water on this stretch and open the pipe there. Residents will check their taps after the repair. The case closes when they say the water is clean.",
+    "",
+    "This letter has no names, flat numbers or phone numbers. We can arrange access to any building on request.",
+  ];
+  return lines.join("\n");
+}
