@@ -1,0 +1,179 @@
+// The front page's tables and the recorded run, written out as HTML when the page is built. The
+// numbers come from the same code the buildings' pages run, so they can never disagree with it.
+import { readFile } from "node:fs/promises";
+import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
+import { chanceOfPipe, circle, onDay } from "../src/core/story.js";
+import { ME, dayStory, nameOf, sites, told } from "../src/site/motipura.js";
+import { linesOf, plainLines } from "../src/site/record.js";
+import { WORDS } from "../src/site/words.js";
+import { waterFile } from "../src/town/publish.mjs";
+import { BUILDINGS, TOWN } from "../src/town/town.mjs";
+
+const words = WORDS.en;
+/** Escaped for HTML, and a number keeps its unit on the same line. */
+const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]).replace(/(\d) (GB|m|s)\b/g, "$1&nbsp;$2");
+const percent = (x) => Math.min(99, Math.round(x * 100));
+const count = (n) => ["no buildings", "one building", "two buildings", "three buildings", "four buildings", "five buildings"][n] ?? `${n} buildings`;
+
+const alone = dayStory(TOWN.today, sites);
+const asked = dayStory(TOWN.today, told);
+const entry = asked.place.before;
+const [likely, other] = alone.place.roads;
+const chances = (from) => [alone, asked].map(({ trace }) => chanceOfPipe(trace, from, entry));
+const homes = Object.values(asked.facts);
+const strong = sites.filter((s) => asked.buildings[s.id].message === "strong");
+const usual = circle(sites, TOWN.today);
+const table = (head, body, kind = "facts") => `<table class="${kind}">${head.length ? `<thead><tr>${head.map((h) => (h ? `<th scope="col">${h}</th>` : "<td></td>")).join("")}</tr></thead>` : ""}<tbody>${body.map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.join("")}</tr>`).join("")}</tbody></table>`;
+const plain = (text) => `<td>${safe(text)}</td>`;
+const reading = (text) => `<td class="reading">${safe(text)}</td>`;
+const bar = (chance) => `<td class="reading" style="--n: ${(chance * 100).toFixed(1)}">${chance > 0 && chance < 0.01 ? "under 1" : percent(chance)}%</td>`;
+
+const status = [
+  ["Homes that answered today", `${homes.reduce((sum, f) => sum + f.dirty + f.clean, 0)}, of which ${homes.reduce((sum, f) => sum + f.dirty, 0)} report dirty water`],
+  ["Contamination enters", `between ${nameOf(likely.from)} and ${nameOf(entry)}`],
+  ["How sure", `${percent(likely.chance)}% from the answers, ${percent(chances(likely.from)[1])}% after asking two neighbours' agents`],
+  ["Told not to drink", `${strong.length} of ${sites.length} buildings`],
+].map(([name, value]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join("");
+
+// ---- the small tables beside the scenes --------------------------------------------------
+
+const onDays = [1, 2, 3].map((day) => Object.values(dayStory(day, sites).facts));
+const growth = table(["", "Day&nbsp;1", "Day&nbsp;2", "Day&nbsp;3"], [
+  ["Homes reporting dirty water", ...onDays.map((facts) => reading(facts.reduce((sum, f) => sum + f.dirty, 0)))],
+  ["Buildings they live in", ...onDays.map((facts) => reading(facts.filter((f) => f.dirty).length))],
+  [`At ${nameOf(ME)} alone`, ...onDays.map((facts) => reading(facts.find((f) => f.id === ME).dirty))],
+]);
+
+/** What one neighbour's site really answers, cut down to the lines that matter here. */
+function exchange(address) {
+  const file = waterFile(BUILDINGS.find((b) => b.id === likely.from), address);
+  const day = file.days.find((d) => d.day === TOWN.today);
+  return safe(`GET ${address(file.id)}water.json\n\n{ "id": "${file.id}", "homes": ${file.homes}, "arrives": "${file.arrives}",\n  "days": [ …,\n    { "day": ${day.day}, "dirty": ${day.dirty}, "clean": ${day.clean}, "ill": "${day.ill}" } ] }`);
+}
+
+const sums = [likely.from, other.from].map(chances);
+const between = (from) => `${safe(nameOf(from))} to ${safe(nameOf(entry))}`;
+const roads = table(["Pipe", "From the answers", "After asking two agents"], [
+  [between(likely.from), ...sums[0].map(bar)], [between(other.from), ...sums[1].map(bar)],
+  ["Anywhere else", ...[0, 1].map((i) => bar(1 - sums[0][i] - sums[1][i]))],
+], "compare");
+
+const cleanInside = usual.inside.filter((id) => asked.buildings[id].message === "none").length;
+const missing = strong.filter((s) => !usual.inside.includes(s.id));
+const warned = table(["", "250&nbsp;m radius", "Same&nbsp;Pipe"], [
+  ["Contaminated buildings that are warned", reading(`${strong.length - missing.length} of ${strong.length}`), reading(`${strong.length} of ${strong.length}`)],
+  ["Buildings with only clean answers that are warned", reading(cleanInside), reading(strong.filter((s) => !asked.facts[s.id].dirty && !asked.trace.chance[s.id]).length)],
+]);
+
+const closing = table(["", "Department", "Homes report", "Case"], [3, 4, 5].map((day) => {
+  const { facts, buildings } = dayStory(day, sites);
+  const claim = sites.find((s) => s.id === ME).days.find((d) => d.day === day).repairClaim;
+  return [`Day&nbsp;${day}`, plain(claim || "No word yet"), plain(words.homesSaid(facts[ME].dirty, facts[ME].clean)), plain({ open: "Open", reopened: "Stays open", closed: "Closed" }[buildings[ME].case])];
+}));
+
+// ---- how the possible pipes narrow down --------------------------------------------------
+
+const short = (s) => (s.kind === "school" ? "School" : s.name.replace(/ (Residency|Towers|Society|Apartments)$/, ""));
+
+/** One small plan of the town. `lines` is [{from, to, chance, mark}], `under` the words below each building. */
+function plan(label, lines, under, kind) {
+  const at = Object.fromEntries(sites.map((s) => [s.id, s]));
+  const drawn = [...lines].sort((a, b) => a.chance - b.chance).map(({ from, to, chance, mark }) => {
+    const [a, b] = [at[from], at[to]];
+    const words = mark ? `<text class="share" x="${(a.x + b.x) / 2 + mark[0]}" y="${(a.y + b.y) / 2 + mark[1]}">${percent(chance)}%</text>` : "";
+    return `<g><title>${safe(`${a.name} to ${b.name}: ${percent(chance)}%`)}</title><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="--share: ${chance.toFixed(3)}"/>${words}</g>`;
+  });
+  const dots = sites.map((s) => {
+    const [text = "", look = "", above = false] = under[s.id] ?? [];
+    return `<g class="${look}"><rect x="${s.x - 9}" y="${s.y - 9}" width="18" height="18"/><text x="${s.x}" y="${s.y - 18}">${safe(short(s))}</text><text class="under" x="${s.x}" y="${s.y + (above ? -39 : 29)}">${safe(text)}</text></g>`;
+  });
+  return `<svg class="plan ${kind}" viewBox="66 226 640 350" role="img" aria-label="${safe(label)}">${drawn.join("")}${dots.join("")}</svg>`;
+}
+
+const today = sites.map((s) => onDay(s, TOWN.today));
+const possible = likelyFeeders(today).flatMap(({ index, choices }) => choices.filter((c) => c.from >= 0 && c.chance >= 0.01).map((c) => ({ from: today[c.from].id, to: today[index].id, chance: c.chance })));
+const entries = ({ trace }) => trace.entries.filter((e) => e.kind === "pipe" && e.after !== "main" && e.chance >= 0.02)
+  .map((e) => ({ from: e.after, to: e.before, chance: e.chance, mark: e.chance < 0.04 ? null : e.after === likely.from ? [14, -20] : [30, 26] }));
+const counts = Object.fromEntries(sites.map((s) => [s.id, [`${asked.facts[s.id].dirty}/${asked.facts[s.id].dirty + asked.facts[s.id].clean}`, asked.facts[s.id].dirty > 1 ? "dirty" : asked.facts[s.id].clean ? "clean" : ""]]));
+const heard = { [likely.from]: ["drain hit", "said", true], [other.from]: ["nothing", "said"] };
+const maps = [
+  [plan("Supply times and the pipes that could join the eight buildings", possible, Object.fromEntries(sites.map((s) => [s.id, [s.arrives]])), "might"),
+    "Supply times", `Water reaches nearer buildings first. Each line is a pipe that could exist, thicker when it is more likely. From these, the page draws ${MAPS_TRIED} complete pipe maps.`],
+  [plan("Homes' answers, and the two pipes where contamination can enter", entries(alone), counts, "enter"),
+    "Homes' answers", `Dirty answers out of all answers. Each map is weighed by how well it explains them. Two pipes are left, at ${percent(sums[0][0])}% and ${percent(sums[1][0])}%.`],
+  [plan("What two neighbours said, and the one pipe that is left", entries(asked), heard, "enter"),
+    "What the neighbours' agents say", `The school's agent tells of a drain hit by diggers. Palm Grove's agent has nothing to tell. The first pipe goes to ${percent(sums[0][1])}%.`],
+].map(([svg, title, text]) => `<figure>${svg}<figcaption><b>${title}</b> ${text}</figcaption></figure>`).join("");
+
+const assumed = table([], [
+  ["A home with dirty water reports it", reading(`${SAYS_DIRTY_IF_DIRTY * 100}%`)], ["A home with clean water reports dirt by mistake", reading(`${SAYS_DIRTY_IF_CLEAN * 100}%`)],
+  ["Water fills a street pipe at", reading(`${METRES_PER_MINUTE} m a minute`)], ["A broken drain beside a pipe counts", reading(`${NEAR.drain} times`)],
+  ["A road dug up beside a pipe counts", reading(`${NEAR.dug} times`)], ["“Nothing happened here” counts", reading(`${NEAR.nothing} times`)],
+  ["Homes reporting dirty water before anything is called an alarm", reading(HOMES_FOR_ALARM)], ["Chance of dirty water at which a building is told not to drink", reading(`${STRONG * 100}%`)],
+]);
+
+const rows = (address) => [...sites].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => {
+  const { dirty, clean } = asked.facts[s.id];
+  const level = asked.buildings[s.id].message;
+  return `<tr><th scope="row"><a href="${address(s.id)}" data-building="${s.id}">${safe(s.name)}</a><span lang="hi">${safe(s.nameHi)}</span></th><td class="reading">${s.homes}</td><td class="reading">${s.arrives}</td><td>${words.homesSaid(dirty, clean)}</td><td><span class="level ${level}">${words[level]}</span></td></tr>`;
+}).join("\n");
+
+// ---- the recorded run --------------------------------------------------------------------
+
+const LANES = [["gulmohar_desk", "Gulmohar Residency", "desk"], ["pipe_tracer", "Gulmohar Residency", "pipe tracer"], ["vidyalaya_desk", "Saraswati School", "desk"], ["palm_desk", "Palm Grove", "desk"]];
+
+export function runHtml(run) {
+  const share = (seconds) => ((seconds / run.seconds) * 100).toFixed(2);
+  const row = (agent) => LANES.findIndex(([id]) => id === agent);
+  const laneOf = (building) => LANES.findIndex(([id]) => id === `${building}_desk`);
+  const mark = (kind, from, to = from, title = "") => `<i class="${kind}" style="--from: ${share(from)}; --long: ${share(to - from)}" title="${safe(title)}"></i>`;
+  const wire = (from, to, at, back = "") => `<i class="wire ${back}" style="--from: ${share(at)}; --row: ${Math.min(from, to)}; --rows: ${Math.abs(to - from)}"></i>`;
+  const of = (kind) => run.steps.filter((s) => s.kind === kind);
+  const seconds = (s) => `${s.toFixed(1)} s`;
+
+  const lanes = LANES.map(([id, building, job], i) => {
+    const marks = [
+      ...of("ask").filter((s) => laneOf(s.building) === i).map((s) => mark("ask", s.from, s.to, `Working for ${nameOf(ME)}, ${seconds(s.to - s.from)}`)),
+      ...of("model").filter((s) => row(s.agent) === i).map((s) => mark("model", s.from, s.to, `Model call, ${seconds(s.to - s.from)}`)),
+      ...of("code").filter((s) => row(s.agent) === i).map((s) => mark("code", s.from, s.from, `Page code: ${s.tool}`)),
+      ...of("permission").filter((s) => row(s.agent) === i).map((s) => mark("permission", s.from, s.from, `Permission to contact ${nameOf(s.building)}`)),
+      ...of("handover").filter((s) => row(s.agent) === i).map((s) => mark("handover", s.from, s.from, "Notes handed over privately")),
+    ];
+    return `<div class="lane"><p class="lane-name"><b>${building}</b> <span>${job}</span></p>${marks.join("")}</div>`;
+  });
+  const lastCode = of("code").filter((s) => row(s.agent) === 1).at(-1);
+  const tracerDone = of("model").filter((s) => row(s.agent) === 1).at(-1).to;
+  const wires = [
+    ...of("pass").map((s) => wire(0, 1, s.from)), wire(0, 1, tracerDone, "back"),
+    ...of("ask").flatMap((s) => [wire(1, laneOf(s.building), s.from), wire(1, laneOf(s.building), s.to, "back")]),
+  ];
+  const ticks = Array.from({ length: Math.floor(run.seconds / 10) + 1 }, (_, i) => `<div class="tick-line" style="--at: ${share(i * 10)}"><span>${i * 10}${i ? "" : " s"}</span></div>`);
+  const numbers = { from: percent(sums[0][0]), to: percent(sums[0][1]) };
+  const log = linesOf(run).filter((line) => line.key !== "runAnswered").map(({ at, key, building, text }) =>
+    `<li><time>${at.toFixed(1)} s</time><p>${safe(words[key]({ building: nameOf(building), ...numbers }))}${text ? ` <q>${safe(text)}</q>` : ""}</p></li>`);
+  const said = (parts) => parts.map((p) => (p.bold ? `<strong>${safe(p.text)}</strong>` : safe(p.text))).join("");
+  const answer = plainLines(run.answer).map(({ list, parts }) => (list ? `<ul><li>${said(parts)}</li></ul>` : `<p>${said(parts)}</p>`)).join("").replaceAll("</ul><ul>", "");
+  const buildings = new Set(of("ask").map((s) => s.building)).size;
+  if (!lastCode || !buildings) {
+    throw new Error("This run asked nobody, so it shows nothing. Record another one.");
+  }
+  return `<p class="tally"><span><b>${run.seconds.toFixed(0)}</b> seconds</span><span><b>${of("model").length}</b> model calls</span><span><b>${LANES.length}</b> agents</span><span><b>${of("permission").length}</b> permissions given</span><span><b>${of("handover").length}</b> private hand-overs</span></p>
+      <div class="trace" role="img" aria-label="Who worked when, over ${run.seconds.toFixed(0)} seconds. The list below says the same in words.">${ticks.join("")}${lanes.join("")}${wires.join("")}</div>
+      <p class="keys"><span><i class="model"></i>language model working</span><span><i class="code"></i>the page's own code</span><span><i class="ask"></i>another building's agent at work</span><span><i class="permission"></i>permission asked</span><span><i class="handover"></i>notes handed over privately</span></p>
+      <div class="run-text">
+        <ol class="log">${log.join("")}</ol>
+        <div><div class="answer-box"><h3>The answer, after ${run.seconds.toFixed(0)} seconds</h3>${answer}</div>
+        <p class="fine">Permission was given at once by a test script; a resident reads the question first. Every number in the answer comes from the page's code. The model only words it. <a href="{{gulmohar}}#assistant">Play this run on Gulmohar Residency's page</a>, or ask your own question there with an AI key.</p></div>
+      </div>`;
+}
+
+/** Everything the front page's template leaves open. */
+export async function frontParts(address) {
+  const run = JSON.parse(await readFile(new URL("../src/site/run.json", import.meta.url), "utf8"));
+  return {
+    status, growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
+    wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),
+    date: new Date(`${run.recorded}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
+    preview: `${address("front")}preview.jpg`, address: address("front"), gulmohar: address(ME),
+  };
+}

@@ -1,0 +1,175 @@
+{
+ "recorded": "2026-12-25",
+ "model": "Gemma 4 E2B, a 2 GB open model",
+ "computer": "a laptop with a 4 GB graphics card",
+ "seconds": 53.25,
+ "question": "Where does the contamination enter, and what do the neighbours say happened there?",
+ "steps": [
+  {
+   "kind": "model",
+   "agent": "gulmohar_desk",
+   "from": 0.01,
+   "to": 4.4
+  },
+  {
+   "kind": "pass",
+   "agent": "gulmohar_desk",
+   "to": "pipe_tracer",
+   "from": 4.41
+  },
+  {
+   "kind": "model",
+   "agent": "pipe_tracer",
+   "from": 4.42,
+   "to": 11.26
+  },
+  {
+   "kind": "code",
+   "agent": "pipe_tracer",
+   "tool": "trace_pipe",
+   "from": 11.26,
+   "to": 11.27
+  },
+  {
+   "kind": "model",
+   "agent": "pipe_tracer",
+   "from": 11.27,
+   "to": 18.87
+  },
+  {
+   "kind": "permission",
+   "agent": "pipe_tracer",
+   "building": "vidyalaya",
+   "from": 18.87,
+   "to": 19
+  },
+  {
+   "kind": "ask",
+   "agent": "pipe_tracer",
+   "building": "vidyalaya",
+   "from": 19.37,
+   "to": 28.74,
+   "request": "Day 3: did anything happen near you, like digging or a drain problem? Say what, and on which day.",
+   "answer": "On Day 3, there was a bad smell from a covered pit outside Gate 2 on the Gulmohar side. This happened after the road was dug up outside Gate 2 for an internet cable on Day 1, when the crew hit the drain pipe and covered it the same evening."
+  },
+  {
+   "kind": "model",
+   "agent": "vidyalaya_desk",
+   "from": 19.39,
+   "to": 25.1
+  },
+  {
+   "kind": "code",
+   "agent": "vidyalaya_desk",
+   "tool": "get_water_status",
+   "from": 25.1,
+   "to": 25.31
+  },
+  {
+   "kind": "handover",
+   "agent": "vidyalaya_desk",
+   "building": "vidyalaya",
+   "from": 25.31
+  },
+  {
+   "kind": "model",
+   "agent": "vidyalaya_desk",
+   "from": 25.32,
+   "to": 28.73
+  },
+  {
+   "kind": "model",
+   "agent": "pipe_tracer",
+   "from": 28.74,
+   "to": 31.06
+  },
+  {
+   "kind": "permission",
+   "agent": "pipe_tracer",
+   "building": "palm",
+   "from": 31.06,
+   "to": 31.09
+  },
+  {
+   "kind": "ask",
+   "agent": "pipe_tracer",
+   "building": "palm",
+   "from": 31.27,
+   "to": 38.9,
+   "request": "Day 3: did anything happen near you, like digging or a drain problem? Say what, and on which day.",
+   "answer": "On Day 3, nothing happened near Palm Grove, such as digging or a drain problem."
+  },
+  {
+   "kind": "model",
+   "agent": "palm_desk",
+   "from": 31.28,
+   "to": 36.94
+  },
+  {
+   "kind": "code",
+   "agent": "palm_desk",
+   "tool": "get_water_status",
+   "from": 36.94,
+   "to": 37.05
+  },
+  {
+   "kind": "handover",
+   "agent": "palm_desk",
+   "building": "palm",
+   "from": 37.05
+  },
+  {
+   "kind": "model",
+   "agent": "palm_desk",
+   "from": 37.05,
+   "to": 38.9
+  },
+  {
+   "kind": "model",
+   "agent": "pipe_tracer",
+   "from": 38.9,
+   "to": 39.77
+  },
+  {
+   "kind": "code",
+   "agent": "pipe_tracer",
+   "tool": "trace_pipe",
+   "from": 39.77,
+   "to": 40.08
+  },
+  {
+   "kind": "model",
+   "agent": "pipe_tracer",
+   "from": 40.09,
+   "to": 47.33
+  },
+  {
+   "kind": "model",
+   "agent": "gulmohar_desk",
+   "from": 47.33,
+   "to": 53.25
+  }
+ ],
+ "answer": "The contamination enters the pipe just before Gulmohar Residency, and it is 99% sure.\n\nHere is what the neighbours said:\n*   **Saraswati School:** On Day 1, the road was dug up outside Gate 2 for an internet cable. The crew hit the drain pipe and covered it the same evening. On Day 3, there was a bad smell from the covered pit outside Gate 2, on the Gulmohar side.\n*   **Palm Grove:** Nothing happened near us.\n\nThe contamination points to the pipe from Saraswati School, 95%, up from 58% before the neighbours were asked.\n\nYou must not drink water from Gulmohar Residency, Lakeview Towers, Sai Krupa Society, and Ashirwad Apartments.",
+ "handed": {
+  "vidyalaya": {
+   "day": 3,
+   "notes": [
+    {
+     "day": 1,
+     "kind": "drain",
+     "text": "Road dug up outside Gate 2 for an internet cable. The crew hit the drain pipe and covered it the same evening."
+    },
+    {
+     "day": 3,
+     "kind": "drain",
+     "text": "Bad smell from the covered pit outside Gate 2, on the Gulmohar side."
+    }
+   ]
+  },
+  "palm": {
+   "day": 3,
+   "notes": []
+  }
+ }
+}
