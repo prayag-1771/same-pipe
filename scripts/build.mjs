@@ -1,7 +1,8 @@
 // Builds one agentic website per building into dist/<building>/.
-// Usage: node scripts/build.mjs [--hosts hosts.json] [--only gulmohar] [--check]
-// Without --hosts, each building gets its own port on this computer, so each one is a
-// separate site to the browser. hosts.json maps a building's id to its folder's address.
+// Usage: node scripts/build.mjs [--hosts hosts.json | --base https://name.example/] [--only gulmohar]
+// With neither, each building gets its own port on this computer, so each one is a separate
+// site to the browser. hosts.json maps a building's id to its folder's address. --base puts
+// every building in a folder under one address and adds a front page.
 import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,8 +20,9 @@ const kitUrl = (file) => pathToFileURL(path.join(KIT, file)).href;
 const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 
 const hosts = option("--hosts") ? JSON.parse(await readFile(option("--hosts"), "utf8")) : null;
+const base = option("--base");
 const address = (id) => {
-  const url = hosts ? hosts[id] : localAddress(id);
+  const url = hosts ? hosts[id] : base ? `${base}${id}/` : localAddress(id);
   if (!url || !url.endsWith("/")) {
     throw new Error(`No address ending in "/" for ${id}`);
   }
@@ -117,6 +119,11 @@ function headers(network) {
 const only = option("--only");
 const chosen = BUILDINGS.filter((b) => !only || b.id === only);
 const reports = await Promise.all(chosen.map(buildSite));
+if (base) {
+  const plates = BUILDINGS.map((b) => `<li><a href="${b.id}/"><strong>${b.name}</strong><span lang="hi">${b.nameHi}</span></a></li>`).join("\n");
+  await writeFile(path.join(ROOT, "dist/index.html"), (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates));
+  await writeFile(path.join(ROOT, "dist/.nojekyll"), "");
+}
 const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsWith("WARNING")).map((l) => `${chosen[i].id}: ${l}`));
 if (process.argv.includes("--verbose")) {
   console.log(reports[0]);

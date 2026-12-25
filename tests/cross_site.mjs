@@ -3,6 +3,8 @@
 // real model behaves: the tools, the consent card, the call to the other site, its facts.
 //
 // First: npm run build && npm run serve. Then: node tests/cross_site.mjs [picture.png]
+// SITE=https://... tries Gulmohar at another address. Buildings that share one address are one
+// site to the browser, so there the kit asks for no permission and no card is expected.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -12,14 +14,17 @@ import os from "node:os";
 import path from "node:path";
 
 const CHROME = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
+const SITE = process.env.SITE || "http://localhost:8103/";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const separate = (await (await fetch(new URL("water.json", SITE))).json()).neighbours.every((url) => new URL(url).origin !== new URL(SITE).origin);
 const asked = [];
 
 /** What the stand-in says next, from who is asking and which tools have answered so far. */
 function next(system, messages, tools) {
   const who = /assistant on the (.+?) water notice board/.exec(system)?.[1] || (/You find where dirt gets into the water pipe for the (.+?) assistant/.exec(system) ? "tracer" : "other");
   const results = messages.filter((m) => m.role === "tool").map((m) => String(m.content));
-  const has = (name) => tools.includes(name);
+  // The kit names a partner's tool after its web address.
+  const school = tools.find((name) => name.endsWith("vidyalaya_water"));
   asked.push({ who, tools, results: results.length });
   if (who === "Gulmohar Residency") {
     return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the dirt get in, and what do neighbours say?" } };
@@ -29,8 +34,8 @@ function next(system, messages, tools) {
       return { call: "website_trace_pipe", args: {} };
     }
     if (results.length === 1) {
-      assert(has("vidyalaya_water"), `The tracer cannot reach the school: ${tools}`);
-      return { call: "vidyalaya_water", args: { request: "Day 3: is your tap water clean, and did anything happen near you, like digging or a drain problem?" } };
+      assert(school, `The tracer cannot reach the school: ${tools}`);
+      return { call: school, args: { request: "Day 3: is your tap water clean, and did anything happen near you, like digging or a drain problem?" } };
     }
     return { say: `TRACER: ${results.at(-1)}` };
   }
@@ -90,7 +95,7 @@ try {
   const run = async (code) => (await send("Runtime.evaluate", { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true })).result?.value;
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: "http://localhost:8103/" });
+  await send("Page.navigate", { url: SITE });
   await wait(1500);
   await run(`sessionStorage.setItem("nsweb-byok-tab-key", "stand-in"); sessionStorage.setItem("nsweb-byok-model", "stand-in"); sessionStorage.setItem("nsweb-byok-router", ${JSON.stringify(router)});`);
   await send("Page.reload");
@@ -120,12 +125,14 @@ try {
     await writeFile(process.argv[2], Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   }
   socket.close();
-  assert(seen.card.includes("Saraswati School"), `No consent card for the school: ${JSON.stringify(seen).slice(0, 600)}`);
-  assert(seen.card.includes("did anything happen near you"), "The card does not show what is asked");
+  if (separate) {
+    assert(seen.card.includes("Saraswati School"), `No consent card for the school: ${JSON.stringify(seen).slice(0, 600)}`);
+    assert(seen.card.includes("did anything happen near you"), "The card does not show what is asked");
+  }
   assert(asked.some((a) => a.who === "Saraswati School" && a.results > 0), "The school's own agent never answered");
   assert(!asked.find((a) => a.who === "Saraswati School").tools.includes("website_report_my_tap"), "The school shares more than its facts");
   assert(/Road dug up outside Gate 2/.test(seen.chat), `The school's news did not arrive: ${seen.chat.slice(-600)}`);
-  console.log("PASS: Gulmohar's agent asked the visitor, then the school's agent, and brought back the road works outside Gate 2.");
+  console.log(`PASS: Gulmohar's agent asked ${separate ? "the visitor, then " : ""}the school's agent, and brought back the road works outside Gate 2.`);
   console.log(`Order: ${asked.map((a) => a.who).join(" > ")}`);
 } catch (error) {
   failed = error;

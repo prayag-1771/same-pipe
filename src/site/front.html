@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Same Pipe: buildings that ask each other about their tap water</title>
+  <meta name="description" content="Eight apartment buildings' websites ask each other about dirty tap water and find where the dirt gets into the pipe.">
+  <link rel="icon" href="gulmohar/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="gulmohar/styles.css">
+  <style>
+    .front { max-width: 1000px; margin: 0 auto; padding: 48px clamp(16px, 4vw, 40px) 64px; }
+    .front h1 { font-size: clamp(34px, 6vw, 62px); line-height: 1.05; text-wrap: balance; }
+    .front > p { font-size: 19px; max-width: 62ch; margin-top: 16px; }
+    .front h2 { margin-top: 44px; }
+    .start { display: inline-block; margin-top: 22px; padding: 12px 22px; border-radius: 8px; background: var(--enamel); color: #fff; font-weight: 600; text-decoration: none; }
+    .start:hover { background: var(--enamel-dark); }
+    .plates { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 16px; }
+    .plates a { display: block; height: 100%; padding: 14px 18px; border-radius: 12px; background: var(--enamel); color: #fff; text-decoration: none; box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 5px #fff; }
+    .plates a:hover { background: var(--enamel-dark); }
+    .plates strong, .plates span { display: block; } .plates span { font-size: 15px; opacity: .9; }
+  </style>
+</head>
+<body>
+  <main class="front">
+    <h1>Dirty water travels in pipes, not circles.</h1>
+    <p>Each building below has its own website and its own assistant. When a tap runs brown, that assistant asks the neighbouring buildings' assistants, works out where the dirt gets into the pipe, and warns the buildings further down before their first glass.</p>
+    <a class="start" href="gulmohar/">Start at Gulmohar Residency</a>
+    <h2>The eight buildings</h2>
+    <ul class="plates">{{plates}}</ul>
+    <p class="fine">Motipura and its buildings are invented. The order of events follows Indore, December 2025. <a href="https://github.com/prayag-1771/same-pipe">Code and how it works</a></p>
+  </main>
+</body>
+</html>
