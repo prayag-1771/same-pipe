@@ -154,7 +154,7 @@ export class App {
     await this.askNeighbours();
     this.showAsking(false);
     const silent = this.silent.map((a) => new URL(a).host + new URL(a).pathname);
-    return traceFacts({ ...this.today(), day: this.day, nameOf: (id) => this.name(id, "en"), silent });
+    return traceFacts({ ...this.today(), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: this.asked.size > 0 });
   }
 
   /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. */

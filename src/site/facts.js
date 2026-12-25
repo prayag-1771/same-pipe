@@ -18,10 +18,11 @@ export function stillToAsk({ place, direct, asked }) {
   return beside.filter((id) => direct.includes(id) && !asked.has(id));
 }
 
-/** Where the dirt gets in, for the assistant. Short plain words, so a small model reads them well too. */
-export function traceFacts({ day, town, facts, buildings, place, nameOf, silent }) {
+/** Where the dirt gets in, for the assistant: short plain words, and last what to say, because a
+ *  small model repeats a long table and forgets what the neighbours told it. */
+export function traceFacts({ day, town, facts, buildings, place, nameOf, silent, asked }) {
   const percent = (chance) => `${Math.min(99, Math.round(chance * 100))}%`;
-  const advised = (level) => town.filter((site) => buildings[site.id].message === level).map((site) => site.name);
+  const names = (keep) => town.filter((site) => keep(facts[site.id], buildings[site.id])).map((site) => site.name);
   const known = place.kind !== "none";
   return {
     ok: true,
@@ -29,10 +30,15 @@ export function traceFacts({ day, town, facts, buildings, place, nameOf, silent 
     dirtGetsIn: !known ? "not known: fewer than three homes say dirty" : place.kind === "tank" ? `inside ${nameOf(place.before)}'s own tank` : `in the pipe just before ${nameOf(place.before)}`,
     ...(known && { howSure: percent(place.sure) }),
     possiblePipes: place.roads.map((road) => `from ${nameOf(road.from)}, ${percent(road.chance)}`),
-    homesSay: town.map(({ id, name }) => `${name}: ${facts[id].dirty + facts[id].clean ? `${facts[id].dirty} dirty, ${facts[id].clean} clean` : "no answers yet"}`),
-    tellNotToDrink: advised("strong"),
-    tellToBeCareful: advised("careful"),
-    didNotAnswer: silent,
+    homesSayingDirty: town.filter(({ id }) => facts[id].dirty).map(({ id, name }) => `${name} ${facts[id].dirty}`).join(", ") || "none",
+    onlyCleanAnswers: names(({ dirty, clean }) => clean && !dirty),
+    noAnswersYet: names(({ dirty, clean }) => !dirty && !clean),
+    tellNotToDrink: names((_, { message }) => message === "strong"),
+    tellToBeCareful: names((_, { message }) => message === "careful"),
+    siteDidNotAnswer: silent,
     note: "Worked out by this page's code from what each building's site published. It does not test water.",
+    ...(known && {
+      nowAnswer: `Answer in ${asked ? "four" : "three"} short sentences. First where the dirt gets in and how sure it is. ${asked ? "Then everything the neighbours told you happened near them, such as digging, with the day. Then which one pipe that points to. " : "Then which pipe it could be. "}Then which buildings to warn.`,
+    }),
   };
 }

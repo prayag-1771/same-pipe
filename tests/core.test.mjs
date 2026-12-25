@@ -78,16 +78,18 @@ test("the assistant gets the place, the counts and who to warn in short words", 
   const { trace, buildings } = follow(TOWN_SITES, 3);
   const facts = Object.fromEntries(TOWN_SITES.map((s) => [s.id, onDay(s, 3)]));
   const nameOf = (id) => TOWN_SITES.find((s) => s.id === id)?.name ?? "the main";
-  const told = traceFacts({ day: 3, town: TOWN_SITES, facts, buildings, place: whereItEnters(trace), nameOf, silent: [] });
+  const told = traceFacts({ day: 3, town: TOWN_SITES, facts, buildings, place: whereItEnters(trace), nameOf, silent: [], asked: true });
   assert.equal(told.dirtGetsIn, "in the pipe just before Gulmohar Residency");
   assert.match(told.possiblePipes[0], /^from Saraswati School, \d+%$/);
-  assert.ok(told.homesSay.includes("Gulmohar Residency: 6 dirty, 1 clean"));
-  assert.ok(told.homesSay.includes("Ashirwad Apartments: no answers yet"));
+  assert.equal(told.homesSayingDirty, "Gulmohar Residency 6, Lakeview Towers 3, Sai Krupa Society 2, Green Park 1");
+  assert.deepEqual(told.noAnswersYet, ["Ashirwad Apartments"]);
+  assert.match(told.nowAnswer, /neighbours told you/);
   assert.ok(told.tellNotToDrink.includes("Ashirwad Apartments") && !told.tellNotToDrink.includes("Saraswati School"));
   assert.ok(JSON.stringify(told).length < 1100, "short enough for a small model");
   const early = traceFacts({ day: 1, town: TOWN_SITES, facts, buildings: follow(TOWN_SITES, 1).buildings, place: whereItEnters(follow(TOWN_SITES, 1).trace), nameOf, silent: [] });
   assert.match(early.dirtGetsIn, /^not known/);
   assert.equal(early.howSure, undefined);
+  assert.equal(early.nowAnswer, undefined);
 });
 
 test("the 250 m circle warns the wrong buildings and misses Ashirwad", () => {

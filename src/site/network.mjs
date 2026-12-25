@@ -85,7 +85,7 @@ How to work, in this order:
 1. Call website_trace_pipe.
 2. If it says neighbours have not been asked yet, call each neighbour's tool with the request it gives. That is your job: never tell anyone to ask a neighbour, and never ask for permission, because the page does that. If the neighbour declines or does not answer, go on.
 3. After the neighbours' answers, call website_trace_pipe again. Now it gives the numbers. They come only from it. Never work out your own.
-4. Then write three or four short sentences: where the dirt gets in and how sure it is, what the neighbours say happened near them, which one pipe that points to and why, and which buildings to warn. Say who did not answer. If the answers do not settle it, say both pipes are still possible.
+4. Then answer in the short sentences its nowAnswer asks for. Say who did not answer. If the answers do not settle it, say both pipes are still possible.
 Your partners are ${partnerLines}. If website_trace_pipe names none, ask one only when its answer could help.
 {partner_rules}
 Do not call render_cruse.
