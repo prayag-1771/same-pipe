@@ -2,7 +2,7 @@
 // streets between them. Plain numbers in and out, so the tests can check it without a screen.
 
 /** Metres in one model unit. */
-export const METRES = 12;
+export const METRES = 15;
 /** Half the width of the trench dug along a pipe. */
 export const TRENCH = 0.95;
 /** Metres between the town's tank and the first building it feeds. */
@@ -120,9 +120,26 @@ export function halfway(points) {
   return { ...points[i], heading: Math.atan2(points[i].z - points[i - 1].z, points[i].x - points[i - 1].x) };
 }
 
+/** The block of ground worth showing: a tight outline around the buildings and their streets. */
+function outline(houses, tank) {
+  const spots = [...houses.map((h) => ({ x: h.x, half: h.w / 2 + 2.6, back: h.z - h.d / 2 - 2.2, front: h.joint.z + 3 })), { x: tank.x, half: 3.4, back: tank.z - 3.2, front: tank.joint.z + 3 }]
+    .flatMap(({ x, half, back, front }) => [[x - half, back], [x + half, back], [x - half, front], [x + half, front]]).map(([x, z]) => ({ x, z }))
+    .sort((a, b) => a.x - b.x || a.z - b.z);
+  const turns = (o, a, b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  const half = (list) => list.reduce((hull, p) => {
+    while (hull.length > 1 && turns(hull.at(-2), hull.at(-1), p) <= 0) {
+      hull.pop();
+    }
+    return [...hull, p];
+  }, []).slice(0, -1);
+  const hull = [...half(spots), ...half([...spots].reverse())];
+  // Corners that hardly change the shape only add clutter.
+  return hull.filter((p, i) => Math.abs(turns(hull.at(i - 1), p, hull[(i + 1) % hull.length])) > 5);
+}
+
 /**
  * The whole town. `sites` are published facts with x and y in metres; `feeders` says who
- * likely feeds whom. Returns {houses, tank, block, pipes}, all in model units around 0,0.
+ * likely feeds whom. Returns {houses, tank, pipes, block}, all in model units around 0,0.
  * Each pipe is {id, from, points, start}, with `start` the distance the water has come.
  */
 export function layTown(sites, feeders) {
@@ -159,9 +176,10 @@ export function layTown(sites, feeders) {
     pipes.push({ id, from, points, start: come[from] });
     come[id] = come[from] + measure(points).at(-1);
   }
+  const block = outline(houses, tank);
   const edge = {
-    left: Math.min(tank.x, ...houses.map((h) => h.x - h.w / 2)) - 4.2, right: Math.max(...houses.map((h) => h.x + h.w / 2)) + 3.4,
-    back: Math.min(...houses.map((h) => h.z - h.d / 2)) - 3.6, front: Math.max(...houses.map((h) => h.joint.z)) + 3.4,
+    left: Math.min(...block.map((p) => p.x)), right: Math.max(...block.map((p) => p.x)),
+    back: Math.min(...block.map((p) => p.z)), front: Math.max(...block.map((p) => p.z)),
   };
-  return { houses, tank, pipes, edge, far: Math.max(1, ...Object.values(come)), pane: PANE };
+  return { houses, tank, pipes, block, edge, far: Math.max(1, ...Object.values(come)), pane: PANE };
 }
