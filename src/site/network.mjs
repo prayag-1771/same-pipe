@@ -1,3 +1,5 @@
+import { nearKey } from "../core/notes.js";
+
 // Writes one building's agent network. Three agents, each with one job:
 // - the desk talks to residents and answers other buildings,
 // - the pipe tracer asks the neighbours and works out where the dirt gets in,
@@ -20,7 +22,7 @@ export function rulesFrom(template) {
   return { grounding_rules: rule("grounding_rules"), partner_rules: rule("partner_rules"), cruse_rules: rule("cruse_rules") };
 }
 
-/** `building` is from town.mjs; `partners` is [{name, url, tool}]. */
+/** `building` is from town.mjs; `partners` is [{id, name, url, tool}]. */
 export function networkSource(building, partners, kitRules) {
   const n = building.id;
   const partnerLines = partners.map((p) => `${p.tool} (${p.name})`).join(", ");
@@ -64,11 +66,12 @@ How to work:
 - For where the dirt gets in, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows which day the page shows, so never ask the visitor for a day.
 - To write or send a warning, or write to the water department, ask message_keeper with the language. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English.
-- When another building asks, answer from this building's own facts in two or three sentences: counts, the time water arrives, and everything that happened near it. Do not ask pipe_tracer.
+- When another building asks, answer only what it asks, from this building's own facts, in two or three plain sentences without a list. When it asks what happened, say everything in happenedNearUs, each with its day, or say that nothing happened. Do not ask pipe_tracer.
 - If someone has loose motions with blood, high fever, or a child cannot drink, tell them to see a doctor today before anything else.
 - When someone wants a repair, a test or a plumber, say this site cannot do it and offer the letter to the department.
 {cruse_rules}
 `)},
+            "allow": { "to_upstream": { "sly_data": [${JSON.stringify(nearKey(n))}] } },
             "tools": ["website_get_water_status", "website_report_my_tap", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
         },
         {
@@ -84,12 +87,13 @@ You find where dirt gets into the water pipe for the {site_name} assistant. Your
 How to work, in this order:
 1. Call website_trace_pipe.
 2. If it says neighbours have not been asked yet, call each neighbour's tool with the request it gives. That is your job: never tell anyone to ask a neighbour, and never ask for permission, because the page does that. If the neighbour declines or does not answer, go on.
-3. After the neighbours' answers, call website_trace_pipe again. Now it gives the numbers. They come only from it. Never work out your own.
-4. Then answer in the short sentences its nowAnswer asks for. Say who did not answer. If the answers do not settle it, say both pipes are still possible.
+3. After the neighbours' answers, call website_trace_pipe again. Now it gives the numbers, with the neighbours' answers counted in. They come only from it. Never work out your own.
+4. Then answer in the short sentences its nowAnswer asks for. What a neighbour told is in neighboursSaid, beside its name: never give it to another building. Never name a pipe or a cause that pointsTo does not name.
 Your partners are ${partnerLines}. If website_trace_pipe names none, ask one only when its answer could help.
 {partner_rules}
 Do not call render_cruse.
 `)},
+            "allow": { "from_downstream": { "sly_data": ${JSON.stringify(partners.map((p) => nearKey(p.id)))} } },
             "tools": ["website_trace_pipe", "website_get_water_status"${partners.map((p) => `, ${JSON.stringify(p.url)}`).join("")}]
         },
         {

@@ -1,6 +1,7 @@
 // What the assistant can do on this page. Every action calls the method the page's own
 // buttons call, so the assistant cannot do more than a visitor can.
 import { App } from "./app.js";
+import { KINDS } from "./core/notes.js";
 
 const nothing = { type: "object", properties: {}, additionalProperties: false };
 const DAY = { type: "integer", minimum: 1, maximum: 5, description: "Replay day from 1 to 5. Leave it out for the day the page shows." };
@@ -8,17 +9,19 @@ const DAY = { type: "integer", minimum: 1, maximum: 5, description: "Replay day 
 export function registerActions(actions) {
   actions.register({
     name: "get_water_status",
-    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives, notices about digging, drains or tanks near it, any repair claim, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
+    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives, what happened near it, such as digging, drains or tanks, any repair claim, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
     effect: "read",
     inputSchema: { type: "object", additionalProperties: false, properties: { day: DAY } },
     execute: (args) => App.page.waterStatus(args.day),
   });
   actions.register({
     name: "trace_pipe",
-    description: "Read what every building's site publishes and work out where dirt gets into the pipe: the place, how sure it is, which pipes are still possible, and which buildings to warn. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
+    description: "Read what every building's site publishes and work out where dirt gets into the pipe: the place, how sure it is, which pipes are still possible, and which buildings to warn. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. What their assistants tell then counts in the numbers. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
     effect: "read",
     inputSchema: nothing,
-    execute: () => App.page.tracePipe(),
+    // Each neighbour's own code hands over its notes under its name. No model reads or changes them.
+    slyData: { reads: App.handedOver, writes: [] },
+    execute: (_, { slyData } = {}) => App.page.tracePipe(slyData),
   });
   actions.register({
     name: "report_my_tap",
@@ -40,12 +43,15 @@ export function registerActions(actions) {
     description: "Note something that happened near this building on the day shown, such as digging, a broken drain, a burst pipe or a tank cleaning, only when the visitor says it happened. It goes into this building's facts and letter. Use their own words, short, with no names, flats or phone numbers. Returns ok false with a reason when it cannot be noted.",
     effect: "write",
     inputSchema: {
-      type: "object", additionalProperties: false, required: ["text"],
-      properties: { text: { type: "string", minLength: 6, maxLength: 200, description: "What happened and where, for example: Road dug up outside the gate." } },
+      type: "object", additionalProperties: false, required: ["kind", "text"],
+      properties: {
+        kind: { type: "string", enum: KINDS, description: "drain: a drain or sewer broke or overflowed. dug: the road was dug up. other: anything else, such as a tank cleaning." },
+        text: { type: "string", minLength: 6, maxLength: 200, description: "What happened and where, for example: Road dug up outside the gate." },
+      },
     },
     execute: async (args) => {
       await App.page.ready;
-      return App.page.addNotice(args.text);
+      return App.page.addNotice(args.text, args.kind);
     },
   });
   actions.register({

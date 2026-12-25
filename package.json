@@ -12,6 +12,7 @@
     "serve": "node scripts/serve.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
     "sim": "node tests/sim_pipe.mjs 0",
+    "sim:asking": "node tests/sim_asking.mjs",
     "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {

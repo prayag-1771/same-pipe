@@ -5,15 +5,18 @@ import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
 import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
-import { stillToAsk, traceFacts } from "../src/site/facts.js";
+import { checkedNotes, nearBy } from "../src/core/notes.js";
+import { ownFacts, stillToAsk, traceFacts } from "../src/site/facts.js";
 import { WORDS } from "../src/site/words.js";
-import { waterFile } from "../src/town/publish.mjs";
+import { notesFile, waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 
 const address = (id) => `https://${id}.example/`;
 const FILES = Object.fromEntries(BUILDINGS.map((b) => [`${address(b.id)}water.json`, waterFile(b, address)]));
 const site = (id) => checkedSite(FILES[`${address(id)}water.json`], `${address(id)}water.json`);
 const TOWN_SITES = BUILDINGS.map((b) => site(b.id));
+/** The town after some neighbours' assistants told what happened near them. */
+const askedOf = (...ids) => TOWN_SITES.map((s) => (ids.includes(s.id) ? { ...s, asked: true, notes: checkedNotes(notesFile(BUILDINGS.find((b) => b.id === s.id)).notes) } : s));
 const read = async (a) => {
   if (!FILES[a]) throw new Error("no such site");
   return structuredClone(FILES[a]);
@@ -78,18 +81,56 @@ test("the assistant gets the place, the counts and who to warn in short words", 
   const { trace, buildings } = follow(TOWN_SITES, 3);
   const facts = Object.fromEntries(TOWN_SITES.map((s) => [s.id, onDay(s, 3)]));
   const nameOf = (id) => TOWN_SITES.find((s) => s.id === id)?.name ?? "the main";
-  const told = traceFacts({ day: 3, town: TOWN_SITES, facts, buildings, place: whereItEnters(trace), nameOf, silent: [], asked: true });
+  const all = { day: 3, town: TOWN_SITES, facts, buildings, place: whereItEnters(trace), nameOf, silent: [] };
+  const told = traceFacts(all);
   assert.equal(told.dirtGetsIn, "in the pipe just before Gulmohar Residency");
   assert.match(told.possiblePipes[0], /^from Saraswati School, \d+%$/);
   assert.equal(told.homesSayingDirty, "Gulmohar Residency 6, Lakeview Towers 3, Sai Krupa Society 2, Green Park 1");
   assert.deepEqual(told.noAnswersYet, ["Ashirwad Apartments"]);
-  assert.match(told.nowAnswer, /neighbours told you/);
+  assert.equal(told.neighboursSaid, undefined, "nobody was asked");
+  assert.doesNotMatch(told.nowAnswer, /neighboursSaid|pointsTo/);
   assert.ok(told.tellNotToDrink.includes("Ashirwad Apartments") && !told.tellNotToDrink.includes("Saraswati School"));
   assert.ok(JSON.stringify(told).length < 1100, "short enough for a small model");
   const early = traceFacts({ day: 1, town: TOWN_SITES, facts, buildings: follow(TOWN_SITES, 1).buildings, place: whereItEnters(follow(TOWN_SITES, 1).trace), nameOf, silent: [] });
   assert.match(early.dirtGetsIn, /^not known/);
   assert.equal(early.howSure, undefined);
   assert.equal(early.nowAnswer, undefined);
+});
+
+test("what the neighbours tell counts, and only the page's code says which pipe it points to", () => {
+  const nameOf = (id) => TOWN_SITES.find((s) => s.id === id)?.name ?? "the main";
+  const alone = whereItEnters(follow(TOWN_SITES, 3).trace);
+  assert.ok(alone.roads[0].chance < 0.75 && alone.roads[1].chance > 0.25, "the numbers alone leave two pipes");
+  const facts = (town, asked) => {
+    const { trace, buildings } = follow(town, 3);
+    return traceFacts({ day: 3, town, facts: Object.fromEntries(town.map((s) => [s.id, onDay(s, 3)])), buildings, place: whereItEnters(trace), alone, nameOf, silent: [], asked });
+  };
+  const settled = facts(askedOf("vidyalaya", "palm"), ["vidyalaya", "palm"]);
+  assert.match(settled.pointsTo, /^the pipe from Saraswati School, 9\d%, up from \d\d% before/);
+  assert.match(settled.neighboursSaid["Saraswati School"][0], /^Day 1: Road dug up outside Gate 2/);
+  assert.equal(settled.neighboursSaid["Palm Grove"], "nothing happened near us");
+  assert.deepEqual(Object.keys(settled).slice(-3), ["neighboursSaid", "pointsTo", "nowAnswer"], "the last words a small model reads");
+
+  // Nobody saw anything, or nobody answered: no pipe may be blamed.
+  const quiet = TOWN_SITES.map((s) => (["vidyalaya", "palm"].includes(s.id) ? { ...s, asked: true, notes: [] } : s));
+  assert.match(facts(quiet, ["vidyalaya", "palm"]).pointsTo, /^both pipes are still possible: from Saraswati School, \d\d%, or from Palm Grove, \d\d%$/);
+  const silent = facts(TOWN_SITES, ["vidyalaya", "palm"]);
+  assert.match(silent.pointsTo, /^both pipes are still possible/);
+  assert.equal(silent.neighboursSaid["Palm Grove"], "did not answer");
+});
+
+test("a building's notes stay out of its public file, and strange notes are cleaned", () => {
+  for (const building of BUILDINGS) {
+    const file = JSON.stringify(waterFile(building, address));
+    building.notes.forEach(({ text }) => assert.ok(!file.includes(text), building.id));
+  }
+  const [school] = askedOf("vidyalaya").filter((s) => s.asked);
+  assert.equal(ownFacts(school, 1).happenedNearUs.length, 1, "nothing from a later day");
+  assert.equal(nearBy(school, 1), "drain");
+  assert.equal(nearBy({ asked: true, notes: [] }, 3), "nothing");
+  assert.equal(nearBy({}, 3), undefined, "nobody asked");
+  assert.deepEqual(checkedNotes([{ day: 1, kind: "bomb", text: "x".repeat(5000) }, { day: "2", text: "no day" }, null, { day: 3, kind: "dug", text: "  Road\u0000 dug up " }]).map((n) => [n.day, n.kind, n.text.length]), [[1, "other", 240], [3, "dug", 12]]);
+  assert.deepEqual(checkedNotes("all of them"), []);
 });
 
 test("the 250 m circle warns the wrong buildings and misses Ashirwad", () => {
@@ -190,11 +231,11 @@ test("does not trust what other sites write", async () => {
   const odd = checkedSite({
     version: 1, id: "odd", x: 1, y: 2, arrives: "06:10", homes: 10, page: "javascript:alert(1)",
     neighbours: ["javascript:alert(1)", "data:text/html,x", "https://b.example/water.json"],
-    days: [{ day: 3, dirty: 9999, clean: 9999, ill: "Mrs Rao", notices: ["x".repeat(5000)], pipeTap: "maybe" }],
+    days: [{ day: 3, dirty: 9999, clean: 9999, ill: "Mrs Rao", pipeTap: "maybe" }],
   }, "https://a.example/water.json");
   assert.equal(odd.page, null);
   assert.deepEqual(odd.neighbours, ["https://b.example/water.json"]);
-  assert.deepEqual([odd.days[0].dirty, odd.days[0].clean, odd.days[0].ill, odd.days[0].notices[0].length, odd.days[0].pipeTap], [10, 0, "none", 240, undefined]);
+  assert.deepEqual([odd.days[0].dirty, odd.days[0].clean, odd.days[0].ill, odd.days[0].pipeTap], [10, 0, "none", undefined]);
   assert.equal(webAddress("https://user:pw@a.example/", "https://a.example/"), null);
   const twin = { ...FILES["https://palm.example/water.json"], id: "gulmohar" };
   const { sites, silent } = await askAround(site("gulmohar"), { read: async (a) => (a.includes("palm") ? twin : read(a)) });

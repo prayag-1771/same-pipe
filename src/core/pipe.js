@@ -22,6 +22,14 @@ const MOST_HOMES_COUNTED = 6;
 const TANK_PRIOR = 0.25;
 const NO_LEAK_PRIOR = 1;
 const MAPS_TRIED = 240;
+/**
+ * What a building's assistant tells about its street, as evidence for the pipes that touch the
+ * building. Dirt mostly gets in where someone dug or a drain broke, but not every accident is
+ * noted, and streets are dug up without harm too. If 6 leaks in 10 have such a cause, 7 in 10 of
+ * those are noted, and 1 building in 10 has unrelated trouble, a broken drain counts about 8
+ * times, a dug-up road 3 times, and "nothing happened" 0.6 times.
+ */
+const NEAR = { drain: 8, dug: 3, nothing: 0.6 };
 
 const LOG_DIRTY = Math.log(SAYS_DIRTY_IF_DIRTY / SAYS_DIRTY_IF_CLEAN);
 const LOG_CLEAN = Math.log((1 - SAYS_DIRTY_IF_DIRTY) / (1 - SAYS_DIRTY_IF_CLEAN));
@@ -94,7 +102,8 @@ function pipeTapEvidence(pipeTap) {
 
 /**
  * Work out where the dirt enters and how likely each building is to get dirty water.
- * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?}.
+ * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, near?}. `near` is what its
+ * assistant told: "drain", "dug" or "nothing". It is left out for a building nobody asked.
  *
  * Returns {
  *   homesDirty, alarm,
@@ -116,6 +125,7 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
   const order = feeders.map((f) => f.index);
   const homes = buildings.map(homesEvidence);
   const tap = buildings.map((b) => pipeTapEvidence(b.pipeTap));
+  const near = buildings.map((b) => Math.log(NEAR[b.near] ?? 1));
   const random = seeded(seed);
   // Every weight is divided by e^highest, so large towns do not overflow. No subtree can
   // hold more evidence than all the building evidence above 0 put together.
@@ -151,7 +161,7 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
     const pipeWeight = new Float64Array(n);
     const above = new Float64Array(n);
     for (const i of order) {
-      pipeWeight[i] = Math.exp(below[i] - highest);
+      pipeWeight[i] = Math.exp(below[i] - highest + near[i] + (from[i] >= 0 ? near[from[i]] : 0));
       const tankWeight = TANK_PRIOR * Math.exp(homes[i] - highest);
       above[i] = pipeWeight[i] + (from[i] >= 0 ? above[from[i]] : 0);
       dirtyMass[i] += above[i] + tankWeight;

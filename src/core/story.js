@@ -1,6 +1,7 @@
 // What one building's site knows and decides on a given day, from the buildings that
 // answered. Only plain data goes in and comes out, so the page, the assistant, other
 // sites and the tests all use the same rules.
+import { nearBy } from "./notes.js";
 import { HOMES_FOR_ALARM, messageFor, metresApart, traceDirt } from "./pipe.js";
 
 /** Homes that must say "clean" after a repair before a case closes. Silence never counts. */
@@ -13,17 +14,12 @@ export function minutes(clock) {
   return hours * 60 + mins;
 }
 
-/** What a building's site has written about its street and tank up to a day. */
-export function noticesUpTo(site, day) {
-  return site.days.filter((d) => d.day <= day).flatMap((d) => (d.notices || []).map((text) => ({ day: d.day, text })));
-}
-
 /** One building's published facts on one day, in the shape traceDirt() takes. */
 export function onDay(site, day) {
   const facts = site.days.find((d) => d.day === day) || {};
   return {
     id: site.id, x: site.x, y: site.y, minute: minutes(site.arrives), fedBy: site.fedBy,
-    dirty: facts.dirty || 0, clean: facts.clean || 0, pipeTap: facts.pipeTap,
+    dirty: facts.dirty || 0, clean: facts.clean || 0, pipeTap: facts.pipeTap, near: nearBy(site, day),
   };
 }
 

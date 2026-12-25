@@ -40,7 +40,6 @@ export function checkedSite(raw, address) {
       colours: (Array.isArray(d?.colours) ? d.colours : []).filter((c) => ["yellow", "brown", "black"].includes(c)),
       smell: d?.smell === true,
       repairClaim: text(d?.repairClaim, 200),
-      notices: (Array.isArray(d?.notices) ? d.notices : []).slice(0, 5).map((n) => text(n, 240)).filter(Boolean),
     };
   });
   return {

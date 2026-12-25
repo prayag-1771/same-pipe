@@ -28,15 +28,15 @@ export const BUILDINGS = [
     id: "shanti", name: "Shanti Kunj", nameHi: "शांति कुंज", kind: "housing society", homes: 24, x: 120, y: 300, arrives: "06:00", fedBy: "main",
     accent: "#1f6f5c", neighbours: ["vidyalaya", "palm"],
     days: { 1: [0, 2], 2: [0, 3], 3: [0, 4], 4: [0, 4], 5: [0, 4] },
-    notices: [{ day: 1, text: "Our water comes straight from the overhead tank on Tank Road. The valve man told us." }],
+    notes: [{ day: 1, kind: "other", text: "Our water comes straight from the overhead tank on Tank Road. The valve man told us." }],
   },
   {
     id: "vidyalaya", name: "Saraswati School", nameHi: "सरस्वती विद्यालय", kind: "school", homes: 6, x: 240, y: 285, arrives: "06:04",
     accent: "#8a3b12", neighbours: ["shanti", "gulmohar", "palm"],
     days: { 1: [0, 2], 2: [0, 3], 3: [0, 4], 4: [0, 4], 5: [0, 4] },
-    notices: [
-      { day: 1, text: "Road dug up outside Gate 2 for an internet cable. The crew hit the drain pipe and covered it the same evening." },
-      { day: 3, text: "Bad smell from the covered pit outside Gate 2, on the Gulmohar side." },
+    notes: [
+      { day: 1, kind: "drain", text: "Road dug up outside Gate 2 for an internet cable. The crew hit the drain pipe and covered it the same evening." },
+      { day: 3, kind: "drain", text: "Bad smell from the covered pit outside Gate 2, on the Gulmohar side." },
     ],
   },
   {
@@ -44,36 +44,36 @@ export const BUILDINGS = [
     accent: "#b3261e", neighbours: ["vidyalaya", "lakeview", "palm", "greenpark"], pipeTap: { 3: "dirty" },
     days: { 1: [1, 2], 2: [3, 1], 3: [6, 1], 4: [3, 2], 5: [0, 6] }, ill: { 3: 4, 4: 4 },
     colours: ["brown"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
-    notices: [{ day: 2, text: "Our own tank was cleaned last week, so we do not think it is the tank." }],
+    notes: [{ day: 2, kind: "other", text: "Our own tank was cleaned last week, so we do not think it is the tank." }],
   },
   {
     id: "lakeview", name: "Lakeview Towers", nameHi: "लेकव्यू टावर्स", kind: "housing society", homes: 40, x: 470, y: 355, arrives: "06:12",
     accent: "#1d4e89", neighbours: ["gulmohar", "saikrupa"],
     days: { 1: [0, 1], 2: [1, 1], 3: [3, 1], 4: [1, 1], 5: [0, 5] }, colours: ["yellow", "brown"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
-    notices: [],
+    notes: [],
   },
   {
     id: "saikrupa", name: "Sai Krupa Society", nameHi: "साईं कृपा सोसाइटी", kind: "housing society", homes: 18, x: 560, y: 435, arrives: "06:16",
     accent: "#7a4b9a", neighbours: ["lakeview", "ashirwad"],
     days: { 1: [0, 0], 2: [0, 1], 3: [2, 1], 4: [1, 2], 5: [0, 4] }, colours: ["yellow"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
-    notices: [],
+    notes: [],
   },
   {
     id: "ashirwad", name: "Ashirwad Apartments", nameHi: "आशीर्वाद अपार्टमेंट्स", kind: "housing society", homes: 28, x: 650, y: 535, arrives: "06:21",
     accent: "#a4581a", neighbours: ["saikrupa"],
     days: { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [1, 1], 5: [0, 4] }, colours: ["yellow"], claims: [FIRST_CLAIM, SECOND_CLAIM],
-    notices: [{ day: 3, text: "Reminder: monthly meeting on Sunday at 6 pm." }],
+    notes: [{ day: 3, kind: "other", text: "Reminder: monthly meeting on Sunday at 6 pm." }],
   },
   {
     id: "palm", name: "Palm Grove", nameHi: "पाम ग्रोव", kind: "housing society", homes: 20, x: 250, y: 410, arrives: "06:06",
     accent: "#2f6f3e", neighbours: ["shanti", "vidyalaya", "gulmohar", "greenpark"],
     days: { 1: [0, 1], 2: [0, 2], 3: [0, 4], 4: [0, 4], 5: [0, 4] },
-    notices: [],
+    notes: [],
   },
   {
     id: "greenpark", name: "Green Park", nameHi: "ग्रीन पार्क", kind: "housing society", homes: 16, x: 345, y: 495, arrives: "06:10",
     accent: "#4d6b1c", neighbours: ["palm", "gulmohar"], pipeTap: { 5: "clean" },
     days: { 1: [0, 1], 2: [0, 2], 3: [1, 3], 4: [0, 3], 5: [4, 0] }, colours: ["yellow"],
-    notices: [{ day: 5, text: "The lid of our roof tank was found open after the wind." }],
+    notes: [{ day: 5, kind: "other", text: "The lid of our roof tank was found open after the wind." }],
   },
 ];

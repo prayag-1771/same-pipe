@@ -1,4 +1,5 @@
-// Turns the invented town into the file each building's site publishes, water.json.
+// Turns the invented town into the two files of each building's site: water.json, which anyone
+// may read, and notes.json, which only its own page and its own assistant read.
 import { BUILDINGS, TOWN } from "./town.mjs";
 
 /** `address(id)` gives the web address of a building's folder, ending in "/". */
@@ -20,10 +21,6 @@ export function waterFile(building, address) {
     if (claim) {
       facts.repairClaim = claim.text;
     }
-    const notices = building.notices.filter((n) => n.day === day).map((n) => n.text);
-    if (notices.length) {
-      facts.notices = notices;
-    }
     return facts;
   });
   return {
@@ -33,5 +30,13 @@ export function waterFile(building, address) {
     page: "./", x: building.x, y: building.y, arrives: building.arrives, fedBy: building.fedBy,
     neighbours: building.neighbours.map((id) => `${address(id)}water.json`),
     days,
+  };
+}
+
+export function notesFile(building) {
+  return {
+    version: 1,
+    note: "What happened near this building. For its own page and its own assistant. In a real town this would sit behind the building's own login.",
+    id: building.id, notes: building.notes,
   };
 }

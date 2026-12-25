@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { build as bundle } from "esbuild";
 import { manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
 import { WORDS } from "../src/site/words.js";
-import { waterFile } from "../src/town/publish.mjs";
+import { notesFile, waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
 import { localAddress } from "./ports.mjs";
 
@@ -122,7 +122,7 @@ async function buildSite(building) {
 
   const partners = building.neighbours.map((id) => {
     const url = `${address(id)}${id}_water`;
-    return { name: BUILDINGS.find((b) => b.id === id).name, url, tool: safeName(parseExternalAgent(url, new URL(url).origin).agentName) };
+    return { id, name: BUILDINGS.find((b) => b.id === id).name, url, tool: safeName(parseExternalAgent(url, new URL(url).origin).agentName) };
   });
   const network = `${building.id}_water`;
   const page = (await readFile(path.join(ROOT, "src/site/index.html"), "utf8"))
@@ -136,7 +136,8 @@ async function buildSite(building) {
     writeFile(path.join(out, "index.html"), page),
     writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "building.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
     writeFile(path.join(out, "site.js"), await mountScript(building)),
-    writeFile(path.join(out, "town.js"), `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\nexport const RELAY = ${JSON.stringify(RELAY, null, 2)};\n`),
+    writeFile(path.join(out, "town.js"), `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\nexport const RELAY = ${JSON.stringify(RELAY, null, 2)};\n\n/** This building, and the ones its assistant can ask. */\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(building.neighbours)};\n`),
+    writeFile(path.join(out, "notes.json"), `${JSON.stringify(notesFile(building), null, 2)}\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
     writeFile(path.join(out, "favicon.svg"), drop(building.accent)),
     writeFile(path.join(out, `${network}.hocon`), networkSource(building, partners, kitRules)),

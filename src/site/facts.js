@@ -1,4 +1,4 @@
-/** One building's published facts on one day, for its own assistant and for other sites'. */
+/** One building's facts on one day, for its own assistant and for other sites'. */
 export function ownFacts(site, day) {
   const d = site.days.find((x) => x.day === day) || {};
   return {
@@ -6,7 +6,7 @@ export function ownFacts(site, day) {
     homesSilent: Math.max(0, site.homes - (d.dirty || 0) - (d.clean || 0)), homesWithIllness: d.ill || "none",
     colours: d.colours || [], smell: d.smell === true, streetPipeTap: d.pipeTap || "not checked", waterArrives: site.arrives,
     repairClaim: d.repairClaim || "none",
-    happenedNearUs: site.days.filter((x) => x.day <= day).flatMap((x) => (x.notices || []).map((text) => `Day ${x.day}: ${text}`)),
+    happenedNearUs: (site.notes ?? []).filter((note) => note.day <= day).map((note) => `Day ${note.day}: ${note.text}`),
     page: site.page,
   };
 }
@@ -18,12 +18,24 @@ export function stillToAsk({ place, direct, asked }) {
   return beside.filter((id) => direct.includes(id) && !asked.has(id));
 }
 
-/** Where the dirt gets in, for the assistant: short plain words, and last what to say, because a
- *  small model repeats a long table and forgets what the neighbours told it. */
-export function traceFacts({ day, town, facts, buildings, place, nameOf, silent, asked }) {
-  const percent = (chance) => `${Math.min(99, Math.round(chance * 100))}%`;
+const percent = (chance) => `${Math.min(99, Math.round(chance * 100))}%`;
+/** From here on one pipe counts as found. Below it, both stay possible. */
+export const SETTLED = 0.75;
+
+/** Where the dirt gets in, for the assistant: short plain words, then the neighbours' own notes
+ *  beside their names, and last what to say. A small model repeats a long table and mixes up who
+ *  told it what. It also names a culprit when nobody saw anything, so `pointsTo` comes from here.
+ *  `asked` holds the neighbours that were asked, and `alone` is the place the numbers alone gave. */
+export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [] }) {
   const names = (keep) => town.filter((site) => keep(facts[site.id], buildings[site.id])).map((site) => site.name);
   const known = place.kind !== "none";
+  const [first] = place.roads;
+  const settled = first?.chance >= SETTLED;
+  const before = alone.roads.find((road) => road.from === first?.from);
+  const said = (site) => {
+    const notes = (site?.notes ?? []).filter((note) => note.day <= day).map((note) => `Day ${note.day}: ${note.text}`);
+    return !site?.asked ? "did not answer" : notes.length ? notes : "nothing happened near us";
+  };
   return {
     ok: true,
     day,
@@ -36,9 +48,15 @@ export function traceFacts({ day, town, facts, buildings, place, nameOf, silent,
     tellNotToDrink: names((_, { message }) => message === "strong"),
     tellToBeCareful: names((_, { message }) => message === "careful"),
     siteDidNotAnswer: silent,
-    note: "Worked out by this page's code from what each building's site published. It does not test water.",
+    note: "Worked out by this page's code. It does not test water.",
+    ...(asked.length > 0 && {
+      neighboursSaid: Object.fromEntries(asked.map((id) => [nameOf(id), said(town.find((site) => site.id === id))])),
+      pointsTo: settled
+        ? `the pipe from ${nameOf(first.from)}, ${percent(first.chance)}${before && before.chance < SETTLED ? `, up from ${percent(before.chance)} before the neighbours were asked` : ""}`
+        : `both pipes are still possible: ${place.roads.slice(0, 2).map((road) => `from ${nameOf(road.from)}, ${percent(road.chance)}`).join(", or ")}`,
+    }),
     ...(known && {
-      nowAnswer: `Answer in ${asked ? "four" : "three"} short sentences. First where the dirt gets in and how sure it is. ${asked ? "Then everything the neighbours told you happened near them, such as digging, with the day. Then which one pipe that points to. " : "Then which pipe it could be. "}Then which buildings to warn.`,
+      nowAnswer: `Answer in short sentences, without a list. First where the dirt gets in and how sure it is. ${asked.length ? "Then what each building in neighboursSaid said, with its name and the days. Then say pointsTo as it is. " : "Then which pipe it could be. "}Last which buildings must not drink.`,
     }),
   };
 }

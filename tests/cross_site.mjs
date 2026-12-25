@@ -35,10 +35,12 @@ function next(system, messages, tools) {
       assert(tools.includes(next), `The tracer cannot reach ${next}: ${tools}`);
       return { call: next, args: { request: /the request \\"(.+?)\\"/.exec(order)[1] } };
     }
-    return results.at(-1)?.includes("dirtGetsIn") ? { say: `TRACER: ${results.join("\n")}` } : { call: "website_trace_pipe", args: {} };
+    // It passes on only the last result, so the neighbours' words must be in there.
+    return results.at(-1)?.includes("dirtGetsIn") ? { say: `TRACER: ${results.at(-1)}` } : { call: "website_trace_pipe", args: {} };
   }
   if (who !== "other") {
-    return results.length ? { say: `${who.toUpperCase()}: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };
+    // A neighbour's model that tells it wrong. What its own code hands over must still be right.
+    return results.length ? { say: `${who} saw nothing at all.` } : { call: "website_get_water_status", args: { day: 3 } };
   }
   return { say: "nothing to add" };
 }
@@ -80,6 +82,11 @@ const debug = 9400 + Math.floor(Math.random() * 500);
 const allow = SITE.startsWith("https:") ? ["--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests"] : [];
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, "--no-first-run", ...allow, "about:blank"], { stdio: "ignore" });
 let failed = null;
+const limit = setTimeout(() => {
+  chrome.kill();
+  console.error("FAIL: the browser gave no answer for 90 seconds");
+  process.exit(1);
+}, 90_000);
 try {
   let page;
   for (let i = 0; i < 75 && !page; i += 1) {
@@ -121,7 +128,7 @@ try {
       }
       if (document.querySelector("[data-ns-slot=chat]").innerText.includes("DESK:")) { break; }
     }
-    return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText };`);
+    return { card, chat: document.querySelector("[data-ns-slot=chat]").innerText, page: document.querySelector("#pipe").innerText };`);
   if (process.argv[2]) {
     await writeFile(process.argv[2], Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   }
@@ -133,13 +140,18 @@ try {
   assert(asked.some((a) => a.who === "Saraswati School" && a.results > 0), "The school's own agent never answered");
   assert(!asked.find((a) => a.who === "Saraswati School").tools.includes("website_report_my_tap"), "The school shares more than its facts");
   assert(asked.some((a) => a.who === "Palm Grove" && a.results > 0), "Palm Grove, beside the other possible pipe, never answered");
-  assert(/Road dug up outside Gate 2/.test(seen.chat), `The school's news did not arrive: ${seen.chat.slice(-600)}`);
+  const plain = seen.chat.replaceAll("\\", "");
+  assert(/Saraswati School":\s*\["Day 1: Road dug up outside Gate 2/.test(plain), `The school's news did not arrive beside its name: ${seen.chat.slice(-900)}`);
+  assert(/Palm Grove":\s*"nothing happened near us/.test(plain), `Palm Grove's answer did not arrive beside its name: ${seen.chat.slice(-900)}`);
+  assert(/pointsTo":"the pipe from Saraswati School, 9\d%, up from 5\d%/.test(plain), `The news did not count in the numbers: ${seen.chat.slice(-900)}`);
+  assert(/9\d%/.test(seen.page) && /Road dug up outside Gate 2/.test(seen.page), `The page did not change: ${seen.page.slice(0, 700)}`);
   assert(/in the pipe just before Gulmohar Residency/.test(seen.chat), `The numbers did not arrive: ${seen.chat.slice(-600)}`);
   console.log(`PASS: Gulmohar's agent asked ${separate ? "the visitor, then " : ""}the agents beside both possible pipes, and brought back the road works outside the school's Gate 2.`);
   console.log(`Order: ${asked.map((a) => a.who).join(" > ")}`);
 } catch (error) {
   failed = error;
 } finally {
+  clearTimeout(limit);
   chrome.kill();
   model.close();
   model.closeAllConnections?.();

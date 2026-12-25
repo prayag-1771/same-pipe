@@ -5,6 +5,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { circle, follow, onDay, whereItEnters } from "../core/story.js";
 import { checkedSite } from "../core/neighbours.js";
+import { checkedNotes } from "../core/notes.js";
 import { waterFile } from "../town/publish.mjs";
 import { BUILDINGS, TOWN } from "../town/town.mjs";
 import { openTown } from "./town/open.js";
@@ -19,19 +20,22 @@ const here = (id) => `${location.origin}/${id}/`;
 // The same files the eight sites publish, read through the same checks.
 const sites = [...BUILDINGS].sort((a, b) => (b.id === ME) - (a.id === ME)).map((b) => checkedSite(waterFile(b, here), here(b.id)));
 const nameOf = (id) => sites.find((s) => s.id === id)?.name ?? id;
+/** The same town after the assistants at the two possible pipes told what happened near them. */
+const told = sites.map((s) => (["vidyalaya", "palm"].includes(s.id) ? { ...s, asked: true, notes: checkedNotes(BUILDINGS.find((b) => b.id === s.id).notes) } : s));
 
-function story(day) {
+function story(day, sites) {
   const { trace, buildings } = follow(sites, day);
   return { trace, buildings, place: whereItEnters(trace), facts: Object.fromEntries(sites.map((s) => [s.id, onDay(s, day)])) };
 }
 
-function view(day, withCircle) {
-  return modelView({ ...story(day), town: sites, day, me: ME, name: TOWN.name, words: { ...words, here: "start here" }, nameOf, usual: withCircle ? circle(sites, day) : null });
+function view(day, withCircle, asked = true) {
+  const town = asked ? told : sites;
+  return modelView({ ...story(day, town), town, day, me: ME, name: TOWN.name, words: { ...words, here: "start here" }, nameOf, usual: withCircle ? circle(sites, day) : null });
 }
 
 /** Names and today's advice, worked out here so the words can never disagree with the town. */
 function fillWords() {
-  const { buildings } = story(TOWN.today);
+  const { buildings } = story(TOWN.today, told);
   const usual = circle(sites, TOWN.today);
   const count = (n) => ["no building", "one building", "two buildings", "three buildings", "four buildings", "five buildings"][n] ?? `${n} buildings`;
   $("wrong").textContent = count(usual.inside.filter((id) => buildings[id].message === "none").length);

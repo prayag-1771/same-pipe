@@ -163,7 +163,9 @@
       <p data-t="nearWhy">Digging, a broken drain, a tank cleaning. The neighbours' assistants ask for this, because it can show which pipe to open.</p>
       <ul id="near-list" class="near-list"></ul>
       <form id="near-form">
-        <label for="near-words" data-t="nearLabel">What happened today</label>
+        <label for="near-kind" data-t="nearLabel">What happened today</label>
+        <select id="near-kind"><option value="drain" data-t="nearDrain">A drain broke or overflowed</option><option value="dug" data-t="nearDug">The road was dug up</option><option value="other" data-t="nearOther">Something else</option></select>
+        <label for="near-words" data-t="nearWhere">Where, in a few words</label>
         <div class="write"><input id="near-words" maxlength="200" autocomplete="off" placeholder="Road dug up outside the gate"><button type="submit" class="button solid" data-t="nearAdd">Add</button></div>
       </form>
       <p id="near-note" class="note" role="status"></p>

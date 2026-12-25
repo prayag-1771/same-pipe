@@ -17,7 +17,7 @@ Same Pipe gives every apartment building a website whose assistant can ask the n
 1. **A resident says how their tap looks**, with one press on a glass or in their own words, in Hindi or English.
 2. **The building's site reads what the other buildings publish**: how many homes say dirty or clean, and the minute water arrives each morning.
 3. **It works out the pipe.** Water reaches buildings nearer the tank first, so arrival times hint at who feeds whom. The code tries 240 possible pipe maps and trusts the ones that explain the answers.
-4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes. The school's assistant knows the road was dug up outside Gate 2. That settles it.
+4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes, 58% and 39%. The school's assistant knows the road was dug up outside Gate 2. That counts as evidence, and one pipe stands at 95%.
 5. **It writes the warning and the letter.** A person presses send. The case closes only when residents say the water is clean, not when a repair is announced.
 
 ## What is on a building's page
@@ -58,7 +58,13 @@ Each building has its own site at its own address, its own agent network and its
 
 Every number comes from the site's code, never from the model. The visitor must agree before a neighbour's assistant is asked. Until then their browser talks only to the building they opened: that building's own server fetches the neighbours' public files. No names, flats or phone numbers are collected or shared.
 
-While two pipes are still possible, the page does not hand out the numbers. It first names the neighbours beside those pipes and tells the tracer to ask them. So a small model asks the right people too, and nothing about where to look is left to its judgement.
+A building publishes only counts and times, in `water.json`. What happened near it stays with its own assistant, and other buildings learn it only by asking. (In this replay the notes are a plain file that only the building's own page and assistant read. In a real town they would sit behind its login.)
+
+Three rules keep the answer right, even with a small language model:
+
+- **The page decides whom to ask.** While two pipes are possible it holds back the numbers and names the neighbours beside those pipes.
+- **Facts travel beside the words.** The neighbour's own code hands its notes over as `sly_data`, the kit's private channel between agents, so no model can change them. In our browser test the neighbours' models tell it wrong on purpose, and the right facts still arrive.
+- **The page decides what the notes prove.** They enter the same calculation as the taps. If no neighbour saw anything, it says both pipes are still possible. A small model we tried blamed one anyway, 7 times in 8.
 
 While the assistants talk to each other, the town on the page shows each call as it happens.
 
@@ -73,7 +79,15 @@ The usual answer to a dirty water report is to warn everyone within 250 metres. 
 | 250 m circle | 88 to 91% | 56 to 58% |
 | Same Pipe, strong warning | 83 to 88% | 8 to 14% |
 
-Run it yourself with `npm run sim`. These are simulated towns. It has not been tried on a real pipe.
+And what does asking the neighbours' assistants add? In 400 invented towns of 24 apartment buildings, about half ended with two possible pipes. How often could the page name one with at least 75% certainty?
+
+| | From the numbers | After asking two neighbours | Right when it did |
+|---|---|---|---|
+| 4 homes a building answer | 9% | 32% | 89% |
+| 2 homes a building answer | 3% | 19% | 81% |
+| 4 homes, water times up to a few minutes off | 8% | 31% | 76% |
+
+Run them yourself with `npm run sim` and `npm run sim:asking`. These are simulated towns, and how often digging causes a leak or gets noted is a guess, written at the top of the file. It has not been tried on a real pipe.
 
 ## Run it
 
@@ -116,7 +130,7 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8103/ --loca
 node tests/cross_site.mjs
 ```
 
-The second is the challenge's own conformance check. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks.
+The second is the challenge's own conformance check. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right.
 
 ## Where things are
 

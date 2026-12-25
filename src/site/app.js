@@ -3,16 +3,18 @@
 import { readAnswer } from "../core/answers.js";
 import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
-import { follow, noticesUpTo, onDay, whereItEnters } from "../core/story.js";
+import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
+import { follow, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts, stillToAsk, traceFacts } from "./facts.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
-import { RELAY, TOWN } from "./town.js";
+import { NEIGHBOURS, RELAY, TOWN } from "./town.js";
 
 const $ = (id) => document.getElementById(id);
 const percent = (x) => Math.min(99, Math.round(x * 100));
 const HERE = new URL("./water.json", import.meta.url).href;
+const OWN_NOTES = new URL("./notes.json", import.meta.url).href;
 /** Seconds each day stays on screen while the replay plays by itself. */
 const DAY_SECONDS = 7.5;
 /** Notes one building may add for one day. The neighbours read no more than five. */
@@ -42,6 +44,8 @@ function wide(cell, columns) {
 export class App {
   /** The page object the assistant's actions use. */
   static page = null;
+  /** The names under which the neighbours' own code hands over their notes. */
+  static handedOver = NEIGHBOURS.map(nearKey);
 
   constructor() {
     this.language = "en";
@@ -59,8 +63,12 @@ export class App {
     this.notes = { words: null, near: null, copy: null };
     this.wholeLetter = false;
     this.calls = 0;
+    /** This building's own notes about its street and tank. */
+    this.written = [];
     /** The neighbours the assistant was told to ask since the visitor's last message. */
     this.asked = new Set();
+    /** What the neighbours' assistants handed over so far: {id: {asked: true, day, notes}}. */
+    this.told = {};
     this.version = 0;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -76,13 +84,15 @@ export class App {
     return (language === "hi" && site?.nameHi) || site?.name || (id === "main" ? "the main" : id);
   }
 
-  /** Every site as published, with this visitor's own answer and notes added to this building. */
-  town() {
-    return this.sites.map((site, i) => (i > 0 ? site : {
+  /** Every site as published. This visitor's answer and notes are added to this building, and to
+   *  the neighbours what their assistants told, unless only the numbers are wanted. */
+  town(told = this.told) {
+    return this.sites.map((site, i) => (i > 0 ? { ...site, ...told[site.id] } : {
       ...site,
+      notes: [...this.written, ...Object.entries(this.near).flatMap(([day, notes]) => notes.map((note) => ({ day: Number(day), ...note })))],
       days: site.days.map((d) => {
         const { water } = this.mine[d.day] ?? {};
-        return { ...d, dirty: d.dirty + (water === "dirty" ? 1 : 0), clean: d.clean + (water === "clean" ? 1 : 0), notices: [...d.notices, ...(this.near[d.day] ?? [])] };
+        return { ...d, dirty: d.dirty + (water === "dirty" ? 1 : 0), clean: d.clean + (water === "clean" ? 1 : 0) };
       }),
     }));
   }
@@ -94,22 +104,19 @@ export class App {
       const { trace, buildings, history } = follow(town, this.day);
       const facts = Object.fromEntries(town.map((s) => [s.id, onDay(s, this.day)]));
       const place = whereItEnters(trace);
+      const alone = Object.keys(this.told).length ? whereItEnters(follow(this.town({}), this.day).trace) : place;
       const mine = buildings[this.me.id];
       const why = reasonFor({
         me: this.me.id, place, facts: facts[this.me.id], level: mine.message, caseState: mine.case,
         nameOf: (id) => ({ en: this.name(id, "en"), hi: this.name(id, "hi") }),
       });
-      this.worked = { version: this.version, town, trace, buildings, history, facts, place, mine, why };
+      this.worked = { version: this.version, town, trace, buildings, history, facts, place, alone, mine, why };
     }
     return this.worked;
   }
 
   published(site, day = this.day) {
     return site.days.find((d) => d.day === day) || {};
-  }
-
-  notices(site, day = this.day) {
-    return noticesUpTo(site, day);
   }
 
   changed() {
@@ -137,24 +144,43 @@ export class App {
   }
 
   /** Read every neighbour again and work out where the dirt gets in, for the assistant. While two
-   *  pipes are possible, the page names the neighbours to ask first and keeps the numbers back. */
-  async tracePipe() {
+   *  pipes are possible, the page names the neighbours to ask first and keeps the numbers back.
+   *  `handed` is what the neighbours' own code gave beside their assistants' words. */
+  async tracePipe(handed = {}) {
     await this.ready;
+    this.hear(handed);
     const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
-    const next = stillToAsk({ place: this.today().place, direct, asked: this.asked });
+    const next = stillToAsk({ place: this.today().alone, direct, asked: new Set([...this.asked, ...this.toldToday()]) });
     if (next.length) {
       next.forEach((id) => this.asked.add(id));
       // Tried with a small model on a laptop: named one after the other, it asks them all.
+      // They are asked only what their published numbers cannot show.
       const [first, ...others] = next.map((id) => `${id}_water`);
       const then = others.map((tool) => ` Then call ${tool} with the same request.`).join("");
-      return { ok: false, reason: `The neighbours have not been asked yet. Call ${first} now with the request "Day ${this.day}: is your tap water clean, and did anything happen near you, like digging or a drain problem?"${then} Then call website_trace_pipe again for the numbers.` };
+      return { ok: false, reason: `The neighbours have not been asked yet. Call ${first} now with the request "Day ${this.day}: did anything happen near you, like digging or a drain problem? Say what, and on which day."${then} Then call website_trace_pipe again for the numbers.` };
     }
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
     await this.askNeighbours();
     this.showAsking(false);
     const silent = this.silent.map((a) => new URL(a).host + new URL(a).pathname);
-    return traceFacts({ ...this.today(), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: this.asked.size > 0 });
+    return traceFacts({ ...this.today(), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: [...new Set([...this.asked, ...this.toldToday()])] });
+  }
+
+  /** The neighbours whose assistants already told what happened up to the day shown. */
+  toldToday() {
+    return Object.keys(this.told).filter((id) => this.told[id].day >= this.day);
+  }
+
+  /** Keep what the neighbours' own code handed over. It counts as evidence from now on. */
+  hear(handed) {
+    const news = this.sites.slice(1).filter(({ id }) => Array.isArray(handed[nearKey(id)]) && !(this.told[id]?.day >= this.day));
+    for (const { id } of news) {
+      this.told[id] = { asked: true, day: this.day, notes: checkedNotes(handed[nearKey(id)]) };
+    }
+    if (news.length) {
+      this.changed();
+    }
   }
 
   /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. */
@@ -186,14 +212,14 @@ export class App {
   }
 
   /** Note something that happened near this building today. It can settle which pipe it is. */
-  addNotice(text) {
+  addNotice(text, kind = "other") {
     const words = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
     const today = this.near[this.day] ?? [];
-    const problem = words.length < 6 ? "nearShort" : /\d(?:[\s-]?\d){7,}/.test(words) ? "nearPrivate" : today.length + (this.published(this.me).notices ?? []).length >= MOST_NOTES ? "nearFull" : null;
+    const problem = words.length < 6 ? "nearShort" : /\d(?:[\s-]?\d){7,}/.test(words) ? "nearPrivate" : today.length >= MOST_NOTES ? "nearFull" : null;
     if (problem) {
       return { ok: false, field: "text", problem, reason: WORDS[this.language][problem] };
     }
-    this.near[this.day] = [...today, words];
+    this.near[this.day] = [...today, { kind: KINDS.includes(kind) ? kind : "other", text: words }];
     this.remember();
     this.changed();
     return { ok: true, day: this.day, noted: words, note: "Replay: the note stays in this browser. Neighbours' sites do not get it." };
@@ -219,7 +245,7 @@ export class App {
       .map((s) => ({ name: s.name, arrives: s.arrives, dirty: facts[s.id].dirty, clean: facts[s.id].clean }));
     const near = place.kind === "tank" ? [place.before] : [...place.roads.slice(0, 2).map((r) => r.from), place.before];
     const notes = town.filter((s) => near.includes(s.id))
-      .flatMap((s) => this.notices(s).map((n) => ({ name: s.name, day: n.day, text: n.text })));
+      .flatMap((s) => notesUpTo(s, this.day).map((n) => ({ name: s.name, day: n.day, text: n.text })));
     return {
       ok: true,
       text: departmentLetter({
@@ -280,8 +306,9 @@ export class App {
     if (TOWN.days.some((d) => d.day === day)) {
       this.day = day;
     }
-    const me = checkedSite(await readPublicFile(HERE), HERE);
-    this.sites = [me];
+    const [me, own] = await Promise.all([readPublicFile(HERE), readPublicFile(OWN_NOTES)]);
+    this.sites = [checkedSite(me, HERE)];
+    this.written = checkedNotes(own.notes);
     for (const kept of ["mine", "near"]) {
       try {
         this[kept] = JSON.parse(localStorage.getItem(this.memoryKey(kept))) || {};
@@ -289,6 +316,8 @@ export class App {
         this[kept] = {};
       }
     }
+    // Notes from an earlier version of the page were plain text.
+    this.near = Object.fromEntries(Object.entries(this.near).map(([day, notes]) => [day, notes.map((note) => (typeof note === "string" ? { kind: "other", text: note } : note))]));
     this.changed();
     await this.askNeighbours();
     // The town is heavy, so it loads last, and on a phone only when it is about to be seen.
@@ -477,7 +506,7 @@ export class App {
       const chance = make("span", "chance", known ? make("i") : null, !known ? w.noChance : trace.chance[s.id] < 0.01 ? w.rare : `${percent(trace.chance[s.id])}%`);
       chance.style.setProperty("--dirt", String(trace.chance[s.id]));
       const lines = rows([make("td", "", s.arrives), name, make("td", "", w.homesSaid(facts[s.id].dirty, facts[s.id].clean)), make("td", "", chance)],
-        this.notices(s).map((n) => `${w.day} ${n.day}: ${n.text}`), ours ? "mine" : "");
+        notesUpTo(s, this.day).map((n) => `${w.day} ${n.day}: ${n.text}`), ours ? "mine" : "");
       lines.forEach((line) => {
         line.addEventListener("pointerenter", () => this.stage?.plates.hover(s.id));
         line.addEventListener("pointerleave", () => this.stage?.plates.hover(null));
@@ -515,9 +544,9 @@ export class App {
 
   /** What happened near this building: published notes, and this visitor's own, which can go. */
   renderNear(w) {
-    const lines = this.me.days.filter((d) => d.day <= this.day).flatMap(({ day, notices }) => [
-      ...notices.map((text) => make("li", "", make("span", "", `${w.day} ${day}: ${text}`))),
-      ...(this.near[day] ?? []).map((text, i) => {
+    const lines = this.me.days.filter((d) => d.day <= this.day).flatMap(({ day }) => [
+      ...this.written.filter((note) => note.day === day).map(({ text }) => make("li", "", make("span", "", `${w.day} ${day}: ${text}`))),
+      ...(this.near[day] ?? []).map(({ text }, i) => {
         const remove = make("button", "plain", w.nearRemove);
         remove.type = "button";
         remove.addEventListener("click", () => {
@@ -580,7 +609,7 @@ export class App {
     const { facts } = this.today();
     $("house-name").textContent = this.name(id);
     $("house-said").textContent = `${w.arrivesAt(site.arrives)}. ${w.thHomes}: ${w.homesSaid(facts[id].dirty, facts[id].clean)}.`;
-    $("house-notes").replaceChildren(...this.notices(site).map((n) => make("blockquote", "", `${w.day} ${n.day}: ${n.text}`)));
+    $("house-notes").replaceChildren(...notesUpTo(this.today().town.find((s) => s.id === id), this.day).map((n) => make("blockquote", "", `${w.day} ${n.day}: ${n.text}`)));
     $("house-link").href = `${site.page}?day=${this.day}`;
     $("house-link").hidden = id === this.me.id;
     if (focus) {
@@ -701,7 +730,7 @@ export class App {
     $("print").addEventListener("click", () => window.print());
     $("near-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      const added = this.addNotice($("near-words").value);
+      const added = this.addNotice($("near-words").value, $("near-kind").value);
       if (added.ok) {
         event.target.reset();
       }
