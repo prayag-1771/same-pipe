@@ -117,6 +117,16 @@ async function fonts(out) {
   await Promise.all(Object.entries(files).map(([name, file]) => cp(path.join(ROOT, "node_modules", `${file}.woff2`), path.join(out, "fonts", `${name}.woff2`))));
 }
 
+/** The kit's runtime is some 35 small files that import each other in a chain. Naming them all in the
+    page's head fetches them side by side, so the assistant is there when the page has loaded. */
+async function assistantFiles(out) {
+  const { metafile } = await bundle({
+    entryPoints: ["runtime/index.js", "site-actions.js"], absWorkingDir: out, outdir: ".", bundle: true, format: "esm", target: "es2022",
+    write: false, metafile: true, external: ["./app.js", "./town.js", "./generated/agent-runner.bundle.js"], logLevel: "warning",
+  });
+  return Object.keys(metafile.inputs).map((file) => `<link rel="modulepreload" href="${file}" fetchpriority="low">`).join("\n  ");
+}
+
 const styles = (...files) => Promise.all(files.map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
 
 async function buildSite(building) {
@@ -143,6 +153,7 @@ async function buildSite(building) {
   const page = (await readFile(path.join(ROOT, "src/site/index.html"), "utf8"))
     .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi)
     .replace("{{assistant}}", (await assistantSection(building)).trim())
+    .replace("{{assistantFiles}}", await assistantFiles(out))
     .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
     .replaceAll("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
@@ -184,6 +195,7 @@ function hostSettings(network) {
     headers: [
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
       { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
+      { source: "/runtime/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
       KEEP,
     ],
   };
