@@ -53,7 +53,7 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 .empty { fill: rgba(222, 238, 245, .16); } .water .deep { fill: var(--deep); } .water .top { fill: var(--top); opacity: .8; } .edge { fill: none; stroke: #dbeaf0; stroke-width: 4; stroke-linejoin: round; } .shine { fill: #fff; opacity: .45; }
 .glass:hover .deep { animation: wave 3s linear infinite; } .glass:hover .top { animation: wave 2.2s linear infinite reverse; } @keyframes wave { to { transform: translateX(50px); } }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -4px 0 8px; font-size: 16px; font-weight: 400; } .tick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--water); }
-.write { display: flex; flex-wrap: wrap; gap: 8px; } .write input { flex: 1 1 230px; min-width: 0; } .write .button { flex: none; min-height: 46px; }
+.write { display: flex; flex-wrap: wrap; gap: 8px; } .write input { flex: 1 1 190px; min-width: 0; } .write .button { flex: none; min-height: 46px; }
 #words-note { margin-top: 10px; } .tap .fine { margin-top: 12px; }
 
 /* the message for our homes */

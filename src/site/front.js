@@ -54,7 +54,7 @@ function showStep(id) {
     b.classList.toggle("past", i < at);
     if (i === at) {
       b.setAttribute("aria-current", "step");
-      b.parentElement.parentElement.scrollTo({ left: b.parentElement.offsetLeft - 16, behavior: "smooth" });
+      $("steps").scrollTo({ left: b.parentElement.offsetLeft - $("steps").offsetLeft, behavior: "smooth" });
     } else {
       b.removeAttribute("aria-current");
     }

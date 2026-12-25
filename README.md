@@ -8,13 +8,15 @@ When sewage enters a drinking-water main, one home sees brown water and thinks i
 
 Same Pipe gives every apartment building a website whose agent can ask the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, and warn the buildings downstream.
 
-![Gulmohar Residency's page on day 3: do not drink from the tap, a colour reference for the visitor's own tap, and the message for every home](docs/building.jpg)
+![The town on day 3: clean water in blue, dirty water in amber, and the buildings told not to drink marked in red](docs/town.jpg)
 
-![After a recorded agent run: the evidence for one pipe goes from 58% to 95%, and the live model of the town shows where contamination enters](docs/leak.jpg)
+![Gulmohar Residency's page on day 3: do not drink from the tap, four glasses for the visitor's own tap, and the live town with the two likely pipes](docs/building.jpg)
+
+![The entry point, close up: the evidence for one pipe goes from 58% to 95% after asking two neighbours' agents](docs/leak.jpg)
 
 ## What it does
 
-1. **A resident says how their tap looks**, with one press on a colour sample or in their own words, in Hindi or English.
+1. **A resident says how their tap looks**, with one press on a glass that looks like it or in their own words, in Hindi or English.
 2. **The building's site reads what the other buildings publish**: how many homes say dirty or clean, and the minute water arrives each morning.
 3. **It works out the pipe.** Water reaches buildings nearer the tank first, so arrival times hint at who feeds whom. The code tries 240 possible pipe maps and trusts the ones that explain the answers.
 4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes, 58% and 39%. The school's assistant knows the road was dug up outside Gate 2 and the drain was hit. That counts as evidence, and one pipe stands at 95%.
@@ -27,7 +29,7 @@ The [front page](https://same-pipe.vercel.app) explains the case, the method and
 | Part | What it is for |
 |---|---|
 | Today | Whether to drink the water, and why |
-| How is your tap today? | Choose the sample that looks like your water, or say it in your own words |
+| How is your tap today? | Press the glass that looks like your water, or say it in your own words |
 | What our homes say | How many said dirty, clean, or nothing yet, and a WhatsApp link to ask the rest |
 | Message for our homes | The warning, ready to send, share or play aloud |
 | Where does the contamination enter? | The likely pipes, a live model of the town, and what each building's website said |
