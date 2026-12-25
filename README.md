@@ -58,6 +58,8 @@ Each building has its own site at its own address, its own agent network and its
 
 Every number comes from the site's code, never from the model. The visitor must agree before a neighbour's assistant is asked. Until then their browser talks only to the building they opened: that building's own server fetches the neighbours' public files. No names, flats or phone numbers are collected or shared.
 
+While two pipes are still possible, the page does not hand out the numbers. It first names the neighbours beside those pipes and tells the tracer to ask them. So a small model asks the right people too, and nothing about where to look is left to its judgement.
+
 While the assistants talk to each other, the town on the page shows each call as it happens.
 
 The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. All eight sites pass through the same build, and the pages work without a key.
@@ -85,9 +87,28 @@ npm run serve
 
 Open http://localhost:8100/ for the front page, or http://localhost:8103/ for Gulmohar Residency. The buildings are on ports 8101 to 8108, so each one is a separate site to the browser. To chat, add an AI key under "AI model settings", or point it at a model running on your own computer.
 
-To put it online, change `hosts.json` to addresses you own and run `npm run deploy`, which gives each building its own Vercel project.
+### With a model on your own computer
 
-Three checks, the last two with the sites running:
+The whole question "Where does the dirt get in, and what do the neighbours say happened there?" has been run with a real 2 GB model, Gemma 4 E2B, on a laptop with a 4 GB graphics card. It asked both neighbours' assistants and named the dug-up road. That took 49 seconds with the model warm, and about 90 the first time.
+
+It ran in llama.cpp's `llama-server`:
+
+```
+llama-server --model gemma-4-e2b-it-qat.gguf --alias gemma4:e2b-it-qat --port 11501 \
+  -c 20480 -np 4 -kvu -ngl 99 --jinja --reasoning on --reasoning-budget 256 --temp 0.1
+```
+
+`-np 4` keeps the instructions of four assistants in memory, so each one answers without reading them again.
+
+Then open "AI model settings" on the page, type any word as the API key, and under "Advanced settings" enter the model `gemma4:e2b-it-qat` and the provider URL `http://127.0.0.1:11501/v1`. Select "Save and start".
+
+### Put it online
+
+Change `hosts.json` to addresses you own and run `npm run deploy`, which gives each building its own Vercel project.
+
+### Checks
+
+Three of them, the last two with the sites running:
 
 ```
 npm test
