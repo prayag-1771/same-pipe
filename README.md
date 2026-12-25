@@ -2,11 +2,15 @@
 
 **Dirty water travels in pipes, not circles.**
 
+**Try it: [same-pipe.vercel.app](https://same-pipe.vercel.app)**, or go straight to a building's own site: [Gulmohar Residency](https://same-pipe-gulmohar.vercel.app). No sign-up, and everything except the chat works without an AI key.
+
 When sewage gets into a drinking water pipe, one home sees brown water and thinks it is their own tank. The building next door thinks the same. Nobody joins the answers until people are ill.
 
 Same Pipe gives every apartment building a website whose assistant can ask the neighbouring buildings' websites. Together they work out where the dirt gets in, and warn the buildings further down the pipe before their first glass.
 
-![The pipe map on day 3: dirt gets in between Saraswati School and Gulmohar Residency](docs/map.png)
+![Gulmohar Residency's site on day 3: do not drink from the tap, beside a live model of the town with water in its pipes](docs/building.jpg)
+
+![Where the dirt gets in: the pipe from Saraswati School, 58% likely, with the pit where the road was dug up](docs/leak.jpg)
 
 ## What it does
 
@@ -18,7 +22,18 @@ Same Pipe gives every apartment building a website whose assistant can ask the n
 
 ## How the agents work
 
-Each building has its own site, its own agent network and its own data. There is no central server.
+Each building has its own site at its own address, its own agent network and its own data. There is no central server.
+
+| Building | Site |
+|---|---|
+| Shanti Kunj | https://same-pipe-shanti.vercel.app |
+| Saraswati School | https://same-pipe-vidyalaya.vercel.app |
+| Gulmohar Residency | https://same-pipe-gulmohar.vercel.app |
+| Lakeview Towers | https://same-pipe-lakeview.vercel.app |
+| Sai Krupa Society | https://same-pipe-saikrupa.vercel.app |
+| Ashirwad Apartments | https://same-pipe-ashirwad.vercel.app |
+| Palm Grove | https://same-pipe-palm.vercel.app |
+| Green Park | https://same-pipe-greenpark.vercel.app |
 
 | Agent | Job | What it can use |
 |---|---|---|
@@ -26,7 +41,9 @@ Each building has its own site, its own agent network and its own data. There is
 | Pipe tracer | Finds where dirt gets in | the pipe calculation, up to four neighbouring sites' agents |
 | Message keeper | Writes warnings and letters | message writer, sending (always asks the visitor first) |
 
-Every number comes from the site's code, never from the model. When the buildings are on separate addresses, the visitor must agree before a neighbour's assistant is asked. If they share one address, the browser treats them as one site and the kit does not ask. No names, flats or phone numbers are collected or shared.
+Every number comes from the site's code, never from the model. The visitor must agree before a neighbour's assistant is asked. Until then their browser talks only to the building they opened: that building's own server fetches the neighbours' public files. No names, flats or phone numbers are collected or shared.
+
+While the assistants talk to each other, the town on the page shows each call as it happens.
 
 The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. All eight sites pass through the same build, and the pages work without a key.
 
@@ -43,14 +60,17 @@ Run it yourself with `npm run sim`. These are simulated towns. It has not been t
 
 ## Run it
 
-You need Node 22 or newer. There is nothing to install.
+You need Node 22 or newer.
 
 ```
+npm install
 npm run build
 npm run serve
 ```
 
-Open http://localhost:8103/ for Gulmohar Residency. The other buildings are on ports 8101 to 8108, so each one is a separate site to the browser. To chat, add an AI key under "AI model settings", or point it at a model running on your own computer.
+Open http://localhost:8100/ for the front page, or http://localhost:8103/ for Gulmohar Residency. The buildings are on ports 8101 to 8108, so each one is a separate site to the browser. To chat, add an AI key under "AI model settings", or point it at a model running on your own computer.
+
+To put it online, change `hosts.json` to addresses you own and run `npm run deploy`, which gives each building its own Vercel project.
 
 Three checks, the last two with the sites running:
 
@@ -60,14 +80,15 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8103/ --loca
 node tests/cross_site.mjs
 ```
 
-The second is the challenge's own conformance check. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks.
+The second is the challenge's own conformance check. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks.
 
 ## Where things are
 
 - `src/core/` the pipe calculation, reading answers, case rules, messages
-- `src/site/` the page, the site actions and the agent network
+- `src/site/` the pages, the site actions and the agent network
+- `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
-- `scripts/` build and serve
+- `scripts/` build, serve and deploy
 - `vendor/agentic-web/` the kit, unchanged (Apache 2.0)
 
 ## Limits
@@ -78,4 +99,4 @@ The second is the challenge's own conformance check. The third opens Chrome and 
 
 ## License
 
-MIT for this project. The `vendor/agentic-web` folder keeps its own Apache 2.0 license.
+MIT for this project. The `vendor/agentic-web` folder keeps its own Apache 2.0 license. The pages also use [three.js](https://threejs.org) and [Lenis](https://lenis.dev) (MIT), [GSAP](https://gsap.com) (its own free licence) and the [Anek](https://github.com/EkType/Anek) typefaces (Open Font License).
