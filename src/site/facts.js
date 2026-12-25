@@ -22,7 +22,7 @@ const percent = (chance) => `${Math.min(99, Math.round(chance * 100))}%`;
 /** From here on one pipe counts as found. Below it, both stay possible. */
 export const SETTLED = 0.75;
 
-/** Where the dirt gets in, for the assistant: short plain words, then the neighbours' own notes
+/** Where the contamination enters, for the assistant: short plain words, then the neighbours' own notes
  *  beside their names, and last what to say. A small model repeats a long table and mixes up who
  *  told it what. It also names a culprit when nobody saw anything, so `pointsTo` comes from here.
  *  `asked` holds the neighbours that were asked, and `alone` is the place the numbers alone gave. */
@@ -39,7 +39,7 @@ export function traceFacts({ day, town, facts, buildings, place, alone = place, 
   return {
     ok: true,
     day,
-    dirtGetsIn: !known ? "not known: fewer than three homes say dirty" : place.kind === "tank" ? `inside ${nameOf(place.before)}'s own tank` : `in the pipe just before ${nameOf(place.before)}`,
+    contaminationEnters: !known ? "not known: fewer than three homes say dirty" : place.kind === "tank" ? `inside ${nameOf(place.before)}'s own tank` : `in the pipe just before ${nameOf(place.before)}`,
     ...(known && { howSure: percent(place.sure) }),
     possiblePipes: place.roads.map((road) => `from ${nameOf(road.from)}, ${percent(road.chance)}`),
     homesSayingDirty: town.filter(({ id }) => facts[id].dirty).map(({ id, name }) => `${name} ${facts[id].dirty}`).join(", ") || "none",
@@ -56,7 +56,7 @@ export function traceFacts({ day, town, facts, buildings, place, alone = place, 
         : `both pipes are still possible: ${place.roads.slice(0, 2).map((road) => `from ${nameOf(road.from)}, ${percent(road.chance)}`).join(", or ")}`,
     }),
     ...(known && {
-      nowAnswer: `Answer in short sentences, without a list. First where the dirt gets in and how sure it is. ${asked.length ? "Then what each building in neighboursSaid said, with its name and the days. Then say pointsTo as it is. " : "Then which pipe it could be. "}Last which buildings must not drink.`,
+      nowAnswer: `Answer in short sentences, without a list. First where the contamination enters and how sure it is. ${asked.length ? "Then what each building in neighboursSaid said, with its name and the days. Then say pointsTo as it is. " : "Then which pipe it could be. "}Last which buildings must not drink.`,
     }),
   };
 }

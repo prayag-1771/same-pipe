@@ -6,10 +6,10 @@
 // Pure functions: no page, no network, no clock.
 
 /** Chance that a home says "dirty" when its water is dirty, and when it is not. */
-const SAYS_DIRTY_IF_DIRTY = 0.85;
-const SAYS_DIRTY_IF_CLEAN = 0.1;
+export const SAYS_DIRTY_IF_DIRTY = 0.85;
+export const SAYS_DIRTY_IF_CLEAN = 0.1;
 /** Metres water travels in a minute in a street pipe while it fills. */
-const METRES_PER_MINUTE = 30;
+export const METRES_PER_MINUTE = 30;
 /** Metres that one minute of mismatch between distance and arrival time costs. */
 const METRES_PER_WRONG_MINUTE = 6;
 /** How quickly a less likely feeder loses weight, in metres. */
@@ -21,7 +21,7 @@ const MOST_HOMES_COUNTED = 6;
 /** How likely, before any answers, is a dirty tank or a false alarm, against one leak. */
 const TANK_PRIOR = 0.25;
 const NO_LEAK_PRIOR = 1;
-const MAPS_TRIED = 240;
+export const MAPS_TRIED = 240;
 /**
  * What a building's assistant tells about its street, as evidence for the pipes that touch the
  * building. Dirt mostly gets in where someone dug or a drain broke, but not every accident is
@@ -29,7 +29,7 @@ const MAPS_TRIED = 240;
  * those are noted, and 1 building in 10 has unrelated trouble, a broken drain counts about 8
  * times, a dug-up road 3 times, and "nothing happened" 0.6 times.
  */
-const NEAR = { drain: 8, dug: 3, nothing: 0.6 };
+export const NEAR = { drain: 8, dug: 3, nothing: 0.6 };
 
 const LOG_DIRTY = Math.log(SAYS_DIRTY_IF_DIRTY / SAYS_DIRTY_IF_CLEAN);
 const LOG_CLEAN = Math.log((1 - SAYS_DIRTY_IF_DIRTY) / (1 - SAYS_DIRTY_IF_CLEAN));
@@ -101,7 +101,7 @@ function pipeTapEvidence(pipeTap) {
 }
 
 /**
- * Work out where the dirt enters and how likely each building is to get dirty water.
+ * Work out where the contamination enters and how likely each building is to get dirty water.
  * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, near?}. `near` is what its
  * assistant told: "drain", "dug" or "nothing". It is left out for a building nobody asked.
  *
@@ -156,7 +156,7 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
         count[from[i]] += count[i];
       }
     }
-    // Weight of "the dirt enters just before i", then of "i's own tank is dirty".
+    // Weight of "the contamination enters just before i", then of "i's own tank is dirty".
     let mapTotal = NO_LEAK_PRIOR * base;
     const pipeWeight = new Float64Array(n);
     const above = new Float64Array(n);

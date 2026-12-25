@@ -2,14 +2,14 @@ import { nearKey } from "../core/notes.js";
 
 // Writes one building's agent network. Three agents, each with one job:
 // - the desk talks to residents and answers other buildings,
-// - the pipe tracer asks the neighbours and works out where the dirt gets in,
+// - the pipe tracer asks the neighbours and works out where the contamination enters,
 // - the message keeper writes warnings and letters, and alone may send one.
 const text = (s) => `"""\n${s.trim()}\n"""`;
 const request = (description) => `{ "type": "object", "properties": { "request": { "type": "string", "description": ${JSON.stringify(description)} } }, "required": ["request"] }`;
 
 export const SAMPLES = [
   "My tap water is yellow and smells. Is it only my home?",
-  "Where is the dirt getting into the pipe, and what do the neighbours say happened there?",
+  "Where is contamination entering the pipe, and what do the neighbours say happened there?",
   "क्या आज नल का पानी पीना ठीक है?",
   "Write the letter to the water department.",
   "Send the warning to every home in our building.",
@@ -29,7 +29,7 @@ export function networkSource(building, partners, kitRules) {
   return `# ${building.name}'s assistant. Written by scripts/build.mjs from src/site/network.mjs.
 {
     "metadata": {
-        "description": "Ask if your tap water is safe today, tell us how your tap looks, and find where dirt gets into the pipe.",
+        "description": "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
         "sample_queries": ${JSON.stringify(SAMPLES)}
     },
     "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
@@ -53,7 +53,7 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
         {
             "name": "${n}_desk",
             "function": {
-                "description": ${JSON.stringify(`Tells residents of ${building.name} and other buildings how its tap water is, and helps find where dirt gets into the shared pipe.`)},
+                "description": ${JSON.stringify(`Tells residents of ${building.name} and other buildings how its tap water is, and helps find where contamination enters the shared pipe.`)},
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
@@ -63,7 +63,7 @@ You are the assistant on the {site_name} water notice board. You tell people how
 How to work:
 - When a visitor says how their own water looks or smells, count it first, then read the building's facts, and tell them what to do now.
 - When a visitor says something happened near this building, such as digging, a broken drain or a tank cleaning, note it with website_add_notice.
-- For where the dirt gets in, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows which day the page shows, so never ask the visitor for a day.
+- For where the contamination enters, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows which day the page shows, so never ask the visitor for a day.
 - To write or send a warning, or write to the water department, ask message_keeper with the language. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English.
 - When another building asks, answer only what it asks, from this building's own facts, in two or three plain sentences without a list. When it asks what happened, say everything in happenedNearUs, each with its day, or say that nothing happened. Do not ask pipe_tracer.
@@ -77,11 +77,11 @@ How to work:
         {
             "name": "pipe_tracer",
             "function": {
-                "description": "Works out where dirt gets into the pipe and asks neighbouring buildings what happened near them. It cannot see the chat.",
+                "description": "Works out where contamination enters the pipe and asks neighbouring buildings what happened near them. It cannot see the chat.",
                 "parameters": ${request("What to find out.")}
             },
             "instructions": ${text(`
-You find where dirt gets into the water pipe for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
+You find where contamination enters the water pipe for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
 {grounding_rules}
 {site_rules}
 How to work, in this order:
@@ -126,14 +126,14 @@ export function manifest(building, partners) {
     brand: `${building.name} water desk`,
     networks: [{
       name: network, front_man: front, hocon: `./${network}.network.json`,
-      description: "Ask if your tap water is safe today, tell us how your tap looks, and find where dirt gets into the pipe.",
+      description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
       tags: ["agentified-website", "water", "neighbourhood"], sample_queries: SAMPLES,
     }],
     llm_router: { base_url: "https://api.otari.ai/api/v1", mock: false, byok_router: "https://api.otari.ai/api/v1" },
     allowed_peers: [...new Set(partners.map((p) => new URL(p.url).origin))],
     peer_policy: { mode: "closed", deny_origins: [], note: "Asks only the neighbouring buildings in allowed_peers, after the visitor agrees, plus page-local actions." },
     agent_mcp: { protocol: "nsdeploy-agent-mcp/v1", network, front_man: front, available: false, reason: "This is a static bundle; a public MCP facade requires an application host." },
-    theme: { primary: "#123f7a" },
+    theme: { primary: "#17384a" },
     linking: { protocol: "nsdeploy-link/v1", exports: [{ network, front_man: front, aliases: [network, front], url: network }], imports: [], link_updates: { mode: "browser-local" } },
     deployment: { mode: "static", self_contained_runtime: true, browser_mock: false, direct_byok: true, direct_mcp_requires_cors: true, public_mcp_facade: false },
     actions: {

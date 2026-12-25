@@ -16,7 +16,7 @@ export function registerActions(actions) {
   });
   actions.register({
     name: "trace_pipe",
-    description: "Read what every building's site publishes and work out where dirt gets into the pipe: the place, how sure it is, which pipes are still possible, and which buildings to warn. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. What their assistants tell then counts in the numbers. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
+    description: "Read what every building's site publishes and work out where contamination enters the pipe: the place, how sure it is, which pipes are still possible, and which buildings to warn. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. What their assistants tell then counts in the numbers. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
     effect: "read",
     inputSchema: nothing,
     // Each neighbour's own code hands over its notes under its name. No model reads or changes them.

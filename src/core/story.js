@@ -66,7 +66,7 @@ export function follow(sites, day) {
 }
 
 /**
- * Put the trace into plain facts: where the dirt gets in, which pipe it could be on, and
+ * Put the trace into plain facts: where the contamination enters, which pipe it could be on, and
  * how sure this is. `name` turns an id into a building's name.
  */
 export function whereItEnters(trace) {
@@ -85,6 +85,11 @@ export function whereItEnters(trace) {
   }
   const [best, second] = [...byPlace.values()].sort((a, b) => b.sure - a.sure);
   return { ...best, second: second && second.sure >= 0.15 ? { kind: second.kind, before: second.before, sure: second.sure } : null };
+}
+
+/** How likely it is that contamination enters on the one pipe from `after` to `before`. */
+export function chanceOfPipe(trace, after, before) {
+  return trace.entries.find((e) => e.kind === "pipe" && e.after === after && e.before === before)?.chance ?? 0;
 }
 
 /** Whom the usual 250 m circle would warn, for comparison. */

@@ -26,7 +26,7 @@ export function waterFile(building, address) {
   return {
     version: 1,
     note: "Invented building in an invented town. Counts only: this file never says which homes answered.",
-    id: building.id, name: building.name, nameHi: building.nameHi, kind: building.kind, colour: building.accent, homes: building.homes,
+    id: building.id, name: building.name, nameHi: building.nameHi, kind: building.kind, homes: building.homes,
     page: "./", x: building.x, y: building.y, arrives: building.arrives, fedBy: building.fedBy,
     neighbours: building.neighbours.map((id) => `${address(id)}water.json`),
     days,

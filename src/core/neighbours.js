@@ -45,7 +45,6 @@ export function checkedSite(raw, address) {
   return {
     id, address, x, y, arrives: raw.arrives, homes, days,
     name: text(raw.name, 60) || id, nameHi: text(raw.nameHi, 60), kind: text(raw.kind, 40),
-    colour: /^#[0-9a-f]{6}$/i.test(raw.colour || "") ? raw.colour : undefined,
     fedBy: raw.fedBy === "main" || /^[a-z][a-z0-9-]*$/.test(raw.fedBy || "") ? raw.fedBy : undefined,
     page: webAddress(raw.page || "./", address),
     neighbours: (Array.isArray(raw.neighbours) ? raw.neighbours : []).slice(0, 8)

@@ -21,11 +21,11 @@ const asked = [];
 
 /** What the stand-in says next, from who is asking and which tools have answered so far. */
 function next(system, messages, tools) {
-  const who = /assistant on the (.+?) water notice board/.exec(system)?.[1] || (/You find where dirt gets into the water pipe for the (.+?) assistant/.exec(system) ? "tracer" : "other");
+  const who = /assistant on the (.+?) water notice board/.exec(system)?.[1] || (/You find where contamination enters the water pipe for the (.+?) assistant/.exec(system) ? "tracer" : "other");
   const results = messages.filter((m) => m.role === "tool").map((m) => String(m.content));
   asked.push({ who, tools, results: results.length });
   if (who === "Gulmohar Residency") {
-    return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the dirt get in, and what do neighbours say?" } };
+    return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the contamination enter, and what do neighbours say?" } };
   }
   if (who === "tracer") {
     // It does what the page says: asks each neighbour the page names, then reads the numbers.
@@ -36,7 +36,7 @@ function next(system, messages, tools) {
       return { call: next, args: { request: /the request \\"(.+?)\\"/.exec(order)[1] } };
     }
     // It passes on only the last result, so the neighbours' words must be in there.
-    return results.at(-1)?.includes("dirtGetsIn") ? { say: `TRACER: ${results.at(-1)}` } : { call: "website_trace_pipe", args: {} };
+    return results.at(-1)?.includes("contaminationEnters") ? { say: `TRACER: ${results.at(-1)}` } : { call: "website_trace_pipe", args: {} };
   }
   if (who !== "other") {
     // A neighbour's model that tells it wrong. What its own code hands over must still be right.
@@ -112,7 +112,7 @@ try {
     const button = (words) => [...document.querySelectorAll("#agent-app button, .ns-consent button")].find((b) => words.test(b.textContent.trim()));
     let box;
     for (let i = 0; i < 50 && !box; i += 1) { box = document.querySelector("#agent-app textarea, #agent-app input[placeholder^=Type]"); await wait(200); }
-    box.value = "Where does the dirt get in, and what do the neighbours say happened there?";
+    box.value = "Where does the contamination enter, and what do the neighbours say happened there?";
     box.dispatchEvent(new Event("input", { bubbles: true }));
     button(/^Send$/).click();
     let card = "";
