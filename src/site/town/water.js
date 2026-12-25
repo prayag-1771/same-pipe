@@ -1,5 +1,5 @@
 // Pipes with water you can see. One mesh holds every pipe, and each point on it knows how far
-// its water has come, so the water can run in from the tank and turn brown where dirt gets in.
+// its water has come, so the water can run in from the tank and turn brown where contamination enters.
 import * as THREE from "three";
 
 export const PIPE_Y = -0.74;
@@ -26,18 +26,16 @@ float noise(vec2 p) {
 void main() {
   vec2 run = vec2(vCome * 1.15 - uTime * 2.6, sin(vTurn * 6.2831) * 1.4);
   float swirl = noise(run) * 0.62 + noise(run * 2.7 + 4.0) * 0.38;
-  vec3 clean = mix(vec3(0.0, 0.34, 0.80), vec3(0.36, 0.84, 1.0), smoothstep(0.28, 0.78, swirl));
-  vec3 dirty = mix(vec3(0.24, 0.12, 0.02), vec3(0.80, 0.52, 0.13), smoothstep(0.22, 0.82, swirl));
+  vec3 clean = mix(vec3(0.045, 0.155, 0.29), vec3(0.15, 0.36, 0.54), smoothstep(0.28, 0.78, swirl));
+  vec3 dirty = mix(vec3(0.15, 0.075, 0.01), vec3(0.42, 0.235, 0.045), smoothstep(0.22, 0.82, swirl));
   float mixing = clamp(vDirt + (swirl - 0.5) * 0.9 * smoothstep(0.0, 0.2, vDirt) * smoothstep(1.0, 0.8, vDirt), 0.0, 1.0);
   vec3 colour = mix(clean, dirty, mixing);
   float here = smoothstep(uFront, uFront - 0.5, vCome);
-  colour = mix(vec3(0.055, 0.075, 0.13), colour, here);
-  colour += vec3(0.55, 0.7, 0.8) * smoothstep(1.1, 0.0, abs(vCome - uFront + 0.5)) * here;
+  colour = mix(vec3(0.36, 0.43, 0.47), colour, here);
   vec3 n = normalize(vNormal2), e = normalize(vEye);
   float rim = pow(1.0 - abs(dot(n, e)), 2.2);
-  colour = mix(colour, mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.86, 0.6), vDirt * here), rim * 0.5);
-  float shine = pow(max(dot(reflect(-normalize(vec3(-0.35, 0.8, 0.55)), n), e), 0.0), 42.0);
-  colour += vec3(shine * 0.75);
+  colour = mix(colour, vec3(0.78, 0.84, 0.87), rim * 0.4);
+  colour *= 0.86 + 0.24 * clamp(n.y, 0.0, 1.0);
   gl_FragColor = vec4(colour * uLit, 1.0);
   #include <colorspace_fragment>
 }`;

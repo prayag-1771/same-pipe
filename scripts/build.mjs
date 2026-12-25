@@ -13,6 +13,7 @@ import { manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
 import { WORDS } from "../src/site/words.js";
 import { notesFile, waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
+import { frontParts } from "./front.mjs";
 import { localAddress } from "./ports.mjs";
 
 const run = promisify(execFile);
@@ -99,10 +100,15 @@ async function pageCode(entry) {
 }
 
 async function fonts(out) {
-  const from = path.join(ROOT, "node_modules/@fontsource-variable");
   await mkdir(path.join(out, "fonts"), { recursive: true });
-  await cp(path.join(from, "anek-latin/files/anek-latin-latin-wdth-normal.woff2"), path.join(out, "fonts/anek-latin.woff2"));
-  await cp(path.join(from, "anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2"), path.join(out, "fonts/anek-devanagari.woff2"));
+  const files = {
+    "plex-sans": "@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal",
+    "plex-devanagari-400": "@fontsource/ibm-plex-sans-devanagari/files/ibm-plex-sans-devanagari-devanagari-400-normal",
+    "plex-devanagari-600": "@fontsource/ibm-plex-sans-devanagari/files/ibm-plex-sans-devanagari-devanagari-600-normal",
+    "plex-mono-400": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal",
+    "plex-mono-500": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal",
+  };
+  await Promise.all(Object.entries(files).map(([name, file]) => cp(path.join(ROOT, "node_modules", `${file}.woff2`), path.join(out, "fonts", `${name}.woff2`))));
 }
 
 const styles = (...files) => Promise.all(files.map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
@@ -131,7 +137,7 @@ async function buildSite(building) {
     .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
     .replaceAll("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
   const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
-    .replaceAll("#2563eb", "#0d3a86").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #e8f1fa");
+    .replaceAll("#2563eb", "#17384a").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #eef2f4");
   await Promise.all([
     writeFile(path.join(out, "index.html"), page),
     writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "building.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
@@ -139,7 +145,7 @@ async function buildSite(building) {
     writeFile(path.join(out, "town.js"), `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\nexport const RELAY = ${JSON.stringify(RELAY, null, 2)};\n\n/** This building, and the ones its assistant can ask. */\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(building.neighbours)};\n`),
     writeFile(path.join(out, "notes.json"), `${JSON.stringify(notesFile(building), null, 2)}\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
-    writeFile(path.join(out, "favicon.svg"), drop(building.accent)),
+    writeFile(path.join(out, "favicon.svg"), ICON),
     writeFile(path.join(out, `${network}.hocon`), networkSource(building, partners, kitRules)),
     writeFile(path.join(out, "agent-manifest.json"), `${JSON.stringify(manifest(building, partners), null, 2)}\n`),
     writeFile(path.join(out, "links.json"), `${JSON.stringify({ version: 1, networks: { [network]: {} } }, null, 2)}\n`),
@@ -154,8 +160,8 @@ async function buildSite(building) {
   return report;
 }
 
-/** A drop of water on an enamel plate, half filled with the building's colour. */
-const drop = (colour) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0d3a86"/><path d="M16 4.5c5.2 7.2 8.5 10.5 8.5 15a8.5 8.5 0 0 1-17 0c0-4.5 3.3-7.8 8.5-15z" fill="#fff"/><path d="M7.7 20.5h16.6a8.5 8.5 0 0 1-16.6 0z" fill="${colour}"/></svg>\n`;
+/** A pipe that branches, with the place where contamination enters. */
+const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="#17384a"/><path d="M4 11h8" stroke="#8fc0e0" stroke-width="4"/><path d="M12 11h16M16 11v7a4 4 0 0 0 4 4h8" fill="none" stroke="#d3a65a" stroke-width="4"/><circle cx="13.500" cy="11" r="5" fill="#fff"/><circle cx="13.500" cy="11" r="3" fill="#a4262c"/></svg>\n`;
 
 const PLAIN_HOST = { framework: null, buildCommand: null, installCommand: null, outputDirectory: "." };
 const KEEP = { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] };
@@ -183,11 +189,13 @@ async function buildFront() {
   await cp(await pageCode("src/site/front.js"), out, { recursive: true });
   await fonts(out);
   await cp(path.join(ROOT, "src/site/preview.jpg"), path.join(out, "preview.jpg"));
-  const plates = BUILDINGS.map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}"><strong>${b.name}</strong><span lang="hi">${b.nameHi}</span><em></em></a></li>`).join("\n");
-  const page = (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{plates}}", plates)
-    .replaceAll("{{gulmohar}}", address("gulmohar")).replaceAll("{{address}}", address("front")).replaceAll("{{preview}}", `${address("front")}preview.jpg`);
+  let page = await readFile(path.join(ROOT, "src/site/front.html"), "utf8");
+  // The run's own HTML has a link in it, so the addresses are filled in last.
+  for (const [name, text] of Object.entries(await frontParts(address))) {
+    page = page.replaceAll(`{{${name}}}`, () => text);
+  }
   await Promise.all([
-    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), (await styles("styles.css", "front.css")).join("\n")), writeFile(path.join(out, "favicon.svg"), drop("#14aef0")),
+    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), (await styles("styles.css", "front.css")).join("\n")), writeFile(path.join(out, "favicon.svg"), ICON),
     writeFile(path.join(out, "vercel.json"), `${JSON.stringify({ ...PLAIN_HOST, headers: [KEEP] }, null, 2)}\n`),
   ]);
 }

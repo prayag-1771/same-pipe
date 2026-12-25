@@ -1,4 +1,8 @@
-// Name plates over the town, in HTML so the words stay sharp at any size.
+// Labels over the town, in HTML so the words stay sharp at any size. A thin line leads from each
+// label to what it names.
+
+/** Pixels between a label and what it names. */
+const GAP = { leak: 44, maybe: 26, ring: 12, note: 8 };
 
 /** The part of the picture the town may use, from the page's own layout. */
 export function freeSpace(holder) {
@@ -26,9 +30,9 @@ export class Plates {
     this.all = new Map();
   }
 
-  /** One plate for each building and each mark. The first keep their place when two would meet. */
+  /** One label for each building and each mark. The first keep their place when two would meet. */
   lay(view) {
-    const wanted = [["leak", "leak"], ["maybe", "maybe"], ["ring", "ring"], ...view.buildings.map((b) => [b.id, b.id === view.me ? "building me" : "building"])];
+    const wanted = [["leak", "leak"], ["maybe", "maybe"], ["ring", "ring"], ["tank", "note"], ...view.buildings.map((b) => [b.id, b.id === view.me ? "building me" : "building"])];
     const names = wanted.join();
     if (names === this.names) {
       return;
@@ -43,7 +47,7 @@ export class Plates {
     }));
   }
 
-  /** `spots` says where each plate stands in the model. One without a spot is hidden. */
+  /** `spots` says what each label points at in the model. One without a spot is hidden. */
   write(view, spots, otherChance) {
     const put = (key, text) => {
       const p = this.all.get(key);
@@ -54,17 +58,21 @@ export class Plates {
       }
       p.at = spots[key] || null;
     };
-    view.buildings.forEach((b) => put(b.id, b.id === view.me ? `${b.name} (${view.words.here})` : b.name));
+    view.buildings.forEach((b) => {
+      put(b.id, b.id === view.me ? `${b.name} (${view.words.here})` : b.name);
+      this.all.get(b.id).node.dataset.level = b.level;
+    });
+    put("tank", view.words.tank);
     put("leak", view.words.leak);
     put("maybe", otherChance ? view.words.maybe(otherChance) : "");
     put("ring", view.words.circle);
   }
 
   /**
-   * Put every plate over its spot. `project` turns a spot into pixels. A plate that would
+   * Put every label over its spot. `project` turns a spot into pixels. A label that would
    * cover another moves up until it is clear: slowly while the camera moves, or at once. One
    * that would end up far from its building stays away, until somebody points at the building.
-   * On a page with a corner to keep clear, plates also stay whole inside the frame.
+   * On a page with a corner to keep clear, labels also stay whole inside the frame.
    */
   move(project, { waiting = false, atOnce = false } = {}) {
     this.again = () => this.move(project, { waiting, atOnce });
@@ -78,7 +86,8 @@ export class Plates {
       if (show) {
         p.size ||= { w: p.node.offsetWidth, h: p.node.offsetHeight };
         const spot = project(p.at);
-        let y = corner && spot.y > -20 ? Math.max(spot.y, p.size.h + 5) : spot.y;
+        const gap = GAP[p.kind] ?? 14;
+        let y = corner && spot.y > -20 ? Math.max(spot.y - gap, p.size.h + 5) : spot.y - gap;
         let x = inside(spot.x, y, p.size);
         for (let tries = 0; tries < 6 && p.size.w && !p.pointed; tries += 1) {
           const hit = taken.find((t) => Math.abs(t.x - x) < (t.w + p.size.w) / 2 + 4 && y > t.y - t.h - 3 && y - p.size.h < t.y + 3);
@@ -98,6 +107,8 @@ export class Plates {
         p.lift = ease(p.lift, y - spot.y);
         p.shift = ease(p.shift, x - spot.x);
         p.node.style.transform = `translate(-50%, -100%) translate(${(spot.x + p.shift).toFixed(1)}px, ${(spot.y + p.lift).toFixed(1)}px)`;
+        p.node.style.setProperty("--lead", `${Math.max(0, Math.round(-p.lift))}px`);
+        p.node.style.setProperty("--side", `${Math.round(-p.shift)}px`);
       }
       if (show !== p.was) {
         p.node.classList.toggle("on", show);

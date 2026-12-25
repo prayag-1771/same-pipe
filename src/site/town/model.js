@@ -1,19 +1,20 @@
-// The model's parts: the ground with its dug-up streets, the buildings, the water tower and
-// the trees. Shapes and paint only; stage.js decides what they show.
+// The model's parts: the ground with its streets cut open, the buildings, the water tower and
+// the houses around them. Shapes and paint only; stage.js decides what they show.
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { seeded } from "../../core/pipe.js";
-import { PAINT } from "./paint.js";
-import { BASE, TRENCH, treeSpots } from "./plan.js";
+import { PAINT, css } from "./paint.js";
+import { BASE, METRES, TRENCH, otherHouses } from "./plan.js";
 
 export const FLOOR = -1.42;
-const BLOCK = 3.6;
+/** How deep the block of ground is cut. */
+export const BLOCK = 2.5;
 const REACH = 2.6;
 const MASK_SCALE = 14;
 const PAINT_SCALE = 32;
+/** Metres between the survey lines on the ground. */
+const GRID = 50;
 /** Layers of the ground: how deep each starts, and its colours at the top and the bottom. */
-const LAYERS = [[0, "#66717e", "#59636f"], [0.13, "#d2ab7f", "#bd8f62"], [0.34, "#b5502e", "#6d2c19"]];
+const LAYERS = [[0, "#a9b5bc", "#a3afb6"], [0.12, "#d5dcdf", "#cad2d6"], [0.4, "#c3ccd1", "#a5b1b8"]];
 
 const plain = (geometry) => {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -48,7 +49,40 @@ class Parts {
   }
 }
 
-export const painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0 });
+/** Plain matt paint. It is drawn a hair further back, so the lines on it stay clean. */
+export const painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+
+/** Thin drawn lines, joined into one mesh. */
+class Lines {
+  constructor() {
+    this.list = [];
+  }
+
+  /** A line through `spots`, each [x, y, z]. */
+  through(spots, closed = false) {
+    const all = closed ? [...spots, spots[0]] : spots;
+    for (let i = 1; i < all.length; i += 1) {
+      this.list.push(...all[i - 1], ...all[i]);
+    }
+    return this;
+  }
+
+  box(w, h, d, x = 0, y = 0, z = 0) {
+    const [l, r, b, t, k, f] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2];
+    for (const up of [b, t]) {
+      this.through([[l, up, k], [r, up, k], [r, up, f], [l, up, f]], true);
+    }
+    for (const [i, j] of [[l, k], [r, k], [r, f], [l, f]]) {
+      this.through([[i, b, j], [i, t, j]]);
+    }
+    return this;
+  }
+
+  done(colour, opacity = 1) {
+    const shape = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(this.list, 3));
+    return new THREE.LineSegments(shape, new THREE.LineBasicMaterial({ color: colour, transparent: opacity < 1, opacity, toneMapped: false }));
+  }
+}
 
 // ---- ground ---------------------------------------------------------------------------
 
@@ -102,11 +136,6 @@ function pipeMask(plan, ways) {
 const CUT = /* glsl */ `
 uniform sampler2D uMask; uniform vec4 uGround; uniform vec3 uPit; uniform float uOpen; uniform float uFar;
 varying vec2 vSpot;
-float speck(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-float grain(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
-}
 vec2 street() { return texture2D(uMask, (vSpot - uGround.xy) / uGround.zw).rg * vec2(${REACH.toFixed(2)}, uFar); }
 float inPit() { return uPit.z > 0.02 ? uPit.z - distance(vSpot, uPit.xy) : -9.0; }
 `;
@@ -170,28 +199,17 @@ function ring(at, radius) {
   return { line: around.map((a) => ({ x: at.x + Math.cos(a) * radius, z: at.z + Math.sin(a) * radius })), inward: around.map((a) => ({ x: -Math.cos(a), z: -Math.sin(a) })) };
 }
 
-/** The streets, plots and lawns, painted from above. */
-function paintGround(plan, ways, gapAt) {
+/** The streets and plots, drawn from above like a site plan, with a survey line every 50 metres. */
+function paintGround(plan, ways) {
   const { left, right, back, front } = plan.edge;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round((right - left) * PAINT_SCALE);
   canvas.height = Math.round((front - back) * PAINT_SCALE);
   const c = canvas.getContext("2d");
-  const random = seeded(77);
   c.scale(PAINT_SCALE, PAINT_SCALE);
   c.translate(-left, -back);
-  c.fillStyle = "#dde4e9";
+  c.fillStyle = css(PAINT.ground);
   c.fillRect(left, back, right - left, front - back);
-  // Lawns, only where no street runs.
-  for (let i = 0; i < 260; i += 1) {
-    const [x, z, r] = [left + random() * (right - left), back + random() * (front - back), 0.9 + random() * 1.9];
-    if (gapAt(x, z) > 2.5 && gapAt(x + r, z) > 2.2 && gapAt(x - r, z) > 2.2) {
-      c.fillStyle = ["#a7c9a2", "#9bc19a", "#b4d1ab"][i % 3];
-      c.beginPath();
-      c.ellipse(x, z, r * 1.3, r, random() * 3, 0, 7);
-      c.fill();
-    }
-  }
   // Streets run on past the last building to the edge of the block.
   const roads = ways.filter((w) => w.street).map((w) => w.points);
   const last = new Set(plan.pipes.map((p) => p.from));
@@ -199,91 +217,77 @@ function paintGround(plan, ways, gapAt) {
     roads.push([h.joint, { x: h.joint.x > (left + right) / 2 ? right + 1 : left - 1, z: h.joint.z }]);
   }
   roads.push([plan.tank.joint, { x: left - 1, z: plan.tank.joint.z }], [{ x: plan.tank.x, z: back - 1 }, plan.tank.joint]);
-  const stroke = (width, style, dash = []) => {
+  const stroke = (width, style) => {
     c.lineWidth = width;
     c.strokeStyle = style;
     c.lineJoin = "round";
-    c.lineCap = dash.length ? "butt" : "round";
-    c.setLineDash(dash);
+    c.lineCap = "round";
     for (const points of roads) {
       c.beginPath();
       points.forEach((p, i) => c[i ? "lineTo" : "moveTo"](p.x, p.z));
       c.stroke();
     }
-    c.setLineDash([]);
   };
-  stroke(4.5, "#c5ced7");
-  stroke(4.1, "#f6f8fa");
-  stroke(3.5, "#a3afbb");
-  stroke(0.11, "#f6f8fa", [0.9, 0.8]);
+  stroke(3.72, "#b7c2c8");
+  stroke(3.6, css(PAINT.street));
   for (const h of plan.houses) {
-    const plot = (grow, style) => {
-      c.fillStyle = style;
-      c.beginPath();
-      c.roundRect(h.x - h.w / 2 - 0.9 - grow, h.z - h.d / 2 - 0.9 - grow, h.w + 1.8 + grow * 2, h.d + 1.55 + grow * 2, 0.5);
-      c.fill();
-    };
-    plot(0.12, "#c5ced7");
-    plot(0, "#eef2f5");
-    if (h.kind === "school") {
-      c.fillStyle = "#d98a5f";
-      c.fillRect(h.x + h.w / 2 + 1.2, h.z - 1.6, 3.4, 2.5);
-      c.strokeStyle = "#ffffff";
-      c.lineWidth = 0.08;
-      c.strokeRect(h.x + h.w / 2 + 1.4, h.z - 1.4, 3, 2.1);
-      c.beginPath();
-      c.arc(h.x + h.w / 2 + 2.9, h.z - 0.35, 0.5, 0, 7);
-      c.stroke();
-    }
+    c.beginPath();
+    c.rect(h.x - h.w / 2 - 0.9, h.z - h.d / 2 - 0.9, h.w + 1.8, h.d + 1.55);
+    c.fillStyle = css(PAINT.plot);
+    c.fill();
+    c.lineWidth = 0.05;
+    c.strokeStyle = "#b7c2c8";
+    c.stroke();
     // Soft shade where the building meets the ground.
     c.save();
-    c.shadowColor = "rgba(22, 44, 84, .55)";
-    c.shadowBlur = 0.9 * PAINT_SCALE;
-    c.fillStyle = "#8b9cb0";
+    c.shadowColor = "rgba(23, 56, 74, .35)";
+    c.shadowBlur = 0.7 * PAINT_SCALE;
+    c.fillStyle = "#c8d1d6";
     c.fillRect(h.x - h.w / 2, h.z - h.d / 2, h.w, h.d);
     c.restore();
   }
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  for (let i = 0; i < 9000; i += 1) {
-    c.fillStyle = i % 2 ? "rgba(255,255,255,.10)" : "rgba(30,50,80,.05)";
-    c.fillRect(random() * canvas.width, random() * canvas.height, 2, 2);
+  c.lineWidth = 0.035;
+  c.strokeStyle = "rgba(23, 56, 74, .13)";
+  const step = GRID / METRES;
+  c.beginPath();
+  for (let x = Math.ceil(left / step) * step; x < right; x += step) {
+    c.moveTo(x, back);
+    c.lineTo(x, front);
   }
+  for (let z = Math.ceil(back / step) * step; z < front; z += step) {
+    c.moveTo(left, z);
+    c.lineTo(right, z);
+  }
+  c.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
 }
 
-/** The cut face of the block, with stones in the red earth. */
+/** The cut face of the block, with the slanted lines that mean earth on an engineer's section. */
 function soilFace() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 256;
   const c = canvas.getContext("2d");
-  const random = seeded(5);
   const deep = (d) => (d / BLOCK) * 256;
   LAYERS.forEach(([from, high, low], i) => {
     const to = LAYERS[i + 1]?.[0] ?? BLOCK;
     const fill = c.createLinearGradient(0, deep(from), 0, deep(to));
     fill.addColorStop(0, high);
-    fill.addColorStop(1, i === LAYERS.length - 1 ? "#4f1d12" : low);
+    fill.addColorStop(1, low);
     c.fillStyle = fill;
-    c.beginPath();
-    c.moveTo(0, 256);
-    for (let x = 0; x <= 1024; x += 16) {
-      c.lineTo(x, i ? deep(from) + Math.sin(x / 1024 * Math.PI * 2 * (3 + i * 2) + i) * 1.6 + random() * 1.6 : 0);
-    }
-    c.lineTo(1024, 256);
-    c.fill();
+    c.fillRect(0, deep(from), 1024, deep(to) - deep(from) + 1);
   });
-  for (let i = 0; i < 420; i += 1) {
-    const y = deep(0.42) + random() * (252 - deep(0.42));
-    const r = 0.6 + random() ** 3 * 4.6;
-    c.fillStyle = ["rgba(236,178,132,.55)", "rgba(60,20,12,.42)", "rgba(214,121,82,.5)"][i % 3];
-    c.beginPath();
-    c.ellipse(random() * 1024, y, r * 1.5, r, random(), 0, 7);
-    c.fill();
+  c.strokeStyle = "rgba(255, 255, 255, .34)";
+  c.lineWidth = 2;
+  c.beginPath();
+  for (let x = -256; x < 1024; x += 32) {
+    c.moveTo(x, 256);
+    c.lineTo(x + 256 - deep(0.4), deep(0.4));
   }
+  c.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
@@ -318,7 +322,7 @@ function cliffs(block) {
 
 /**
  * The block of earth with its streets. `ways` are the trenches: {points, start, half, street}.
- * Returns {group, uniforms, gapAt}; raising uniforms.uOpen digs the streets open.
+ * Returns {group, uniforms, gapAt, pit}; raising uniforms.uOpen cuts the streets open.
  */
 export function ground(plan, ways) {
   const { left, right, back, front } = plan.edge;
@@ -336,23 +340,26 @@ export function ground(plan, ways) {
     }
     return shape;
   };
-  const top = new THREE.Mesh(flat(0), withCut(new THREE.MeshStandardMaterial({ map: paintGround(plan, ways, gapAt), roughness: 0.92 }), uniforms, /* glsl */ `
+  const top = new THREE.Mesh(flat(0), withCut(new THREE.MeshStandardMaterial({ map: paintGround(plan, ways), roughness: 0.95 }), uniforms, /* glsl */ `
     vec2 near = street();
     float open = smoothstep(0.0, 2.6, uOpen - near.y) * ${TRENCH.toFixed(2)};
-    float inside = max(open > 0.03 ? open - near.x : -9.0, inPit()) - (grain(vSpot * 6.0) - 0.5) * 0.16;
+    float inside = max(open > 0.03 ? open - near.x : -9.0, inPit());
     if (inside > 0.0) discard;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.13, 0.06), smoothstep(-0.42, -0.02, inside) * 0.7);`));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.37, 0.41), smoothstep(-0.07, -0.05, inside) * 0.75);`));
   top.receiveShadow = true;
-  const floor = new THREE.Mesh(flat(FLOOR), new THREE.MeshStandardMaterial({ color: 0x6b2c1b, roughness: 1 }));
+  const floor = new THREE.Mesh(flat(FLOOR), new THREE.MeshStandardMaterial({ color: PAINT.floor, roughness: 1 }));
   floor.receiveShadow = true;
   const wall = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-  const inTrench = `if (street().x < ${(TRENCH - 0.13).toFixed(2)}) discard;\ndiffuseColor.rgb *= 0.86 + 0.28 * grain(vec2(vSpot.x * 3.0 + vSpot.y * 2.0, gl_FragCoord.y * 0.02));`;
+  const inTrench = `if (street().x < ${(TRENCH - 0.13).toFixed(2)}) discard;`;
   const joints = [plan.tank.joint, ...plan.houses.map((h) => h.joint)];
   const sides = new THREE.Mesh(bands([...ways.flatMap((w) => besides(w.points, w.half)), ...joints.map((j) => ring(j, TRENCH))]), withCut(wall.clone(), uniforms, `if (inPit() > 0.08) discard;\n${inTrench}`));
   sides.receiveShadow = true;
   sides.castShadow = true;
   const block = new THREE.Mesh(cliffs(plan.block), new THREE.MeshStandardMaterial({ map: soilFace(), roughness: 1 }));
-  group.add(top, floor, sides, block);
+  const rim = (y) => plan.block.map((p) => [p.x, y, p.z]);
+  const lines = new Lines().through(rim(0), true).through(rim(-BLOCK), true);
+  plan.block.forEach((p) => lines.through([[p.x, 0, p.z], [p.x, -BLOCK, p.z]]));
+  group.add(top, floor, sides, block, lines.done(PAINT.edge));
   /** The round pit where someone should look. */
   const pit = (at, radius) => {
     const mesh = new THREE.Mesh(bands([ring({ x: 0, z: 0 }, radius)]), withCut(wall.clone(), uniforms, inTrench));
@@ -365,213 +372,130 @@ export function ground(plan, ways) {
 
 // ---- buildings --------------------------------------------------------------------------
 
-/** White letters on a painted board, as wide as asked. */
-export function board(text, { wide, tall, colour, ink = "#ffffff", family = '"Anek Latin", "Anek Devanagari", sans-serif', weight = 700 }) {
-  const canvas = document.createElement("canvas");
-  canvas.height = 128;
-  canvas.width = Math.min(2048, Math.round((wide / tall) * 128));
-  const c = canvas.getContext("2d");
-  c.fillStyle = colour;
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.fillStyle = ink;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  let size = 92;
-  do {
-    c.font = `${weight} ${size}px ${family}`;
-    size -= 4;
-  } while (c.measureText(text).width > canvas.width * 0.92 && size > 24);
-  c.fillText(text, canvas.width / 2, 70);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
-
 /** One building: its walls, a window for each home, and the tank on its roof. */
 export function house(h, pane, material) {
   const group = new THREE.Group();
   const parts = new Parts();
-  const { w, d, across, floors, colour } = h;
-  const school = h.kind === "school";
+  const [strong, faint] = [new Lines(), new Lines()];
+  const { w, d, across, floors } = h;
   const top = BASE + floors * pane.tall;
-  parts.box(w + 0.6, 0.12, d + 0.6, PAINT.plinth, 0, 0.06, 0).box(w, BASE, d, colour, 0, BASE / 2, 0);
-  parts.add(new RoundedBoxGeometry(w, top - BASE + 0.06, d, 2, 0.05), PAINT.wall, 0, (top + BASE) / 2, 0);
-  parts.box(w + 0.05, top - BASE, d * 0.26, colour, 0, (top + BASE) / 2, -d * 0.18);
-  for (let f = 0; f <= floors; f += 1) {
-    parts.box(w + 0.16, 0.07, d + 0.16, PAINT.slab, 0, BASE + f * pane.tall, 0);
-  }
-  const rim = 0.5;
+  parts.box(w + 0.6, 0.12, d + 0.6, PAINT.plinth, 0, 0.06, 0).box(w, top, d, PAINT.wall, 0, top / 2, 0);
+  const rim = 0.34;
   for (const side of [-1, 1]) {
-    parts.box(0.1, rim, d + 0.12, PAINT.wall, side * (w / 2), top + rim / 2, 0);
-    parts.box(w + 0.1, rim, 0.1, side > 0 ? colour : PAINT.wall, 0, top + rim / 2, side * (d / 2 + 0.01));
+    parts.box(0.09, rim, d, PAINT.wall, side * (w / 2 - 0.045), top + rim / 2, 0).box(w, rim, 0.09, PAINT.wall, 0, top + rim / 2, side * (d / 2 - 0.045));
+  }
+  strong.box(w, top + rim, d, 0, (top + rim) / 2, 0).box(w - 0.18, 0, d - 0.18, 0, top + rim, 0);
+  for (let f = 0; f <= floors; f += 1) {
+    const y = BASE + f * pane.tall;
+    faint.through([[-w / 2, y, -d / 2], [w / 2, y, -d / 2], [w / 2, y, d / 2], [-w / 2, y, d / 2]], true);
   }
   const spots = [];
   for (let i = 0; i < h.homes; i += 1) {
     const x = ((i % across) - (across - 1) / 2) * pane.wide;
-    const y = BASE + Math.floor(i / across) * pane.tall + 0.46;
+    const y = BASE + Math.floor(i / across) * pane.tall + 0.44;
     spots.push({ x, y });
-    parts.box(0.5, 0.62, 0.05, PAINT.dark, x, y, d / 2 + 0.005);
-    parts.box(0.54, 0.05, 0.22, PAINT.slab, x, y - 0.33, d / 2 + 0.1).box(0.54, 0.15, 0.03, PAINT.wall, x, y - 0.24, d / 2 + 0.2);
+    faint.box(0.46, 0.56, 0, x, y, d / 2 + 0.035);
   }
   const riser = across % 2 ? pane.wide / 2 : 0;
-  if (school) {
-    parts.add(new THREE.BoxGeometry(w + 0.5, 0.08, 1).rotateX(0.24), colour, 0, BASE + pane.tall + 0.02, d / 2 + 0.42);
+  if (h.kind === "school") {
+    const [y, z] = [BASE + pane.tall + 0.02, d / 2 + 0.42];
+    parts.box(w + 0.4, 0.07, 0.9, PAINT.slab, 0, y, z);
+    strong.box(w + 0.4, 0.07, 0.9, 0, y, z);
     for (let i = 0; i <= across; i += 1) {
-      parts.box(0.08, BASE + pane.tall - 0.1, 0.08, PAINT.wall, (i / across - 0.5) * (w + 0.2), (BASE + pane.tall - 0.1) / 2, d / 2 + 0.8);
+      parts.box(0.07, y, 0.07, PAINT.slab, (i / across - 0.5) * (w + 0.2), y / 2, d / 2 + 0.8);
     }
-    parts.add(new THREE.CylinderGeometry(0.035, 0.045, 3.6, 8), PAINT.steel, w / 2 + 0.7, 1.8, d / 2 + 0.3);
-    parts.add(new THREE.ConeGeometry(0.3, 0.8, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.12), colour, w / 2 + 1.12, 3.3, d / 2 + 0.3);
   } else {
-    parts.box(1.1, 0.72, 0.95, PAINT.wall, -w * 0.31, top + 0.36, -d * 0.2).box(1.25, 0.07, 1.1, colour, -w * 0.31, top + 0.75, -d * 0.2);
-    parts.add(new THREE.CylinderGeometry(0.016, 0.016, 1, 5), PAINT.steel, -w * 0.31 + 0.3, top + 1.25, -d * 0.2);
+    parts.box(1.1, 0.66, 0.95, PAINT.wall, -w * 0.31, top + 0.33, -d * 0.2);
+    strong.box(1.1, 0.66, 0.95, -w * 0.31, top + 0.33, -d * 0.2);
   }
-  parts.box(0.5, BASE - 0.08, 0.05, PAINT.dark, -w * 0.3, (BASE - 0.08) / 2 + 0.06, d / 2 + 0.02);
-  const sign = { wide: Math.max(w * 0.96, 3.4), tall: 0.56 };
-  parts.box(sign.wide + 0.06, sign.tall + 0.06, 0.07, PAINT.wall, 0, top + 0.3, d / 2 + 0.29);
-  const name = new THREE.Mesh(new THREE.PlaneGeometry(sign.wide, sign.tall), new THREE.MeshStandardMaterial({ map: board(h.name, { ...sign, colour }), roughness: 0.6 }));
-  name.position.set(0, top + 0.3, d / 2 + 0.33);
-  group.add(name);
+  parts.box(0.5, BASE - 0.08, 0.04, PAINT.steel, -w * 0.3, (BASE - 0.08) / 2 + 0.06, d / 2 + 0.01);
+  group.add(parts.done(material), strong.done(PAINT.edge), faint.done(PAINT.faint));
 
-  group.add(parts.done(material));
-
-  const glass = new THREE.MeshStandardMaterial({ roughness: 0.25 });
+  const glass = new THREE.MeshStandardMaterial({ roughness: 0.6 });
   glass.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.42;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.1;");
   };
-  const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.5, 0.06), glass, h.homes);
+  const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.52, 0.05), glass, h.homes);
   const at = new THREE.Matrix4();
   spots.forEach((s, i) => {
-    windows.setMatrixAt(i, at.makeTranslation(s.x, s.y + 0.01, d / 2 + 0.03));
+    windows.setMatrixAt(i, at.makeTranslation(s.x, s.y, d / 2 + 0.02));
     windows.setColorAt(i, new THREE.Color(PAINT.quiet));
   });
   group.add(windows);
 
   const tank = new THREE.Group();
-  const profile = [[0, 0], [0.42, 0], [0.42, 0.1], [0.45, 0.13], [0.42, 0.16], [0.42, 0.3], [0.45, 0.33], [0.42, 0.36], [0.42, 0.5], [0.3, 0.64], [0.16, 0.68]].map(([x, y]) => new THREE.Vector2(x, y));
-  const drum = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), new THREE.MeshStandardMaterial({ color: 0x232b35, roughness: 0.5 }));
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 18), new THREE.MeshStandardMaterial({ color: 0x38434f, roughness: 0.5 }));
-  lid.position.y = 0.7;
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.56, 28).translate(0, 0.28, 0), new THREE.MeshStandardMaterial({ color: PAINT.steel, roughness: 0.8 }));
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 18), new THREE.MeshStandardMaterial({ color: PAINT.slab, roughness: 0.8 }));
+  lid.position.y = 0.59;
   drum.castShadow = true;
-  lid.castShadow = true;
   tank.add(drum, lid);
-  tank.position.set(riser, top + 0.06, -0.1);
+  tank.position.set(riser, top + 0.02, -0.1);
   group.add(tank);
   group.position.set(h.x, 0, h.z);
   return { group, windows, tank, drum, lid, spots, riser, top };
 }
 
-/** The town's overhead tank: a bowl on columns, with the town's name around it. */
-export function tower(town, material) {
+/** The town's overhead tank: a bowl on columns. */
+export function tower(material) {
   const group = new THREE.Group();
   const parts = new Parts();
   const high = 5.2;
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2;
-    parts.add(new THREE.CylinderGeometry(0.1, 0.12, high, 10), PAINT.tower, Math.cos(a) * 1.25, high / 2, Math.sin(a) * 1.25);
+    parts.add(new THREE.CylinderGeometry(0.09, 0.1, high, 10), PAINT.slab, Math.cos(a) * 1.25, high / 2, Math.sin(a) * 1.25);
   }
   for (const y of [1.6, 3.4]) {
-    parts.add(new THREE.TorusGeometry(1.25, 0.08, 8, 32).rotateX(Math.PI / 2), PAINT.tower, 0, y, 0);
+    parts.add(new THREE.TorusGeometry(1.25, 0.06, 8, 32).rotateX(Math.PI / 2), PAINT.slab, 0, y, 0);
   }
   parts.add(new THREE.CylinderGeometry(1.7, 1.75, 0.14, 32), PAINT.plinth, 0, 0.07, 0);
-  const bowl = [[0, high - 0.1], [1.3, high - 0.1], [2.05, high + 0.75], [2.05, high + 0.82]];
-  parts.add(new THREE.LatheGeometry(bowl.map(([x, y]) => new THREE.Vector2(x, y)), 40), PAINT.tower);
-  const roof = [[2.05, high + 1.95], [2.16, high + 1.98], [2.16, high + 2.08], [1.5, high + 2.42], [0.7, high + 2.6], [0, high + 2.64]];
-  parts.add(new THREE.LatheGeometry(roof.map(([x, y]) => new THREE.Vector2(x, y)), 40), PAINT.tower);
-  parts.add(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 12), PAINT.band, 0, high + 2.72, 0);
-  group.add(parts.done(material));
-  const words = board(`${town.toUpperCase()}   •   पानी   •   `, { wide: 6.44, tall: 1.13, colour: "#1b5fc4", weight: 750 });
-  words.wrapS = THREE.RepeatWrapping;
-  words.repeat.x = 2;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(2.06, 2.06, 1.13, 48, 1, true), new THREE.MeshStandardMaterial({ map: words, roughness: 0.5 }));
-  band.position.y = high + 1.385;
-  band.rotation.y = -0.5;
-  band.castShadow = true;
-  group.add(band);
-  return { group, mouth: high - 0.1 };
+  const bowl = [[0, high - 0.1], [1.3, high - 0.1], [2.05, high + 0.75], [2.05, high + 1.95], [0.7, high + 2.45], [0, high + 2.5]];
+  parts.add(new THREE.LatheGeometry(bowl.map(([x, y]) => new THREE.Vector2(x, y)), 48), PAINT.wall);
+  const ringAt = (r, y) => Array.from({ length: 48 }, (_, i) => [Math.cos((i / 48) * Math.PI * 2) * r, y, Math.sin((i / 48) * Math.PI * 2) * r]);
+  const lines = new Lines();
+  for (const [r, y] of [[1.3, high - 0.1], [2.055, high + 0.75], [2.055, high + 1.95], [0.7, high + 2.45]]) {
+    lines.through(ringAt(r, y), true);
+  }
+  group.add(parts.done(material), lines.done(PAINT.edge));
+  return { group, mouth: high - 0.1, top: high + 2.5 };
 }
 
-/** Trees wherever there is room: round ones, and tall ashoka trees along the plots. */
-export function trees(plan, gapAt) {
-  const spots = treeSpots(plan, gapAt);
-  const crown = new THREE.IcosahedronGeometry(1, 3);
-  const bumps = crown.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < bumps.count; i += 1) {
-    v.fromBufferAttribute(bumps, i);
-    const k = 1 + 0.11 * Math.sin(v.x * 5.1 + 1) * Math.sin(v.y * 4.7) + 0.09 * Math.sin(v.z * 6.3 + v.y * 3);
-    bumps.setXYZ(i, v.x * k, v.y * k, v.z * k);
-  }
-  crown.computeVertexNormals();
-  const leaves = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ roughness: 0.95 }), spots.length);
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: PAINT.trunk, roughness: 1 }), spots.length);
-  const place = new THREE.Object3D();
-  spots.forEach((s, i) => {
-    place.rotation.set(0, s.turn, 0);
-    place.position.set(s.x, s.tall ? 0.4 + s.size * 1.7 : 0.5 + s.size * 0.8, s.z);
-    place.scale.set(s.size * (s.tall ? 0.5 : 0.86), s.size * (s.tall ? 1.75 : 0.8), s.size * (s.tall ? 0.5 : 0.86));
-    place.updateMatrix();
-    leaves.setMatrixAt(i, place.matrix);
-    leaves.setColorAt(i, new THREE.Color(PAINT.leaf[i % 3]));
-    place.position.y = 0;
-    place.scale.set(1, 0.9, 1);
-    place.updateMatrix();
-    trunks.setMatrixAt(i, place.matrix);
-  });
-  for (const m of [leaves, trunks]) {
-    m.castShadow = true;
-    m.receiveShadow = true;
+/** The other houses of the area: low plain blocks that take no part, wherever there is room. */
+export function surroundings(plan, gapAt, material) {
+  const parts = new Parts();
+  const lines = new Lines();
+  for (const { x, z, w, d, h } of otherHouses(plan, gapAt)) {
+    parts.box(w, h, d, PAINT.context, x, h / 2, z);
+    lines.box(w, h, d, x, h / 2, z);
   }
   const group = new THREE.Group();
-  group.add(leaves, trunks);
+  if (parts.list.length) {
+    group.add(parts.done(material), lines.done(PAINT.faint));
+  }
   return group;
 }
 
-// ---- the place where dirt gets in ----------------------------------------------------------
+// ---- the place where contamination enters ----------------------------------------------------------
 
-/** A traffic cone, a heap of soil and a cracked drain over the water pipe. */
-export function dig(material, { heading, radius, drain }) {
+/** The drain that crosses above the water pipe, broken right over it. */
+export function brokenDrain(material, { heading, radius }) {
   const parts = new Parts();
-  for (const a of [0.55, 2.4, 3.75, 5.6]) {
-    const [x, z] = [Math.cos(a) * (radius + 0.55), Math.sin(a) * (radius + 0.55)];
-    parts.box(0.5, 0.05, 0.5, PAINT.dark, x, 0.03, z).add(new THREE.ConeGeometry(0.19, 0.62, 16), PAINT.cone, x, 0.36, z).add(new THREE.CylinderGeometry(0.105, 0.135, 0.12, 16), 0xffffff, x, 0.38, z);
+  const half = radius + 0.25;
+  for (const side of [-1, 1]) {
+    const long = half - 0.24;
+    const piece = new THREE.CylinderGeometry(0.17, 0.17, long, 18, 1, true).rotateZ(Math.PI / 2);
+    const lip = new THREE.TorusGeometry(0.17, 0.035, 8, 18).rotateY(Math.PI / 2);
+    parts.add(piece.translate(side * (0.24 + long / 2), 0, 0).rotateY(-heading - Math.PI / 2), PAINT.drain, 0, -0.17, 0);
+    parts.add(lip.translate(side * 0.24, 0, 0).rotateY(-heading - Math.PI / 2), PAINT.edge, 0, -0.17, 0);
   }
-  const heap = new THREE.IcosahedronGeometry(1, 3);
-  const p = heap.attributes.position;
-  for (let i = 0; i < p.count; i += 1) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const k = 1 + 0.16 * Math.sin(x * 6 + z * 3) + 0.1 * Math.sin(z * 9 + y * 5);
-    p.setXYZ(i, x * k * 1.25, Math.max(0, y) * k * 0.72, z * k * 0.9);
-  }
-  heap.computeVertexNormals();
-  parts.add(heap, PAINT.soil, Math.cos(heading + Math.PI / 2) * -(radius + 1.7), 0, Math.sin(heading + Math.PI / 2) * -(radius + 1.7));
-  const group = new THREE.Group();
-  if (drain) {
-    // The drain crosses above the water pipe and has a hole right over it.
-    const half = radius + 0.25;
-    for (const side of [-1, 1]) {
-      const long = half - 0.24;
-      const piece = new THREE.CylinderGeometry(0.17, 0.17, long, 18, 1, true).rotateZ(Math.PI / 2);
-      const lip = new THREE.TorusGeometry(0.17, 0.035, 8, 18).rotateY(Math.PI / 2);
-      parts.add(piece.translate(side * (0.24 + long / 2), 0, 0).rotateY(-heading - Math.PI / 2), 0x4a5a52, 0, -0.17, 0);
-      parts.add(lip.translate(side * 0.24, 0, 0).rotateY(-heading - Math.PI / 2), 0x2f3b35, 0, -0.17, 0);
-    }
-  }
-  const mesh = parts.done(material);
-  group.add(mesh);
-  return group;
+  return parts.done(material);
 }
 
-/** A valve with a blue wheel, at every place where a building joins the pipe. */
-export function valves(joints, y) {
+/** A joint at every place where a building joins the pipe. */
+export function joints(spots, y) {
   const parts = new Parts();
-  parts.add(new THREE.SphereGeometry(0.46, 20, 14), PAINT.steel).add(new THREE.CylinderGeometry(0.2, 0.24, 0.42, 14), PAINT.steel, 0, 0.42, 0)
-    .add(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), PAINT.dark, 0, 0.78, 0).add(new THREE.TorusGeometry(0.32, 0.062, 8, 26).rotateX(Math.PI / 2), PAINT.band, 0, 0.96, 0);
-  for (const turn of [0, Math.PI / 2]) {
-    parts.add(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6).rotateZ(Math.PI / 2).rotateY(turn), PAINT.band, 0, 0.96, 0);
-  }
-  const mesh = new THREE.InstancedMesh(mergeGeometries(parts.list), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), joints.length);
-  joints.forEach((j, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(j.x, y, j.z)));
+  parts.add(new THREE.CylinderGeometry(0.5, 0.5, 0.16, 28), PAINT.steel).add(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 18), PAINT.edge, 0, 0.24, 0);
+  const mesh = new THREE.InstancedMesh(mergeGeometries(parts.list), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), spots.length);
+  spots.forEach((j, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(j.x, y + 0.36, j.z)));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -587,8 +511,8 @@ export function underShadow(plan) {
   const c = canvas.getContext("2d");
   const at = (p) => [48 + ((p.x - left) / wide) * 160, 48 + ((p.z - back) / deep) * 160];
   // Drawn far outside the picture, so only its blurred shadow lands inside.
-  c.shadowColor = "rgba(3, 18, 58, 1)";
-  c.shadowBlur = 34;
+  c.shadowColor = "rgba(23, 56, 74, 1)";
+  c.shadowBlur = 30;
   c.shadowOffsetX = 600;
   c.beginPath();
   plan.block.forEach((p, i) => {
@@ -597,8 +521,8 @@ export function underShadow(plan) {
   });
   c.closePath();
   c.fill();
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide * 1.6, deep * 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }));
-  mesh.position.set((left + right) / 2, -BLOCK - 1.2, (back + front) / 2 + 0.6);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide * 1.6, deep * 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false }));
+  mesh.position.set((left + right) / 2, -BLOCK - 0.5, (back + front) / 2 + 0.4);
   mesh.renderOrder = -1;
   return mesh;
 }

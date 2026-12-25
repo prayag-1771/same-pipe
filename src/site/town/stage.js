@@ -1,21 +1,27 @@
 // The live model of the town. It shows what the page already worked out: which taps are
-// dirty, how the water runs, where dirt gets in, and which websites are asking each other.
+// dirty, how the water runs, where contamination enters, and which websites are asking each other.
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { shuffledPanes } from "../panes.js";
-import { dig, ground, house, painted, tower, trees, underShadow, valves } from "./model.js";
-import { PAINT, SPARE_COLOURS } from "./paint.js";
+import { BLOCK, brokenDrain, ground, house, joints, painted, surroundings, tower, underShadow } from "./model.js";
+import { PAINT } from "./paint.js";
 import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 import { PIPE_Y, tubes, waterMaterial } from "./water.js";
 
-const FOV = 24;
+/** A narrow view from far away, so upright lines stay upright, as in a drawing. */
+const FOV = 15;
+/** The close views were set up for a view of 24 degrees. */
+const FURTHER = Math.tan((12 * Math.PI) / 180) / Math.tan(((FOV / 2) * Math.PI) / 180);
 const FAR_BEHIND = -8;
 /** Seconds of drawing to watch before judging the speed, and the frames a second that are too few. */
 const WATCH = 2.2;
 const ROUGH = 24;
 const STUCK = 9;
-const ease = "power3.inOut";
+/** Half the width of the pit at the leak, and the length of one dash on the other pipe. */
+const PIT = 1.8;
+const DASH = 0.8;
+const ease = "power2.inOut";
 const radians = THREE.MathUtils.degToRad;
 
 /** A line through `corners` with each corner rounded and points close enough to bend well. */
@@ -61,8 +67,6 @@ export class Stage {
   constructor(holder, { still = false, brief = false, onPick = () => {}, onClock = () => {}, onSlow = () => {} } = {}) {
     Object.assign(this, { holder, still, brief, onPick, onClock, onSlow });
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.renderer.domElement;
@@ -70,16 +74,17 @@ export class Stage {
     holder.prepend(this.canvas);
     this.plates = new Plates(this.canvas);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6f8fc8, 1.55));
-    this.sun = new THREE.DirectionalLight(0xfff2de, 2.75);
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 4, 700);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd5dde1, 2.1));
+    this.sun = new THREE.DirectionalLight(0xffffff, 1.55);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.035;
-    this.sun.shadow.radius = 2.4;
+    this.sun.shadow.radius = 3;
+    this.sun.shadow.intensity = 0.5;
     this.scene.add(this.sun, this.sun.target);
-    this.cam = { x: 0, y: 0, z: 0, yaw: -24, pitch: 40, dist: 120, sx: 0, sy: 0 };
+    this.cam = { x: 0, y: 0, z: 0, yaw: 24, pitch: 34, dist: 200, sx: 0, sy: 0 };
     this.turn = { yaw: 0, pitch: 0 };
     this.pull = { yaw: 0, pitch: 0 };
     this.looking = "whole";
@@ -99,11 +104,11 @@ export class Stage {
   // ---- what to show -----------------------------------------------------------------------
 
   /**
-   * view: {day, me, words: {leak, here, maybe(percent), circle}, buildings: [{id, name, x, y, homes,
-   * kind, colour, arrives, dirty, clean, chance}], feeders, place, drain, circle}.
+   * view: {day, me, words: {leak, here, tank, maybe(percent), circle}, buildings: [{id, name, x, y,
+   * homes, kind, arrives, dirty, clean, chance, level}], feeders, place, drain, circle}.
    */
   show(view) {
-    const shape = JSON.stringify([view.buildings.map((b) => [b.id, b.x, b.y, b.homes, b.kind, b.colour, b.board]).sort(), Object.entries(view.feeders).map(([id, f]) => [id, f.from]).sort()]);
+    const shape = JSON.stringify([view.buildings.map((b) => [b.id, b.x, b.y, b.homes, b.kind]).sort(), Object.entries(view.feeders).map(([id, f]) => [id, f.from]).sort()]);
     const first = !this.shape;
     if (shape !== this.shape) {
       this.build(view);
@@ -136,8 +141,7 @@ export class Stage {
     this.town?.removeFromParent();
     this.town = new THREE.Group();
     this.scene.add(this.town);
-    const sites = view.buildings.map((b, i) => ({ ...b, colour: b.colour || SPARE_COLOURS[i % SPARE_COLOURS.length] }));
-    const plan = layTown(sites, view.feeders);
+    const plan = layTown(view.buildings, view.feeders);
     this.plan = plan;
     this.houses = new Map();
     const coat = painted();
@@ -150,17 +154,16 @@ export class Stage {
       ...plan.houses.map((h) => ({ points: [h.joint, front(h)], start: this.come[h.id] ?? 0, half: 0.5 })),
     ];
     this.earth = ground(plan, ways);
-    this.town.add(this.earth.group, trees(plan, this.earth.gapAt));
-    this.tower = tower(view.town, coat);
+    this.town.add(this.earth.group, surroundings(plan, this.earth.gapAt, coat));
+    this.tower = tower(coat);
     this.tower.group.position.set(tank.x, 0, tank.z);
     this.town.add(this.tower.group);
     for (const h of plan.houses) {
-      const site = sites.find((s) => s.id === h.id);
-      const made = house({ ...h, name: site.board || site.name }, plan.pane, coat);
+      const made = house(h, plan.pane, coat);
       this.town.add(made.group);
       this.houses.set(h.id, { ...h, ...made, front: front(h), panes: [], shown: [], flash: -1 });
     }
-    this.town.add(valves([tank.joint, ...plan.houses.map((h) => h.joint)], PIPE_Y), underShadow(plan));
+    this.town.add(joints([tank.joint, ...plan.houses.map((h) => h.joint)], PIPE_Y), underShadow(plan));
     this.pipes = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial());
     this.pipes.frustumCulled = false;
     this.pipes.castShadow = true;
@@ -170,7 +173,7 @@ export class Stage {
     const { left, right } = plan.edge;
     const corners = (x, z, w, d, y) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, k]) => new THREE.Vector3(x + (i * w) / 2, y, z + (k * d) / 2));
     this.hull = [
-      ...plan.block.flatMap((p) => [flat(p, 0), flat(p, -3.6)]), ...corners(tank.x, tank.z, 4.4, 4.4, 8.2),
+      ...plan.block.flatMap((p) => [flat(p, 0), flat(p, -BLOCK)]), ...corners(tank.x, tank.z, 4.4, 4.4, 8.2),
       ...plan.houses.flatMap((h) => corners(h.x, h.z, h.w, h.d, h.h + 1.4)),
     ];
     const wide = (right - left) / 2 + 2;
@@ -200,18 +203,14 @@ export class Stage {
       runs.push({ points: down(p.points), start: p.start, radius: 0.37, dirt: p === bad ? (t) => a + (b - a) * smooth(0.49, 0.6, t) : (t) => a + (b - a) * t });
     }
     for (const h of this.houses.values()) {
-      const top = h.top + 0.9;
+      const top = h.top + 0.76;
       const inlet = new THREE.Vector3(h.x + h.riser, top, h.z - 0.1);
       runs.push({
         points: rounded([flat(h.joint, PIPE_Y), flat(h.front, PIPE_Y), flat(h.front, top), inlet, inlet.clone().setY(top - 0.16)], 0.16),
         start: this.come[h.id] ?? 0, radius: 0.095, dirt: () => street(h.id),
       });
       h.panes = shuffledPanes(site[h.id], view.day);
-      h.drum.material.color.set(inTank(h.id) ? 0x8a5414 : 0x232b35);
-      gsap.killTweensOf(h.lid.position);
-      gsap.killTweensOf(h.lid.rotation);
-      h.lid.position.set(inTank(h.id) ? 0.5 : 0, inTank(h.id) ? 0.42 : 0.7, 0);
-      h.lid.rotation.z = inTank(h.id) ? 1.2 : 0;
+      h.drum.material.color.set(inTank(h.id) ? PAINT.dirty : PAINT.steel);
     }
     this.pipes.geometry.dispose();
     this.pipes.geometry = tubes(runs);
@@ -230,24 +229,19 @@ export class Stage {
     if (place.kind === "none") {
       return;
     }
-    const red = new THREE.MeshStandardMaterial({ color: PAINT.alarm, roughness: 0.35, emissive: PAINT.alarm, emissiveIntensity: 0.35 });
-    const pin = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.06, 0.12], [0.5, 1.15], [0.62, 1.5], [0.52, 1.9], [0.26, 2.12], [0, 2.18]].map(([x, y]) => new THREE.Vector2(x, y)), 28), red);
-    pin.castShadow = true;
-    this.pin = pin;
+    const red = new THREE.MeshBasicMaterial({ color: PAINT.alarm, toneMapped: false });
     if (place.kind === "tank") {
       const h = this.houses.get(place.before);
-      this.leak = { x: h.x + h.riser, y: h.top + 1.2, z: h.z - 0.1, spin: true };
+      this.leak = { x: h.x + h.riser, y: h.top + 0.75, z: h.z - 0.1, reach: 0.95 };
     } else if (bad) {
       const spot = halfway(bad.points);
-      this.leak = { ...spot, y: 0.7 };
-      const radius = 1.8;
-      const pit = this.earth.pit(spot, radius);
-      const works = dig(painted(), { heading: spot.heading, radius, drain: this.view.drain });
-      works.position.set(spot.x, 0, spot.z);
-      this.trouble.add(pit, works);
-      this.works = works;
+      this.leak = { ...spot, y: 0.02, reach: PIT + 0.3 };
+      this.trouble.add(this.earth.pit(spot, PIT));
       if (this.view.drain) {
-        this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshStandardMaterial({ color: 0x5b3208, roughness: 0.3 }), 5);
+        const drain = brokenDrain(painted(), { heading: spot.heading, radius: PIT });
+        drain.position.set(spot.x, 0, spot.z);
+        this.trouble.add(drain);
+        this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: PAINT.dirty, roughness: 0.6 }), 5);
         this.drops.frustumCulled = false;
         this.trouble.add(this.drops);
       }
@@ -255,41 +249,35 @@ export class Stage {
     if (!this.leak) {
       return;
     }
-    pin.position.set(this.leak.x, this.leak.y, this.leak.z);
-    const waves = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 } },
-      vertexShader: "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: /* glsl */ `uniform float uTime; varying vec2 vAt;
-        void main() {
-          float r = length(vAt); float a = 0.0;
-          for (int i = 0; i < 2; i++) { float t = fract(uTime * 0.42 + float(i) * 0.5); float at = mix(1.7, 4.3, t); a += smoothstep(0.20, 0.0, abs(r - at)) * (1.0 - t); }
-          gl_FragColor = vec4(0.90, 0.16, 0.08, a * 0.85);
-          #include <colorspace_fragment>
-        }`,
-    }));
-    waves.position.set(this.leak.x, place.kind === "tank" ? this.leak.y - 0.55 : 0.07, this.leak.z);
-    this.waves = waves;
-    this.trouble.add(pin, waves);
-    // The other pipe it could be: a dotted line along the street, on top of the ground.
+    // One thin ring around the place, and a second that opens slowly, so the eye finds it.
+    const { reach } = this.leak;
+    const ring = (thick, paint) => new THREE.Mesh(new THREE.TorusGeometry(reach, thick, 8, 72).rotateX(Math.PI / 2), paint);
+    this.mark = new THREE.Group();
+    this.wave = ring(0.05, red.clone());
+    this.wave.material.transparent = true;
+    this.mark.add(ring(0.075, red), this.wave);
+    this.mark.position.set(this.leak.x, this.leak.y + 0.06, this.leak.z);
+    this.trouble.add(this.mark);
+    // The other pipe it could be: a dashed line along the street, on top of the ground.
     const other = place.kind === "pipe" ? place.roads.filter((r) => r.from !== bad?.from && r.chance >= 0.15 && r.from !== "main")[0] : null;
     if (other && this.houses.has(other.from)) {
       const path = route(this.houses.get(other.from).joint, this.houses.get(place.before).joint, this.plan.houses);
       const long = measure(path);
-      const n = Math.floor(long.at(-1) / 0.78);
-      const dots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 18), red, n);
+      const n = Math.floor(long.at(-1) / DASH);
+      const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(DASH * 0.58, 0.04, 0.17), red, n);
       for (let i = 0; i < n; i += 1) {
-        const p = path[long.findIndex((d) => d >= (i + 0.5) * 0.78)];
-        dots.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0.05, p.z));
+        const k = Math.max(1, long.findIndex((d) => d >= (i + 0.5) * DASH));
+        const turn = Math.atan2(path[k - 1].z - path[k].z, path[k].x - path[k - 1].x);
+        dashes.setMatrixAt(i, new THREE.Matrix4().makeRotationY(turn).setPosition(path[k].x, 0.05, path[k].z));
       }
-      dots.receiveShadow = true;
-      this.maybe = { dots, middle: halfway(path), chance: other.chance };
-      this.trouble.add(dots);
+      this.maybe = { middle: halfway(path), chance: other.chance };
+      this.trouble.add(dashes);
     }
   }
 
   // ---- things that happen --------------------------------------------------------------------
 
-  /** The first look: buildings stand up in the order their websites answered. */
+  /** The first look: the buildings, then the streets cut open, then the water. */
   open() {
     if (this.still) {
       this.finish();
@@ -305,17 +293,11 @@ export class Stage {
     this.trouble.visible = false;
     this.troubleShown = false;
     const story = gsap.timeline();
-    story.from(this.town.position, { y: -9, duration: 1.1, ease: "power3.out" }, 0);
-    story.from(this.tower.group.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.9, ease: "back.out(1.5)" }, 0.25);
     list.forEach((h, i) => {
-      story.fromTo(h.group.scale, { x: 0.7, y: 0.001, z: 0.7 }, { x: 1, y: 1, z: 1, duration: 0.85, ease: "back.out(1.7)" }, 0.35 + i * 0.11);
-      if (h.id !== this.view.me) {
-        story.call(() => this.ask(h.id), null, 1.5 + i * 0.1);
-      }
+      story.fromTo(h.group.scale, { y: 0.001 }, { y: 1, duration: 0.9, ease: "power2.out" }, 0.1 + i * 0.07);
     });
-    story.to(water, { open: this.plan.far + 5, duration: 2.1, ease: "power1.inOut" }, 2.5);
-    this.story1 = story;
-    story.call(() => this.run(3.2), null, 2.9);
+    story.to(water, { open: this.plan.far + 5, duration: 1.9, ease: "power1.inOut" }, 0.7);
+    story.call(() => this.run(3.2), null, 1.3);
   }
 
   /** Let the morning water in from the tank. Windows change when it reaches them. */
@@ -342,11 +324,7 @@ export class Stage {
     }
     this.troubleShown = true;
     this.trouble.visible = true;
-    gsap.fromTo(this.water, { pit: 0 }, { pit: 1, duration: 0.7, ease: "back.out(1.4)" });
-    gsap.fromTo(this.pin.scale, { x: 0.01, y: 0.01, z: 0.01 }, { x: 1, y: 1, z: 1, duration: 0.7, ease: "back.out(2.4)", delay: 0.15 });
-    if (this.works) {
-      gsap.fromTo(this.works.scale, { x: 0.6, y: 0.01, z: 0.6 }, { x: 1, y: 1, z: 1, duration: 0.6, ease: "back.out(1.5)" });
-    }
+    gsap.fromTo(this.water, { pit: 0 }, { pit: 1, duration: 0.8, ease: "power2.out" });
     this.writePlates();
   }
 
@@ -357,7 +335,7 @@ export class Stage {
     this.stir();
   }
 
-  /** One building's website asks another: light goes there and comes back. */
+  /** One building's website asks another: a line goes there, and the answer comes back on it. */
   ask(to, from = this.view?.me) {
     const [a, b] = [this.houses?.get(from), this.houses?.get(to)];
     if (!a || !b || a === b || this.still) {
@@ -373,23 +351,22 @@ export class Stage {
         void main() {
           float back = step(1.0, uAt); float head = back > 0.5 ? 2.0 - uAt : uAt;
           float drawn = back > 0.5 ? 1.0 : step(vUv.x, uAt);
-          float light = exp(-pow((vUv.x - head) * 15.0, 2.0));
-          vec3 colour = mix(vec3(1.0), back > 0.5 ? vec3(1.0, 0.86, 0.22) : vec3(0.55, 0.92, 1.0), light);
-          gl_FragColor = vec4(colour, drawn * (0.42 + light * 0.58) * uFade);
+          float light = exp(-pow((vUv.x - head) * 13.0, 2.0));
+          vec3 colour = mix(vec3(0.09, 0.22, 0.29), vec3(0.14, 0.40, 0.60), back);
+          gl_FragColor = vec4(colour, drawn * (0.34 + light * 0.66) * uFade);
           #include <colorspace_fragment>
         }`,
     });
-    const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(start, middle, end), 44, 0.085, 8), material);
+    const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(start, middle, end), 44, 0.06, 8), material);
     arc.renderOrder = 3;
     this.town.add(arc);
     this.arcs.add(arc);
     gsap.timeline({ onComplete: () => { arc.removeFromParent(); arc.geometry.dispose(); material.dispose(); this.arcs.delete(arc); } })
       .to(material.uniforms.uAt, { value: 2, duration: 1.9, ease: "sine.inOut" })
       .to(material.uniforms.uFade, { value: 0, duration: 0.5 }, "-=0.1");
-    gsap.to(b.group.scale, { y: 1.05, duration: 0.16, delay: 0.9, yoyo: true, repeat: 1 });
   }
 
-  /** The message reaches every home: a wave of light up the building's windows. */
+  /** The message reaches every home: the windows darken once, floor by floor. */
   ping(id = this.view?.me) {
     const h = this.houses?.get(id);
     if (h && !this.still) {
@@ -413,10 +390,14 @@ export class Stage {
     }
     const radius = circle.metres / METRES;
     const mesh = new THREE.Group();
-    const paint = (opacity) => new THREE.MeshBasicMaterial({ color: PAINT.alarm, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 96).rotateX(-Math.PI / 2), paint(0.26));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.16, 10, 128).rotateX(Math.PI / 2), paint(1));
-    mesh.add(disc, rim);
+    const paint = (opacity) => new THREE.MeshBasicMaterial({ color: PAINT.ink, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    mesh.add(new THREE.Mesh(new THREE.CircleGeometry(radius, 96).rotateX(-Math.PI / 2), paint(0.12)));
+    const dash = new THREE.TorusGeometry(radius, 0.09, 8, 6, (Math.PI / 60) * 0.62).rotateX(Math.PI / 2);
+    const rim = new THREE.InstancedMesh(dash, paint(1), 120);
+    for (let i = 0; i < 120; i += 1) {
+      rim.setMatrixAt(i, new THREE.Matrix4().makeRotationY((i / 60) * Math.PI));
+    }
+    mesh.add(rim);
     mesh.position.set(h.x, 0.12, h.z);
     this.town.add(mesh);
     this.ring = { id, mesh, radius, x: h.x, z: h.z };
@@ -520,7 +501,7 @@ export class Stage {
     this.water.pit = 0;
     this.water.front = FAR_BEHIND;
     const free = freeSpace(this.holder);
-    const zoom = free.w < 520 ? 1.25 : 1;
+    const zoom = (free.w < 520 ? 1.25 : 1) * FURTHER;
     const soft = { x: this.plan.tank.x, z: this.plan.tank.z };
     const leakAt = this.view.place.kind === "pipe" && this.leak ? along[points.findIndex((p) => Math.hypot(p.x - this.leak.x, p.z - this.leak.z) < 0.4)] ?? null : null;
     const ride = () => {
@@ -546,12 +527,13 @@ export class Stage {
 
   writePlates() {
     const { leak, maybe, ring } = this;
-    const spots = Object.fromEntries([...this.houses.values()].map((h) => [h.id, { x: h.x, y: h.top + 1.25, z: h.z }]));
+    const spots = Object.fromEntries([...this.houses.values()].map((h) => [h.id, { x: h.x, y: h.top + 0.3, z: h.z }]));
     if (this.troubleShown) {
-      spots.leak = leak && { x: leak.x, y: leak.y + 2.5, z: leak.z };
-      spots.maybe = maybe && { x: maybe.middle.x, y: 0.5, z: maybe.middle.z };
+      spots.leak = leak && { x: leak.x, y: leak.y, z: leak.z };
+      spots.maybe = maybe && { x: maybe.middle.x, y: 0.05, z: maybe.middle.z };
     }
-    spots.ring = ring && { x: ring.x, y: 0.4, z: ring.z + ring.radius };
+    spots.tank = { x: this.plan.tank.x, y: this.tower.top, z: this.plan.tank.z };
+    spots.ring = ring && { x: ring.x, y: 0.1, z: ring.z + ring.radius };
     this.plates.write(this.view, spots, maybe?.chance);
   }
 
@@ -658,8 +640,7 @@ export class Stage {
     this.time += Math.min(gone, 0.05);
     const box = this.canvas.parentElement.getBoundingClientRect();
     if (!this.sized && box.width) {
-      const small = box.width < 700;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 2 : 1.75) * this.sharp);
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * this.sharp);
       this.renderer.setSize(box.width, box.height, false);
       this.camera.aspect = box.width / box.height;
       this.sized = true;
@@ -667,8 +648,7 @@ export class Stage {
     this.turn.yaw += (this.pull.yaw - this.turn.yaw) * (this.still ? 1 : 0.12);
     this.turn.pitch += (this.pull.pitch - this.turn.pitch) * (this.still ? 1 : 0.12);
     const { cam, camera, water } = this;
-    const sway = this.still ? 0 : Math.sin(this.time * 0.23) * 1.6;
-    const [yaw, pitch] = [radians(cam.yaw + this.turn.yaw + sway), radians(cam.pitch + this.turn.pitch)];
+    const [yaw, pitch] = [radians(cam.yaw + this.turn.yaw), radians(cam.pitch + this.turn.pitch)];
     camera.position.set(cam.x + Math.sin(yaw) * Math.cos(pitch) * cam.dist, cam.y + Math.sin(pitch) * cam.dist, cam.z + Math.cos(yaw) * Math.cos(pitch) * cam.dist);
     camera.lookAt(cam.x, cam.y, cam.z);
     camera.setViewOffset(box.width, box.height, box.width / 2 - cam.sx, box.height / 2 - cam.sy, box.width, box.height);
@@ -677,13 +657,13 @@ export class Stage {
     this.pipes.material.uniforms.uFront.value = water.front;
     this.earth.uniforms.uOpen.value = water.open;
     if (this.leak && this.view.place.kind === "pipe") {
-      this.earth.uniforms.uPit.value.set(this.leak.x, this.leak.z, 1.8 * Math.max(0, water.pit) * (this.troubleShown ? 1 : 0));
+      this.earth.uniforms.uPit.value.set(this.leak.x, this.leak.z, PIT * water.pit * (this.troubleShown ? 1 : 0));
     }
     this.light();
     if (this.trouble.visible && this.leak) {
-      this.pin.position.y = this.leak.y + Math.sin(this.time * 2.4) * 0.16;
-      this.pin.rotation.y = this.time;
-      this.waves.material.uniforms.uTime.value = this.time;
+      const open = this.still ? 0 : (this.time * 0.36) % 1;
+      this.wave.scale.setScalar(1 + open * 0.9);
+      this.wave.material.opacity = 0.6 * (1 - open) ** 1.6;
       if (this.drops) {
         const at = new THREE.Matrix4();
         for (let i = 0; i < 5; i += 1) {
@@ -717,7 +697,7 @@ export class Stage {
         const want = flash ? "flash" : state;
         if (h.shown[i] !== want) {
           h.shown[i] = want;
-          h.windows.setColorAt(i, colour.set(flash ? 0xffffff : PAINT[state]));
+          h.windows.setColorAt(i, colour.set(flash ? PAINT.ink : PAINT[state]));
           changed = true;
         }
       });

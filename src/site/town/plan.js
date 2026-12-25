@@ -195,21 +195,21 @@ export function onBlock(block, x, z, room = 0) {
   });
 }
 
-/** Places for trees, wherever there is room. `gapAt` gives the distance to the nearest pipe. */
-export function treeSpots(plan, gapAt) {
+/** Places for the other houses of the area, wherever there is room. `gapAt` gives the distance to
+ *  the nearest pipe. They are low, and never stand in front of a building that takes part. */
+export function otherHouses(plan, gapAt) {
   const random = seeded(31);
   const spots = [];
   const { left, right, back, front } = plan.edge;
-  for (let i = 0; i < 2600 && spots.length < 84; i += 1) {
-    const x = left + 1 + random() * (right - left - 2);
-    const z = back + 1 + random() * (front - back - 2);
-    const tall = random() < 0.34;
-    const size = 0.62 + random() * 0.5;
-    const clear = plan.houses.every((h) => Math.abs(x - h.x) > h.w / 2 + 1 + (h.kind === "school" ? 3.8 : 0) || Math.abs(z - h.z) > h.d / 2 + 1);
-    const seen = plan.houses.every((h) => Math.abs(x - h.x) > h.w / 2 + 0.4 || z < h.z || z > h.z + 6);
-    const apart = spots.every((s) => Math.hypot(s.x - x, s.z - z) > 0.95 * (s.size + size));
-    if (onBlock(plan.block, x, z, 1.1) && clear && seen && apart && gapAt(x, z) > 2.45 && Math.hypot(x - plan.tank.x, z - plan.tank.z) > 2.9) {
-      spots.push({ x, z, tall, size, turn: random() * 6 });
+  const overlap = (a, b, room) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + room && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + room;
+  for (let i = 0; i < 2600 && spots.length < 60; i += 1) {
+    const spot = { x: left + 1 + random() * (right - left - 2), z: back + 1 + random() * (front - back - 2), w: 1 + random() * 1.3, d: 0.9 + random() * 0.9, h: 0.3 + random() * 0.75 };
+    const { x, z, w, d } = spot;
+    const reach = Math.hypot(w, d) / 2;
+    const seen = plan.houses.every((h) => Math.abs(x - h.x) > (h.w + w) / 2 + 0.5 || z < h.z - h.d / 2 - 1.4 || z > h.z + 6);
+    if (onBlock(plan.block, x, z, reach + 0.3) && seen && plan.houses.every((h) => !overlap(spot, h, 1.1)) && spots.every((s) => !overlap(spot, s, 0.35))
+      && [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].every(([i2, k]) => gapAt(x + (i2 * w) / 2, z + (k * d) / 2) > 2.1) && Math.hypot(x - plan.tank.x, z - plan.tank.z) > 2.6 + reach) {
+      spots.push(spot);
     }
   }
   return spots;

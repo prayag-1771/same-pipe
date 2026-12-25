@@ -1,15 +1,16 @@
 // The same town as a light drawing, for computers that cannot draw 3D fast enough. It takes the
 // same views and answers the same calls as the 3D stage, and it only works when something changes.
 import { shuffledPanes } from "../panes.js";
-import { PAINT, SPARE_COLOURS, mix } from "./paint.js";
-import { BASE, METRES, halfway, layTown, measure, route, streetDirt, treeSpots } from "./plan.js";
+import { PAINT, css, mix } from "./paint.js";
+import { BASE, METRES, halfway, layTown, measure, otherHouses, route, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 
-const DEPTH = 3.6;
+const DEPTH = 2.5;
 /** How far a shadow falls along the ground for each unit of height. */
-const SHADOW = { x: 0.5, z: -0.64 };
-const css = (colour) => mix(colour, colour, 0);
-const shade = (colour, t = 0.3) => mix(colour, 0x0a2452, t);
+const SHADOW = { x: 0.42, z: -0.5 };
+/** The side of a white thing that faces away from the light, and thin drawn lines. */
+const SIDE = "#dbe2e6";
+const EDGE = { fill: "none", stroke: css(PAINT.edge), "stroke-width": 0.05, "stroke-linejoin": "round" };
 
 function el(name, attributes = {}, ...children) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -65,7 +66,7 @@ export class Drawing {
     this.at = (x, y, z) => ({ x: x * c - z * s, y: (x * s + z * c) * this.flatten - y * this.stand });
     const near = (p) => p.x * s + p.z * c;
 
-    const plan = layTown(view.buildings.map((b, i) => ({ ...b, colour: b.colour || SPARE_COLOURS[i % SPARE_COLOURS.length] })), view.feeders);
+    const plan = layTown(view.buildings, view.feeders);
     this.plan = plan;
     this.houses = new Map(plan.houses.map((h) => {
       const front = { x: h.x + (h.across % 2 ? plan.pane.wide / 2 : 0), z: h.z + h.d / 2 + 0.13 };
@@ -77,9 +78,9 @@ export class Drawing {
     this.leak = null;
     if (place.kind === "tank" && this.houses.has(place.before)) {
       const h = this.houses.get(place.before);
-      this.leak = { x: h.front.x, y: h.top + 0.75, z: h.z - 0.1 };
+      this.leak = { x: h.front.x, y: h.top + 0.75, z: h.z - 0.1, reach: 0.95 };
     } else if (bad) {
-      this.leak = { ...halfway(bad.points), y: 0.1 };
+      this.leak = { ...halfway(bad.points), y: 0.05, reach: 2.1 };
     }
     const other = bad && place.roads.find((r) => r.from !== bad.from && r.chance >= 0.15 && this.houses.has(r.from));
     this.maybe = other ? { chance: other.chance, points: route(this.houses.get(other.from).joint, this.houses.get(place.before).joint, plan.houses) } : null;
@@ -88,7 +89,7 @@ export class Drawing {
 
     const standing = [
       ...[...this.houses.values()].map((h) => ({ near: near(h), node: this.house(h) })),
-      ...this.trees().map((t) => ({ near: near(t), node: this.tree(t) })),
+      ...this.others().map((o) => ({ near: near(o), node: this.block(o) })),
       { near: near(plan.tank), node: this.tower() },
     ].sort((a, b) => a.near - b.near).map((thing) => thing.node);
     this.whole.replaceChildren(this.ground(), this.streets(bad), this.circle(), this.otherWay(), el("g", {}, ...standing), this.trouble(), this.arcs);
@@ -126,18 +127,18 @@ export class Drawing {
     const cliffs = block.map((a, i) => ({ a, b: block[(i + 1) % block.length] }))
       .filter(({ a, b }) => (b.z - a.z) * this.lean / this.flatten - (b.x - a.x) * this.along > 0)
       .flatMap(({ a, b }) => {
-        const dark = Math.max(0, (b.z - a.z) / Math.hypot(b.x - a.x, b.z - a.z)) * 0.4;
-        const band = (high, low, colour) => this.face([[a.x, high, a.z], [b.x, high, b.z], [b.x, low, b.z], [a.x, low, a.z]], shade(colour, dark));
-        return [band(0, -0.4, 0xc99a68), band(-0.4, -1.7, 0xa9502c), band(-1.7, -2.9, 0x8f3d20), band(-2.9, -DEPTH, 0x732d16)];
+        const dark = Math.max(0, (b.z - a.z) / Math.hypot(b.x - a.x, b.z - a.z)) * 0.25;
+        const band = (high, low, colour) => this.face([[a.x, high, a.z], [b.x, high, b.z], [b.x, low, b.z], [a.x, low, a.z]], mix(colour, PAINT.edge, dark));
+        return [band(0, -0.14, 0xa9b5bc), band(-0.14, -0.45, 0xd5dcdf), band(-0.45, -DEPTH, 0xbcc6cb)];
       });
-    const plots = houses.map((h) => this.face([[h.x - h.w / 2 - 1.1, 0, h.z - h.d / 2 - 0.9], [h.x + h.w / 2 + 1.1, 0, h.z - h.d / 2 - 0.9], [h.x + h.w / 2 + 1.1, 0, h.joint.z], [h.x - h.w / 2 - 1.1, 0, h.joint.z]], "#dde4e9"));
+    const plots = houses.map((h) => this.face([[h.x - h.w / 2 - 0.9, 0, h.z - h.d / 2 - 0.9], [h.x + h.w / 2 + 0.9, 0, h.z - h.d / 2 - 0.9], [h.x + h.w / 2 + 0.9, 0, h.joint.z], [h.x - h.w / 2 - 0.9, 0, h.joint.z]], css(PAINT.plot)));
     const shadows = [...this.houses.values()].map((h) => {
       const [l, r, f, b, dx, dz] = [h.x - h.w / 2, h.x + h.w / 2, h.z + h.d / 2, h.z - h.d / 2, SHADOW.x * h.top, SHADOW.z * h.top];
-      return this.face([[l, 0, f], [r, 0, f], [r + dx, 0, f + dz], [r + dx, 0, b + dz], [l + dx, 0, b + dz], [l, 0, b]], "rgba(12, 34, 74, .2)");
+      return this.face([[l, 0, f], [r, 0, f], [r + dx, 0, f + dz], [r + dx, 0, b + dz], [l + dx, 0, b + dz], [l, 0, b]], "rgba(23, 56, 74, .1)");
     });
     const round = this.at(tank.x, 0, tank.z);
-    return el("g", {}, ...cliffs, this.face(block.map((p) => [p.x, 0, p.z]), "#b3cfa9"),
-      ...plots, el("ellipse", { cx: round.x, cy: round.y, rx: 3, ry: 3 * this.flatten, fill: "#dde4e9" }), ...shadows);
+    return el("g", {}, ...cliffs, el("path", { d: this.path(block.map((p) => [p.x, 0, p.z])), fill: css(PAINT.ground), stroke: css(PAINT.edge), "stroke-width": 0.05 }),
+      ...plots, el("ellipse", { cx: round.x, cy: round.y, rx: 2.6, ry: 2.6 * this.flatten, fill: css(PAINT.plot) }), ...shadows);
   }
 
   streets(bad) {
@@ -154,9 +155,9 @@ export class Drawing {
     const spot = bad && this.at(this.leak.x, 0, this.leak.z);
     const across = bad && this.leak.heading + Math.PI / 2;
     const drain = bad && this.view.drain && this.line([-1.9, 1.9].map((d) => ({ x: this.leak.x + 0.9 + Math.cos(across) * d, z: this.leak.z + Math.sin(across) * d })));
-    return el("g", {}, stroke(ways, "#e4e9ed", 4.3), stroke(ways, "#85909d", 3.5), stroke(ways, "#7c3318", 1.9),
-      bad && el("ellipse", { cx: spot.x, cy: spot.y, rx: 2, ry: 2 * this.flatten, fill: "#5f2511" }),
-      drain && stroke(drain, "#8b94a0", 0.95), drain && stroke(drain, "#5b3208", 0.4),
+    return el("g", {}, stroke(ways, "#b7c2c8", 3.72), stroke(ways, css(PAINT.street), 3.6), stroke(ways, css(PAINT.floor), 1.9),
+      bad && el("ellipse", { cx: spot.x, cy: spot.y, rx: 1.85, ry: 1.85 * this.flatten, fill: css(PAINT.floor) }),
+      drain && stroke(drain, css(PAINT.drain), 0.6),
       stroke(this.line([{ x: tank.x, z: tank.z }, tank.joint]), css(PAINT.clean), 0.78), ...water,
       el("path", { d: pipes.map((p) => this.line(p.points)).join(""), class: "way run" }));
   }
@@ -165,40 +166,31 @@ export class Drawing {
     const { x, z, w, d, across, top } = h;
     const { pane } = this.plan;
     const site = this.view.buildings.find((b) => b.id === h.id);
-    const own = Number.parseInt(h.colour.slice(1), 16);
-    const [l, r, f, b, rim] = [x - w / 2, x + w / 2, z + d / 2, z - d / 2, top + 0.5];
+    const [l, r, f, b, rim] = [x - w / 2, x + w / 2, z + d / 2, z - d / 2, top + 0.34];
     const front = (x0, x1, y0, y1, out = 0) => [[x0, y0, f + out], [x1, y0, f + out], [x1, y1, f + out], [x0, y1, f + out]];
     const side = (z0, z1, y0, y1, at = r) => [[at, y0, z0], [at, y0, z1], [at, y1, z1], [at, y1, z0]];
     const flat = (x0, x1, z0, z1, y) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]];
     const glass = { quiet: "", clean: "", dirty: "" };
-    let frames = "";
     shuffledPanes(site, this.view.day).forEach((state, i) => {
-      const [cx, cy] = [x + ((i % across) - (across - 1) / 2) * pane.wide, BASE + Math.floor(i / across) * pane.tall + 0.46];
-      frames += this.path(front(cx - 0.26, cx + 0.26, cy - 0.32, cy + 0.31));
-      glass[state] += this.path(front(cx - 0.2, cx + 0.2, cy - 0.25, cy + 0.25));
+      const [cx, cy] = [x + ((i % across) - (across - 1) / 2) * pane.wide, BASE + Math.floor(i / across) * pane.tall + 0.44];
+      glass[state] += this.path(front(cx - 0.21, cx + 0.21, cy - 0.26, cy + 0.26));
     });
     let floors = "";
-    for (let i = 1; i <= h.floors; i += 1) {
+    for (let i = 0; i <= h.floors; i += 1) {
       floors += this.path([[l, BASE + i * pane.tall, f], [r, BASE + i * pane.tall, f], [r, BASE + i * pane.tall, b]], false);
     }
     const inTank = this.view.place.kind === "tank" && this.view.place.before === h.id;
-    const stairs = { x: x - w * 0.31, z: z - d * 0.2 };
-    const [sl, sr, sf, sb] = [stairs.x - 0.55, stairs.x + 0.55, stairs.z + 0.47, stairs.z - 0.47];
-    const wide = Math.max(w * 0.96, 3.4);
-    const word = this.at(x, top + 0.14, f + 0.33);
-    const letters = Math.min(0.46, (wide * 0.92) / (site.board.length * 0.5));
-    const rise = this.path([[h.joint.x, 0, h.joint.z], [h.front.x, 0, h.front.z], [h.front.x, rim + 0.4, h.front.z], [h.front.x, rim + 0.4, z - 0.1], [h.front.x, top + 0.7, z - 0.1]], false);
+    const [sl, sr, sf, sb] = [x - w * 0.31 - 0.55, x - w * 0.31 + 0.55, z - d * 0.2 + 0.47, z - d * 0.2 - 0.47];
+    const rise = this.path([[h.joint.x, 0, h.joint.z], [h.front.x, 0, h.front.z], [h.front.x, rim + 0.4, h.front.z], [h.front.x, rim + 0.4, z - 0.1], [h.front.x, top + 0.6, z - 0.1]], false);
+    const edges = [front(l, r, 0, rim), side(f, b, 0, rim), flat(l, r, b, f, rim), flat(l + 0.12, r - 0.12, b + 0.12, f - 0.12, rim)].map((spots) => this.path(spots)).join("");
     return el("g", { "data-id": h.id },
-      this.face(side(f, b, 0, rim), "#aebccd"), this.face(side(z - d * 0.05, z - d * 0.31, BASE, rim), shade(own, 0.25)), this.face(side(f, b, 0, BASE), shade(own, 0.25)),
-      this.face(front(l, r, 0, rim), css(PAINT.wall)), this.face(front(l, r, 0, BASE), h.colour),
-      el("path", { d: floors, class: "way", stroke: "#cdd6df", "stroke-width": 0.07 }),
-      el("path", { d: frames, fill: css(PAINT.dark) }), ...Object.entries(glass).filter(([, d2]) => d2).map(([state, d2]) => el("path", { d: d2, fill: css(PAINT[state]), class: "glass" })),
-      this.face(flat(l, r, b, f, rim), "#f4f7f9"), this.face(flat(l + 0.16, r - 0.16, b + 0.16, f - 0.16, rim), "#c3cdd8"),
-      this.face(front(sl, sr, top, top + 0.75, sf - f), css(PAINT.wall)), this.face(side(sf, sb, top, top + 0.75, sr), "#aebccd"), this.face(flat(sl - 0.07, sr + 0.07, sb - 0.07, sf + 0.07, top + 0.78), h.colour),
-      this.drum(h.front.x, top + 0.06, z - 0.1, 0.44, 0.62, inTank ? "#8a5414" : "#232b35", inTank ? "#a9702d" : "#3b4754"),
-      el("path", { d: rise, class: "way", stroke: mix(PAINT.clean, PAINT.dirty, this.street(h.id)), "stroke-width": 0.2 }),
-      this.face(front(x - wide / 2 - 0.06, x + wide / 2 + 0.06, top - 0.04, top + 0.64, 0.3), "#ffffff"), this.face(front(x - wide / 2, x + wide / 2, top + 0.02, top + 0.58, 0.33), h.colour),
-      el("text", { transform: `matrix(${this.along.toFixed(4)} ${this.lean.toFixed(4)} 0 ${this.stand.toFixed(4)} ${word.x.toFixed(2)} ${word.y.toFixed(2)})`, "font-size": letters.toFixed(2) }, site.board));
+      this.face(side(f, b, 0, rim), SIDE), this.face(front(l, r, 0, rim), css(PAINT.wall)), this.face(flat(l, r, b, f, rim), css(PAINT.wall)), this.face(flat(l + 0.12, r - 0.12, b + 0.12, f - 0.12, rim), css(PAINT.slab)),
+      el("path", { d: floors, class: "way", stroke: css(PAINT.faint), "stroke-width": 0.05 }),
+      ...Object.entries(glass).filter(([, panes]) => panes).map(([state, panes]) => el("path", { d: panes, fill: css(PAINT[state]), class: "glass" })), el("path", { d: edges, ...EDGE }),
+      this.face(front(sl, sr, top, top + 0.66, sf - f), css(PAINT.wall)), this.face(side(sf, sb, top, top + 0.66, sr), SIDE), this.face(flat(sl, sr, sb, sf, top + 0.66), css(PAINT.wall)),
+      el("path", { d: this.path(front(sl, sr, top, top + 0.66, sf - f)) + this.path(side(sf, sb, top, top + 0.66, sr)) + this.path(flat(sl, sr, sb, sf, top + 0.66)), ...EDGE }),
+      this.drum(h.front.x, top + 0.06, z - 0.1, 0.42, 0.56, css(inTank ? PAINT.dirty : PAINT.steel), css(PAINT.slab)),
+      el("path", { d: rise, class: "way", stroke: mix(PAINT.clean, PAINT.dirty, this.street(h.id)), "stroke-width": 0.18 }));
   }
 
   tower() {
@@ -212,34 +204,29 @@ export class Drawing {
       return this.path([[foot[0], 0, foot[1]], [foot[0], high, foot[1]]], false);
     }).join("");
     const bowl = `M${spot.x - 2.05} ${y(high + 0.75)}L${spot.x - 1.3} ${y(high - 0.1)}A1.3 ${1.3 * this.flatten} 0 0 0 ${spot.x + 1.3} ${y(high - 0.1)}L${spot.x + 2.05} ${y(high + 0.75)}Z`;
-    return el("g", {}, el("ellipse", { cx: spot.x + 1.5, cy: spot.y - 0.9, rx: 2.4, ry: 1.3, fill: "rgba(12, 34, 74, .2)" }),
-      el("path", { d: `M${spot.x} ${y(high - 0.1)}V${spot.y}`, class: "way", stroke: css(PAINT.clean), "stroke-width": 0.56 }),
-      el("path", { d: legs, class: "way", stroke: "#eef3f7", "stroke-width": 0.24 }), ...[1.6, 3.4].map((up) => round(1.25, up, { fill: "none", stroke: "#d5dfe8", "stroke-width": 0.18 })),
-      el("path", { d: bowl, fill: "#d9e3ec" }), this.drum(tank.x, high + 0.75, tank.z, 2.05, 1.2, css(PAINT.band), "#f7fafc"),
-      round(2.16, high + 2.02, { fill: "#e9f0f5" }), round(1.5, high + 2.4, { fill: "#f7fafc" }), round(0.7, high + 2.6, { fill: "#ffffff" }), this.drum(tank.x, high + 2.62, tank.z, 0.22, 0.26, css(PAINT.band), "#4b86dc"),
-      el("text", { x: spot.x, y: y(high + 1.16) + 2.05 * this.flatten, "font-size": 0.68 }, this.view.town.toUpperCase()));
+    const line = { stroke: css(PAINT.edge), "stroke-width": 0.05 };
+    return el("g", {}, el("path", { d: `M${spot.x} ${y(high - 0.1)}V${spot.y}`, class: "way", stroke: css(PAINT.clean), "stroke-width": 0.5 }),
+      el("path", { d: legs, class: "way", stroke: css(PAINT.faint), "stroke-width": 0.2 }), ...[1.6, 3.4].map((up) => round(1.25, up, { fill: "none", stroke: css(PAINT.faint), "stroke-width": 0.13 })),
+      el("path", { d: bowl, fill: SIDE, ...line }), this.drum(tank.x, high + 0.75, tank.z, 2.05, 1.2, css(PAINT.wall), css(PAINT.wall)),
+      round(2.05, high + 1.95, { fill: css(PAINT.wall), ...line }), round(0.7, high + 2.45, { fill: css(PAINT.wall), ...line }));
   }
 
-  /** Where the trees stand. Worked out again only when a street or a building has moved. */
-  trees() {
+  /** The low houses around. Worked out again only when a street or a building has moved. */
+  others() {
     const { houses, pipes, tank } = this.plan;
     const shape = JSON.stringify([houses.map((h) => [h.x, h.z, h.w]), pipes.map((p) => [p.id, p.from])]);
-    if (shape !== this.grown) {
-      this.grown = shape;
+    if (shape !== this.known) {
+      this.known = shape;
       const near = [tank, tank.joint, ...pipes.flatMap((p) => p.points), ...houses.flatMap((h) => [h.joint, { x: h.x, z: h.z + h.d / 2 + 1 }])];
-      this.woods = treeSpots(this.plan, (x, z) => near.reduce((least, p) => Math.min(least, Math.hypot(p.x - x, p.z - z)), 99));
+      this.around = otherHouses(this.plan, (x, z) => near.reduce((least, p) => Math.min(least, Math.hypot(p.x - x, p.z - z)), 99));
     }
-    return this.woods;
+    return this.around;
   }
 
-  tree({ x, z, tall, size, turn }) {
-    const foot = this.at(x, 0, z);
-    const middle = this.at(x, tall ? 0.4 + size * 1.7 : 0.5 + size * 0.8, z);
-    const [rx, ry] = tall ? [size * 0.52, size * 1.62] : [size * 0.9, size * 0.86];
-    const leaf = PAINT.leaf[Math.floor(turn * 7) % 3];
-    return el("g", {}, el("ellipse", { cx: foot.x + size * 0.5, cy: foot.y - size * 0.2, rx: size, ry: size * 0.5, fill: "rgba(12, 34, 74, .2)" }),
-      el("path", { d: `M${foot.x} ${foot.y}L${middle.x} ${middle.y}`, class: "way", stroke: css(PAINT.trunk), "stroke-width": 0.16 }),
-      el("ellipse", { cx: middle.x, cy: middle.y, rx, ry, fill: css(leaf) }), el("ellipse", { cx: middle.x - rx * 0.26, cy: middle.y - ry * 0.28, rx: rx * 0.6, ry: ry * 0.6, fill: "rgba(170, 230, 160, .28)" }));
+  block({ x, z, w, d, h }) {
+    const [l, r, f, b] = [x - w / 2, x + w / 2, z + d / 2, z - d / 2];
+    const faces = [[[r, 0, f], [r, 0, b], [r, h, b], [r, h, f]], [[l, 0, f], [r, 0, f], [r, h, f], [l, h, f]], [[l, h, b], [r, h, b], [r, h, f], [l, h, f]]];
+    return el("g", {}, ...faces.map((spots, i) => el("path", { d: this.path(spots), fill: i ? css(PAINT.context) : SIDE, stroke: css(PAINT.faint), "stroke-width": 0.04 })));
   }
 
   circle() {
@@ -251,9 +238,9 @@ export class Drawing {
     return el("ellipse", { cx: spot.x, cy: spot.y, rx: radius, ry: radius * this.flatten, class: "circle" });
   }
 
-  /** The other pipe it could be: a dotted line along the street. */
+  /** The other pipe it could be: a dashed line along the street. */
   otherWay() {
-    return this.maybe && el("path", { d: this.line(this.maybe.points), class: "way", stroke: css(PAINT.alarm), "stroke-width": 0.46, "stroke-dasharray": "0 .86" });
+    return this.maybe && el("path", { d: this.line(this.maybe.points), class: "way", stroke: css(PAINT.alarm), "stroke-width": 0.17, "stroke-dasharray": ".46 .34", "stroke-linecap": "butt" });
   }
 
   trouble() {
@@ -261,9 +248,8 @@ export class Drawing {
       return null;
     }
     const spot = this.at(this.leak.x, this.leak.y, this.leak.z);
-    const wave = (kind) => el("ellipse", { cx: spot.x, cy: spot.y, rx: 2.7, ry: 2.7 * this.flatten, class: `wave ${kind}` });
-    return el("g", {}, wave("first"), wave("second"),
-      el("path", { transform: `translate(${spot.x} ${spot.y})`, class: "pin", d: "M0 0C-.2-.55-.66-1-.66-1.62a.66.66 0 1 1 1.32 0C.66-1 .2-.55 0 0Z" }), el("circle", { cx: spot.x, cy: spot.y - 1.62, r: 0.24, fill: "#fff" }));
+    const ring = (kind) => el("ellipse", { cx: spot.x, cy: spot.y, rx: this.leak.reach, ry: this.leak.reach * this.flatten, class: kind });
+    return el("g", {}, ring("mark"), this.still ? null : ring("mark wide"));
   }
 
   // ---- looking and naming ----------------------------------------------------------------
@@ -305,17 +291,18 @@ export class Drawing {
 
   writePlates() {
     const { leak, ring } = this;
-    const spots = Object.fromEntries([...this.houses.values()].map((h) => [h.id, { x: h.x, y: h.top + 1.3, z: h.z }]));
-    spots.leak = leak && { x: leak.x, y: leak.y + 2.9, z: leak.z };
-    spots.maybe = this.maybe && { ...halfway(this.maybe.points), y: 0.5 };
-    spots.ring = ring && { x: ring.x, y: 0.3, z: ring.z + ring.radius };
+    const spots = Object.fromEntries([...this.houses.values()].map((h) => [h.id, { x: h.x, y: h.top + 0.3, z: h.z }]));
+    spots.leak = leak && { x: leak.x, y: leak.y, z: leak.z };
+    spots.maybe = this.maybe && { ...halfway(this.maybe.points), y: 0.05 };
+    spots.tank = { x: this.plan.tank.x, y: 7.7, z: this.plan.tank.z };
+    spots.ring = ring && { x: ring.x, y: 0.1, z: ring.z + ring.radius };
     this.plates.lay(this.view);
     this.plates.write(this.view, spots, this.maybe?.chance);
   }
 
   // ---- things that happen ----------------------------------------------------------------
 
-  /** One building's website asks another: a line of light goes there and fades. */
+  /** One building's website asks another: a line goes there and fades. */
   ask(to, from = this.view?.me) {
     const [a, b] = [this.houses?.get(from), this.houses?.get(to)];
     if (!a || !b || a === b || this.still) {
@@ -328,7 +315,7 @@ export class Drawing {
     this.arcs.append(arc);
   }
 
-  /** The message reaches every home: the building's windows light up once. */
+  /** The message reaches every home: the building's windows darken once. */
   ping(id = this.view?.me) {
     const house = this.svg.querySelector(`[data-id="${CSS.escape(id ?? "")}"]`);
     house?.classList.add("ping");

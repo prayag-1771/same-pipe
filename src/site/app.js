@@ -4,7 +4,7 @@ import { readAnswer } from "../core/answers.js";
 import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
-import { follow, onDay, whereItEnters } from "../core/story.js";
+import { chanceOfPipe, follow, onDay, whereItEnters } from "../core/story.js";
 import { ownFacts, stillToAsk, traceFacts } from "./facts.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
@@ -57,7 +57,7 @@ export class App {
     this.mine = {};
     this.near = {};
     this.sent = {};
-    /** What the town's card shows: "whole", or "leak" for the place the dirt gets in. */
+    /** What the town's card shows: "whole", or "leak" for the place where the contamination enters. */
     this.view = "whole";
     /** The words under a form, by their key, so they follow the language. */
     this.notes = { words: null, near: null, copy: null };
@@ -136,14 +136,14 @@ export class App {
     return {
       ...ownFacts(this.town()[0], this.day),
       advice: mine.message, reason: why.en, reasonHindi: why.hi, case: mine.case,
-      dirtGetsIn: place.kind === "none" ? "not known: fewer than three homes say dirty" : `${place.kind} before ${this.name(place.before, "en")}`,
+      contaminationEnters: place.kind === "none" ? "not known: fewer than three homes say dirty" : `${place.kind} before ${this.name(place.before, "en")}`,
       homesDirtyHere: facts[this.me.id].dirty,
       neighbours: this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => ({ name: s.name, page: s.page })),
       pageLanguage: this.language,
     };
   }
 
-  /** Read every neighbour again and work out where the dirt gets in, for the assistant. While two
+  /** Read every neighbour again and work out where the contamination enters, for the assistant. While two
    *  pipes are possible, the page names the neighbours to ask first and keeps the numbers back.
    *  `handed` is what the neighbours' own code gave beside their assistants' words. */
   async tracePipe(handed = {}) {
@@ -330,7 +330,7 @@ export class App {
   }
 
   async raiseTown() {
-    await Promise.all(["700 48px \"Anek Latin\"", "700 48px \"Anek Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
+    await Promise.all(["500 13px \"IBM Plex Sans\"", "500 13px \"IBM Plex Sans Devanagari\""].map((font) => document.fonts.load(font, "Aपा")));
     await openTown($("stage"), {
       still: this.calm, brief: true, onPick: (id) => this.openHouse(id), onClock: (time) => { $("clock").textContent = time; },
       use: (stage) => {
@@ -434,6 +434,7 @@ export class App {
     const ownTank = place.kind === "tank" && place.before === this.me.id;
     const kind = mine.case === "closed" && mine.message === "none" ? "closed" : mine.message;
     $("verdict-box").dataset.level = kind;
+    $("advice-mark").setAttribute("href", `#s-${{ strong: "strong", careful: "careful" }[kind] ?? "none"}`);
     $("verdict-day").textContent = `${w.day} ${this.day}${this.day === TOWN.today ? `, ${w.today}` : ""}`;
     $("verdict").textContent = kind === "strong" && ownTank ? w.tank : w[kind];
     $("reason").textContent = why[this.language];
@@ -446,13 +447,15 @@ export class App {
 
   renderTap(w) {
     const mine = this.mine[this.day];
-    const glass = !mine ? null : mine.water === "clean" ? "clean" : mine.colour ?? (mine.smell ? "smell" : null);
-    for (const button of document.querySelectorAll("[data-glass]")) {
-      button.setAttribute("aria-pressed", String(button.dataset.glass === glass));
+    const sample = !mine ? null : mine.water === "clean" ? "clean" : mine.colour ?? (mine.smell ? "smell" : null);
+    for (const button of document.querySelectorAll("[data-sample]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.sample === sample));
     }
     $("tap-note").textContent = mine ? [w.counted(mine), mine.ill ? DOCTOR[this.language] : ""].join(" ").trim() : w.pick;
     $("tap-note").classList.toggle("note", Boolean(mine));
     $("tap-undo").hidden = !mine;
+    $("tap-ill").checked = mine?.ill === true;
+    $("tap-ill").closest("label").hidden = !mine;
     $("words-note").textContent = this.notes.words ? w[this.notes.words] : "";
   }
 
@@ -472,7 +475,7 @@ export class App {
   }
 
   renderPipe(w) {
-    const { trace, place, facts, town } = this.today();
+    const { trace, place, alone, facts, town } = this.today();
     const roads = place.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2);
     let answer = w.nowhere;
     if (this.asking) {
@@ -481,11 +484,16 @@ export class App {
       answer = (place.kind === "tank" ? w.inTank : w.enters)(this.name(place.before), percent(place.sure));
     }
     $("pipe-answer").textContent = answer;
-    $("roads-box").hidden = this.asking || roads.length < 2;
-    $("roads").replaceChildren(...roads.map((r) => {
-      const pipe = make("i", "road-pipe", make("b"));
+    // What a neighbour told counts as evidence, so the page shows where each pipe stood before.
+    const told = this.toldToday().filter((id) => alone.roads.some((r) => r.from === id));
+    const shown = told.length ? alone.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2).map(({ from, chance }) => ({ from, before: chance, chance: chanceOfPipe(trace, from, place.before) })) : roads;
+    $("roads-box").hidden = this.asking || shown.length < 2;
+    $("roads-title").textContent = told.length ? w.roadsAsked(told.map((id) => this.name(id)).join(w.and)) : w.roadsTwo;
+    $("roads").replaceChildren(...shown.map((r) => {
+      const pipe = make("i", "road-pipe", make("b"), r.before === undefined ? null : make("u"));
       pipe.style.setProperty("--share", String(r.chance));
-      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), pipe, make("strong", "", `${percent(r.chance)}%`));
+      pipe.style.setProperty("--before", String(r.before ?? 0));
+      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), pipe, make("strong", "reading", `${percent(r.chance)}%`), r.before === undefined ? null : make("small", "", w.before(percent(r.before))));
     }));
     $("looks").hidden = place.kind === "none";
     if (place.kind === "none" && this.view === "leak") {
@@ -563,7 +571,7 @@ export class App {
 
   // ---- the town --------------------------------------------------------------------------
 
-  /** Show the whole town, or the place where the dirt gets in. */
+  /** Show the whole town, or the place where the contamination enters. */
   lookAt(view) {
     this.view = view;
     this.stage?.look(view);
@@ -688,10 +696,10 @@ export class App {
     document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
     $("why").addEventListener("click", () => askInChat(WORDS[this.language].ask2));
 
-    for (const button of document.querySelectorAll("[data-glass]")) {
+    for (const button of document.querySelectorAll("[data-sample]")) {
       button.addEventListener("click", () => {
-        const { glass } = button.dataset;
-        this.reportMyTap({ clean: { water: "clean" }, smell: { water: "dirty", smell: true } }[glass] ?? { water: "dirty", colour: glass });
+        const { sample } = button.dataset;
+        this.reportMyTap({ clean: { water: "clean" }, smell: { water: "dirty", smell: true } }[sample] ?? { water: "dirty", colour: sample });
       });
     }
     $("tap-form").addEventListener("submit", (event) => {
@@ -706,8 +714,10 @@ export class App {
     });
     $("tap-undo").addEventListener("click", () => {
       this.forgetMyTap();
-      document.querySelector("[data-glass]").focus({ preventScroll: true });
+      document.querySelector("[data-sample]").focus({ preventScroll: true });
     });
+
+    $("tap-ill").addEventListener("change", (event) => this.reportMyTap({ ...this.mine[this.day], ill: event.target.checked }));
 
     $("send").addEventListener("click", () => this.askToSend(true));
     $("send-no").addEventListener("click", () => this.askToSend(false, $("send")));
@@ -782,7 +792,7 @@ export class App {
     if ("speechSynthesis" in window) {
       $("speak").addEventListener("click", () => {
         speechSynthesis.cancel();
-        const speech = new SpeechSynthesisUtterance($("homes-text").textContent.replace(/⚠️/g, ""));
+        const speech = new SpeechSynthesisUtterance($("homes-text").textContent);
         speech.lang = this.language === "hi" ? "hi-IN" : "en-IN";
         speechSynthesis.speak(speech);
       });

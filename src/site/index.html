@@ -4,27 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{name}}: is our tap water safe today?</title>
-  <meta name="description" content="{{name}} asks the other buildings on its water pipe whether their taps are dirty too, and finds where the dirt gets in.">
-  <meta name="theme-color" content="#0d3a86">
+  <meta name="description" content="{{name}} asks the other buildings on its water pipe whether their taps are dirty too, and finds where the contamination enters.">
+  <meta name="theme-color" content="#ffffff">
   <meta property="og:title" content="{{name}}: is our tap water safe today?">
-  <meta property="og:description" content="{{name}} asks the other buildings on its water pipe whether their taps are dirty too, and finds where the dirt gets in.">
+  <meta property="og:description" content="{{name}} asks the other buildings on its water pipe whether their taps are dirty too, and finds where the contamination enters.">
   <meta property="og:image" content="{{preview}}">
   <meta property="og:url" content="{{address}}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
-  <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
   <script type="module" src="site.js"></script>
 </head>
 <body>
   <svg width="0" height="0" class="shapes" aria-hidden="true"><defs>
-    <clipPath id="tumbler"><path d="M12 10h76l-9 118a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7z"/></clipPath>
-    <symbol id="glass" viewBox="0 0 100 142">
-      <g clip-path="url(#tumbler)"><rect class="empty" width="100" height="142"/><g class="water"><path class="deep" d="M-100 46q12.5-7 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V160H-100z"/><path class="top" d="M-100 50q12.5 6 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V160H-100z"/></g><path class="shine" d="M20 14h9l7 116h-8z"/></g>
-      <path class="edge" d="M12 10h76l-9 118a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7z"/>
-    </symbol>
+    <symbol id="s-strong" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#fff"/><path fill="#12191d" d="M13 16h10.500a6 6 0 0 1 6 6v2.500h-4.200V22a1.700 1.700 0 0 0-1.700-1.700H13zM17 11.500h7v2h-2.500V16h-2v-2.500H17zM27.400 26.300c1 1.500 1.500 2.300 1.500 3a1.500 1.500 0 0 1-3 0c0-.7.500-1.500 1.500-3zM21.500 32.500h11.800l-1.200 6h-9.400z"/><circle cx="24" cy="24" r="19" fill="none" stroke="#a4262c" stroke-width="4"/><path d="m10.600 10.600 26.800 26.800" stroke="#a4262c" stroke-width="4"/></symbol>
+    <symbol id="s-careful" viewBox="0 0 48 48"><path d="M24 6.500 44 41H4z" fill="#f2c230" stroke="#12191d" stroke-width="3" stroke-linejoin="round"/><path d="M22 18.500h4l-.7 12h-2.600zM24 33a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400z" fill="#12191d"/></symbol>
+    <symbol id="s-none" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="m14.500 24.800 6.500 6.500 13-14" fill="none" stroke="currentColor" stroke-width="4"/></symbol>
+    <symbol id="s-wait" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="M24 12v13l8 5" fill="none" stroke="currentColor" stroke-width="3.500"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 5 5.9V21h2v-4.1A6 6 0 0 0 18 11h-2a4 4 0 0 1-8 0z"/></symbol>
@@ -61,14 +60,21 @@
   </section>
 
   <main class="desk">
-    <section id="today" class="sign" aria-labelledby="verdict" data-behind>
+    <section id="today" class="advice" aria-labelledby="verdict" data-behind>
       <div id="verdict-box" role="status">
-        <p id="verdict-day" class="sign-day"></p>
-        <h2 id="verdict">Asking the neighbours…</h2>
-        <p id="reason"></p>
-        <p id="advice"></p>
+        <div class="advice-head">
+          <svg class="advice-mark" aria-hidden="true"><use id="advice-mark" href="#s-wait"/></svg>
+          <div>
+            <h2 id="verdict">Asking the neighbours…</h2>
+            <p id="verdict-day"></p>
+          </div>
+        </div>
+        <div class="advice-body">
+          <p id="reason"></p>
+          <p id="advice"></p>
+        </div>
       </div>
-      <div class="sign-foot">
+      <div class="advice-foot">
         <p id="case-line" role="status"></p>
         <a id="why" class="button" href="#assistant" data-t="why">Ask the neighbours' assistants why</a>
       </div>
@@ -77,15 +83,16 @@
     <section id="tap" class="card tap" aria-labelledby="tap-title" data-behind>
       <h2 id="tap-title" data-t="tapTitle">How is your tap today?</h2>
       <div class="after">
-        <p id="tap-note" role="status">Press the glass that looks like yours. It is counted at once.</p>
+        <p id="tap-note" role="status">Choose the sample that looks like your water. It is counted at once.</p>
         <button type="button" id="tap-undo" class="plain" data-t="undo" hidden>Remove my answer</button>
       </div>
-      <div class="glasses" role="group" aria-labelledby="tap-title">
-        <button type="button" class="glass" data-glass="clean" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gClear">Clear</span></button>
-        <button type="button" class="glass yellow" data-glass="yellow" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gYellow">Yellow</span></button>
-        <button type="button" class="glass brown" data-glass="brown" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gBrown">Brown</span></button>
-        <button type="button" class="glass smells" data-glass="smell" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gSmell">Clear but smells</span></button>
+      <div class="samples" role="group" aria-labelledby="tap-title">
+        <button type="button" class="sample" data-sample="clean" aria-pressed="false"><i></i><span data-t="gClear">Clear</span></button>
+        <button type="button" class="sample" data-sample="yellow" aria-pressed="false"><i></i><span data-t="gYellow">Yellow</span></button>
+        <button type="button" class="sample" data-sample="brown" aria-pressed="false"><i></i><span data-t="gBrown">Brown</span></button>
+        <button type="button" class="sample" data-sample="smell" aria-pressed="false"><i></i><span data-t="gSmell">Clear but smells</span></button>
       </div>
+      <label class="tick" hidden><input type="checkbox" id="tap-ill"> <span data-t="ill">Someone at home has loose motions, vomiting or fever</span></label>
       <form id="tap-form">
         <label for="words" data-t="orSay">Or say it in your own words, in Hindi or English</label>
         <div class="write">
@@ -100,8 +107,8 @@
 
     <section class="card homes" aria-labelledby="homes-title" data-behind>
       <h2 id="homes-title"></h2>
-      <ul id="homes-counts" class="homes-counts"></ul>
       <div id="homes-bar" class="homes-bar" aria-hidden="true"></div>
+      <ul id="homes-counts" class="homes-counts"></ul>
       <a id="ask-homes" class="button" target="_blank" rel="noopener" data-t="askHomes">Ask the homes that have not said</a>
     </section>
 
@@ -123,21 +130,21 @@
     <div class="stack">
     <section id="pipe" class="card pipe" aria-labelledby="pipe-title">
       <div class="found" data-behind>
-        <h2 id="pipe-title" data-t="pipeTitle">Where does the dirt get in?</h2>
+        <h2 id="pipe-title" data-t="pipeTitle">Where does the contamination enter?</h2>
         <p id="pipe-answer" class="answer" aria-live="polite"></p>
-        <div id="roads-box" hidden><p data-t="roadsTitle">Two pipes could be the one. Open the likelier one first.</p><ul id="roads" class="roads"></ul></div>
+        <div id="roads-box" hidden><p id="roads-title"></p><ul id="roads" class="roads"></ul></div>
       </div>
       <div class="stage-place">
         <div class="stage" id="stage">
           <div class="town-window"></div>
-          <p class="clock" data-keep-clear><span data-t="clock">Morning water</span> <b id="clock">06:00</b></p>
+          <p class="clock" data-keep-clear><span data-t="clock">Morning supply</span> <b id="clock">06:00</b></p>
           <div class="looks" id="looks" role="group" aria-labelledby="pipe-title" hidden>
             <button type="button" id="look-whole" aria-pressed="true" data-t="lookWhole">Whole town</button>
-            <button type="button" id="look-leak" aria-pressed="false" data-t="lookLeak">Where it gets in</button>
+            <button type="button" id="look-leak" aria-pressed="false" data-t="lookLeak">Where it enters</button>
           </div>
           <div class="stage-tools">
             <button type="button" class="button" id="follow" hidden><svg aria-hidden="true"><use href="#i-play"/></svg><span data-t="follow">Follow the water</span></button>
-            <button type="button" class="button" id="bigger" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bigger"/></svg><span id="bigger-words">Make it bigger</span></button>
+            <button type="button" class="button" id="bigger" aria-pressed="false"><svg aria-hidden="true"><use href="#i-bigger"/></svg><span id="bigger-words">Full screen</span></button>
           </div>
           <section class="house-card" id="house-card" aria-labelledby="house-name" hidden>
             <button type="button" id="house-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
@@ -145,6 +152,7 @@
           </section>
         </div>
       </div>
+      <p class="legend" data-behind><span data-t="lgWindow">Each window is one home:</span> <span class="clean" data-t="lgClean">clean</span> <span class="dirty" data-t="lgDirty">dirty</span> <span class="quiet" data-t="lgQuiet">no answer</span> <span class="strong" data-t="lgStrong">told not to drink</span> <span class="careful" data-t="lgCareful">told to boil</span></p>
       <div class="said" data-behind>
         <h3 id="said-title" data-t="table">What each building's website said</h3>
         <p id="asked" class="fine"></p>
@@ -153,7 +161,7 @@
           <tbody id="rows"></tbody>
         </table>
         <details>
-          <summary data-t="how">How can it know the pipe?</summary>
+          <summary data-t="how">How the pipe is worked out</summary>
           <p data-t="howText">Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.</p>
         </details>
       </div>
