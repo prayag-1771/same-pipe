@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Same Pipe: buildings' websites that trace contaminated tap water together</title>
   <meta name="description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
-  <meta name="theme-color" content="#11394a">
+  <meta name="theme-color" content="#dbe7ea">
   <meta property="og:title" content="Same Pipe: buildings' websites that trace contaminated tap water together">
   <meta property="og:description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
   <meta property="og:image" content="{{preview}}">
@@ -13,7 +13,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
-  <link rel="preload" href="fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="front.js"></script>
   <script type="module" src="site.js"></script>
@@ -21,24 +21,34 @@
 </head>
 <body class="front">
   <a class="skip" href="#buildings">Skip to the eight buildings</a>
-  <header class="top">
-    <a class="nameplate" href="#start"><strong>Same Pipe</strong> <span lang="hi">एक ही पाइप</span></a>
-    <nav class="top-links" aria-label="On this page"><a href="#method">How it works</a><a href="#evidence">Evidence</a><a href="#buildings">Buildings</a></nav>
-    <a class="button solid" href="{{gulmohar}}">Open a building</a>
-  </header>
-
   <main>
-    <section class="case-room" id="town" aria-label="The case in the town, step by step">
+    <section class="map-page" id="town" aria-label="The water of Motipura, building by building">
       <div class="stage" id="stage">
         <div class="town-window"></div>
-        <p class="sample" data-keep-clear>An invented town</p>
-        <p class="legend"><span>One window, one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span> <span class="strong">told not to drink</span></p>
+        <div data-label-room></div>
       </div>
-      <div class="panels">
-        <section class="panel hero" id="start" data-day="3" data-look="whole" aria-labelledby="line">
-          <h1 id="line">Dirty water travels in pipes, not circles.</h1>
-          <p class="lead">When sewage enters a water main, each building sees only its own taps. Here the buildings' websites ask each other, and find the place where it enters.</p>
-          <div class="hero-actions"><a class="button solid" href="{{gulmohar}}">Open a building's page</a><a class="button" href="#run">See the agents at work</a></div>
+      <header class="find box">
+        <h1 class="nameplate"><a href="#start">Same Pipe</a></h1>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        <label class="visually-hidden" for="building">Find your building</label>
+        <select id="building">{{options}}</select>
+      </header>
+      <ul class="chips" aria-label="Advice in the eight buildings"><li class="strong">Do not drink, <b id="n-strong">{{nStrong}}</b></li><li class="careful">Boil, <b id="n-careful">{{nCareful}}</b></li><li class="none">No problem, <b id="n-none">{{nNone}}</b></li></ul>
+      <div class="panels box">
+        <div class="story-bar"><p id="story-at"></p><button type="button" id="story-back" aria-label="Step back">Back</button><button type="button" id="story-next">Next</button><button type="button" id="story-close">Close</button></div>
+        <section class="panel" id="start" data-day="3" data-look="whole" aria-labelledby="line" aria-live="polite">
+          <h2 id="line">{{cardName}}</h2>
+          <p class="where">Day <span id="card-day">3</span> in Motipura, an invented town</p>
+          <p class="state" id="card-says" data-level="{{cardLevel}}">{{cardSays}}</p>
+          <p id="card-why">{{cardWhy}}</p>
+          <p id="card-advice">{{cardAdvice}}</p>
+          <dl>
+            <div><dt>Answers</dt><dd id="card-answers">{{cardAnswers}}</dd></div>
+            <div><dt>Water arrives</dt><dd id="card-arrives">{{cardArrives}}</dd></div>
+            <div><dt>Dirt enters</dt><dd id="card-enters">{{cardEnters}}</dd></div>
+            <div id="card-sure-row"><dt>How sure</dt><dd id="card-sure">{{cardSure}}</dd></div>
+          </dl>
+          <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}#warn">Warn all homes</a><a class="button" id="go-letter" href="{{gulmohar}}#letter">Letter to the water office</a></div>
         </section>
         <section class="panel" id="one" data-day="1" data-look="home">
           <h2>Day 1: one home reports brown water</h2>
@@ -69,23 +79,13 @@
           {{closing}}
         </section>
       </div>
-      <div class="deck">
-        <div class="readings">
-          <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span class="visually-hidden" id="play-words">Play the case</span></button>
-          <p><b id="clock">06:00</b> <span id="clock-day">Day 3, water on</span></p>
-          <p><b id="dirty-homes">12</b> <span>Homes with dirty taps</span></p>
-          <p><b id="told">4 of 8</b> <span>Told not to drink</span></p>
-          <p class="most"><b id="sure">95%</b> <span id="sure-words">Sure of the pipe</span></p>
-        </div>
-        <ol id="steps">
-          <li><button type="button" data-step="start">Overview</button></li>
-          <li><button type="button" data-step="one">First reports</button></li>
-          <li><button type="button" data-step="asking">Sites ask</button></li>
-          <li><button type="button" data-step="found">Entry point</button></li>
-          <li><button type="button" data-step="circle">Radius</button></li>
-          <li><button type="button" data-step="closed">Case closed</button></li>
-        </ol>
+      <div class="days box">
+        <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play the case</span></button>
+        <div id="days" role="group" aria-label="Day of the case">{{days}}</div>
+        <p class="clock-now"><b id="clock">06:00</b> water on</p>
       </div>
+      <p class="legend"><span>One window, one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span></p>
+      <nav class="more box" aria-label="On this page"><a href="#method">How it works</a><a href="#assistant">Ask the agents</a><a href="#evidence">Evidence</a></nav>
     </section>
 
     <section class="sheet split" id="case">

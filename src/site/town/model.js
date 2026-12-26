@@ -367,7 +367,7 @@ export function ground(plan, ways, lamps = (gapAt) => lampSpots(plan, gapAt)) {
 // ---- buildings --------------------------------------------------------------------------
 
 /** White letters on a painted board, as wide as asked. */
-export function board(text, { wide, tall, colour, ink = "#ffffff", family = '"IBM Plex Sans", "IBM Plex Sans Devanagari", sans-serif', weight = 600 }) {
+export function board(text, { wide, tall, colour, ink = "#ffffff", family = 'Inter, "IBM Plex Sans Devanagari", sans-serif', weight = 600 }) {
   const canvas = document.createElement("canvas");
   canvas.height = 128;
   canvas.width = Math.min(2048, Math.round((wide / tall) * 128));

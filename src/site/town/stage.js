@@ -70,7 +70,7 @@ export class Stage {
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute("aria-hidden", "true");
     holder.prepend(this.canvas);
-    this.plates = new Plates(this.canvas);
+    this.plates = new Plates(this.canvas, onPick);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 2, 400);
     // A clear morning: a warm sun from the left, and the light of the sky in every shadow.

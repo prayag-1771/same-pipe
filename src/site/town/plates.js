@@ -20,19 +20,24 @@ export function wholeAngle({ w, h }) {
 }
 
 export class Plates {
-  /** `picture` is the canvas or drawing they stand over. */
-  constructor(picture) {
+  /** `picture` is the canvas or drawing they stand over. A building's label can be pressed like the building. */
+  constructor(picture, onPick) {
     this.layer = document.createElement("div");
     this.layer.className = "town-labels";
     this.layer.setAttribute("aria-hidden", "true");
+    const under = (event) => event.target.dataset.id ?? null;
+    this.layer.addEventListener("click", (event) => onPick(under(event)));
+    this.layer.addEventListener("pointerover", (event) => this.hover(under(event)));
+    this.layer.addEventListener("pointerout", () => this.hover(null));
     picture.after(this.layer);
     this.corner = picture.parentElement.querySelector("[data-keep-clear]");
+    this.room = picture.parentElement.querySelector("[data-label-room]");
     this.all = new Map();
   }
 
   /** One label for each building and each mark. The first keep their place when two would meet. */
   lay(view) {
-    const wanted = [["leak", "leak"], ["maybe", "maybe"], ["ring", "ring"], ["tank", "note"], ...view.buildings.map((b) => [b.id, b.id === view.me ? "building me" : "building"])];
+    const wanted = [["leak", "leak"], ["maybe", "maybe"], ["ring", "ring"], ["tank", "note"], ...view.buildings.map((b) => [b.id, "building"])];
     const names = wanted.join();
     if (names === this.names) {
       return;
@@ -42,6 +47,9 @@ export class Plates {
     this.layer.replaceChildren(...wanted.map(([key, kind]) => {
       const node = document.createElement("div");
       node.className = `plate-label ${kind}`;
+      if (kind === "building") {
+        node.dataset.id = key;
+      }
       this.all.set(key, { node, kind });
       return node;
     }));
@@ -59,8 +67,11 @@ export class Plates {
       p.at = spots[key] || null;
     };
     view.buildings.forEach((b) => {
-      put(b.id, b.id === view.me ? `${b.name} (${view.words.here})` : b.name);
-      this.all.get(b.id).node.dataset.level = b.level;
+      put(b.id, b.id === view.me && view.words.here ? `${b.name} (${view.words.here})` : b.name);
+      const p = this.all.get(b.id);
+      p.kind = b.id === view.me ? "building me" : "building";
+      p.node.classList.toggle("me", b.id === view.me);
+      p.node.dataset.level = b.level;
     });
     put("tank", view.words.tank);
     put("leak", view.words.leak);
@@ -72,22 +83,24 @@ export class Plates {
    * Put every label over its spot. `project` turns a spot into pixels. A label that would
    * cover another moves up until it is clear: slowly while the camera moves, or at once. One
    * that would end up far from its building stays away, until somebody points at the building.
-   * On a page with a corner to keep clear, labels also stay whole inside the frame.
+   * On a page with a corner to keep clear, labels also stay whole inside the frame, and on a page
+   * with boxes over the picture they stay in the room between the boxes.
    */
   move(project, { waiting = false, atOnce = false } = {}) {
     this.again = () => this.move(project, { waiting, atOnce });
     const taken = [];
     const { clientWidth: wide, clientHeight: high } = this.layer;
+    const { offsetLeft: left = 0, offsetTop: top = 0, offsetWidth: across = 0, offsetHeight: down = 0 } = this.room ?? {};
     const most = high * 0.17;
     const corner = this.corner && { left: this.corner.offsetLeft, bottom: this.corner.offsetTop + this.corner.offsetHeight };
-    const inside = (x, y, { w, h }) => corner ? Math.max(w / 2 + 5, Math.min((y - h < corner.bottom ? corner.left : wide) - w / 2 - 5, x)) : x;
+    const inside = (x, y, { w, h }) => this.room ? Math.max(left + w / 2 + 4, Math.min(left + across - w / 2 - 4, x)) : corner ? Math.max(w / 2 + 5, Math.min((y - h < corner.bottom ? corner.left : wide) - w / 2 - 5, x)) : x;
     for (const p of this.all.values()) {
       let show = Boolean(p.at) && !(waiting && p.kind === "building");
       if (show) {
         p.size ||= { w: p.node.offsetWidth, h: p.node.offsetHeight };
         const spot = project(p.at);
         const gap = GAP[p.kind] ?? 14;
-        let y = corner && spot.y > -20 ? Math.max(spot.y - gap, p.size.h + 5) : spot.y - gap;
+        let y = this.room ? Math.max(spot.y - gap, top + p.size.h) : corner && spot.y > -20 ? Math.max(spot.y - gap, p.size.h + 5) : spot.y - gap;
         let x = inside(spot.x, y, p.size);
         for (let tries = 0; tries < 6 && p.size.w && !p.pointed; tries += 1) {
           const hit = taken.find((t) => Math.abs(t.x - x) < (t.w + p.size.w) / 2 + 4 && y > t.y - t.h - 3 && y - p.size.h < t.y + 3);
@@ -97,7 +110,7 @@ export class Plates {
           y = hit.y - hit.h - 4;
           x = inside(spot.x, y, p.size);
         }
-        const outside = corner && (spot.x < 0 || spot.x > wide || spot.y > high || y < p.size.h);
+        const outside = this.room ? spot.x < left || spot.x > left + across || spot.y < top - 40 || spot.y > top + down || y < top + p.size.h : corner && (spot.x < 0 || spot.x > wide || spot.y > high || y < p.size.h);
         if (p.kind === "building" && (spot.y - y > most || outside)) {
           show = false;
         } else if (p.size.w) {

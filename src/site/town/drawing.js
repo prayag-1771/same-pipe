@@ -33,7 +33,7 @@ export class Drawing {
     this.arcs = el("g");
     this.svg = el("svg", { class: "town-drawing", "aria-hidden": "true" }, this.whole);
     holder.prepend(this.svg);
-    this.plates = new Plates(this.svg);
+    this.plates = new Plates(this.svg, onPick);
     const under = (event) => event.target.closest?.("[data-id]")?.dataset.id ?? null;
     this.svg.addEventListener("click", (event) => onPick(under(event)));
     this.svg.addEventListener("pointerover", (event) => this.plates.hover(under(event)));

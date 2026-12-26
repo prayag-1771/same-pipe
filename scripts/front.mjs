@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
 import { chanceOfPipe, circle, onDay } from "../src/core/story.js";
 import { ME, dayStory, nameOf, sites, told } from "../src/site/motipura.js";
+import { adviceCounts, cardOf } from "../src/site/card.js";
 import { shuffledPanes } from "../src/site/panes.js";
 import { linesOf, plainLines } from "../src/site/record.js";
 import { coatOf } from "../src/site/town/paint.js";
@@ -31,12 +32,11 @@ const plain = (text) => `<td>${safe(text)}</td>`;
 const reading = (text) => `<td class="reading">${safe(text)}</td>`;
 const bar = (chance) => `<td class="reading" style="--n: ${(chance * 100).toFixed(1)}">${chance > 0 && chance < 0.01 ? "under 1" : percent(chance)}%</td>`;
 
-const status = [
-  ["Homes that answered today", `${homes.reduce((sum, f) => sum + f.dirty + f.clean, 0)}, of which ${homes.reduce((sum, f) => sum + f.dirty, 0)} report dirty water`],
-  ["Contamination enters", `between ${nameOf(likely.from)} and ${nameOf(entry)}`],
-  ["How sure", `${percent(likely.chance)}% from the answers, ${percent(chances(likely.from)[1])}% after asking two neighbours' agents`],
-  ["Told not to drink", `${strong.length} of ${sites.length} buildings`],
-].map(([name, value]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join("");
+/** The building's card as the page first shows it. */
+const card = cardOf(ME, TOWN.today);
+const levels = adviceCounts(TOWN.today);
+const options = [...sites].sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<option value="${s.id}"${s.id === ME ? " selected" : ""}>${safe(s.name)}</option>`).join("");
+const days = [1, 2, 3, 4, 5].map((d) => `<button type="button" data-pick-day="${d}" aria-pressed="${d === TOWN.today}">Day ${d}</button>`).join("");
 
 // ---- the small tables beside the scenes --------------------------------------------------
 
@@ -164,8 +164,8 @@ export function runHtml(run) {
     throw new Error("This run asked nobody, so it shows nothing. Record another one.");
   }
   return `<p class="tally"><span><b>${run.seconds.toFixed(0)}</b> seconds</span><span><b>${of("model").length}</b> model calls</span><span><b>${LANES.length}</b> agents</span><span><b>${of("permission").length}</b> permissions given</span><span><b>${of("handover").length}</b> private hand-overs</span></p>
-      <div class="trace" role="img" aria-label="Who worked when, over ${run.seconds.toFixed(0)} seconds. The list below says the same in words.">${ticks.join("")}${lanes.join("")}${wires.join("")}</div>
-      <p class="keys"><span><i class="model"></i>language model working</span><span><i class="code"></i>the page's own code</span><span><i class="ask"></i>another building's agent at work</span><span><i class="permission"></i>permission asked</span><span><i class="handover"></i>notes handed over privately</span></p>
+      <div class="trace-box"><div class="trace" role="img" aria-label="Who worked when, over ${run.seconds.toFixed(0)} seconds. The list below says the same in words.">${ticks.join("")}${lanes.join("")}${wires.join("")}</div>
+      <p class="keys"><span><i class="model"></i>language model working</span><span><i class="code"></i>the page's own code</span><span><i class="ask"></i>another building's agent at work</span><span><i class="permission"></i>permission asked</span><span><i class="handover"></i>notes handed over privately</span></p></div>
       <div class="run-text">
         <ol class="log">${log.join("")}</ol>
         <div><div class="answer-box"><h3>The answer, after ${run.seconds.toFixed(0)} seconds</h3>${answer}</div>
@@ -177,7 +177,9 @@ export function runHtml(run) {
 export async function frontParts(address) {
   const run = JSON.parse(await readFile(new URL("../src/site/run.json", import.meta.url), "utf8"));
   return {
-    status, growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
+    options, days, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
+    ...Object.fromEntries(Object.entries(card).map(([key, value]) => [`card${key[0].toUpperCase()}${key.slice(1)}`, safe(value)])),
+    growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
     wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),
     date: new Date(`${run.recorded}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
     preview: `${address("front")}preview.jpg`, address: address("front"), gulmohar: address(ME),

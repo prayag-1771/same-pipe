@@ -116,11 +116,10 @@ async function pageCode(entry) {
 async function fonts(out) {
   await mkdir(path.join(out, "fonts"), { recursive: true });
   const files = {
-    "plex-sans": "@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal",
+    inter: "@fontsource-variable/inter/files/inter-latin-wght-normal",
     "plex-devanagari-400": "@fontsource/ibm-plex-sans-devanagari/files/ibm-plex-sans-devanagari-devanagari-400-normal",
     "plex-devanagari-600": "@fontsource/ibm-plex-sans-devanagari/files/ibm-plex-sans-devanagari-devanagari-600-normal",
-    "plex-mono-400": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal",
-    "plex-mono-500": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal",
+    "plex-mono": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal",
   };
   await Promise.all(Object.entries(files).map(([name, file]) => cp(path.join(ROOT, "node_modules", `${file}.woff2`), path.join(out, "fonts", `${name}.woff2`))));
 }
@@ -139,7 +138,7 @@ const styles = (...files) => Promise.all(files.map((file) => readFile(path.join(
 
 /** The kit's own styles for its chat, in this project's colours. */
 const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "utf8"))
-  .replaceAll("#2563eb", "#1f4a60").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-bg: #ffffff", "--ns-bg: #e9eeed").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #f8faf9");
+  .replaceAll("#2563eb", "#1d5fae").replaceAll("system-ui, sans-serif", "var(--text)").replace("--ns-bg: #ffffff", "--ns-bg: #eaf0f3").replace("--ns-msgbg: #f6f8fa", "--ns-msgbg: #ffffff");
 
 /** The runtime reads these two one after the other before it shows the chat. Asked for early, they wait
     in the browser's cache. */
