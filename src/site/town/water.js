@@ -26,12 +26,12 @@ float noise(vec2 p) {
 void main() {
   vec2 run = vec2(vCome * 1.15 - uTime * 2.6, sin(vTurn * 6.2831) * 1.4);
   float swirl = noise(run) * 0.62 + noise(run * 2.7 + 4.0) * 0.38;
-  vec3 clean = mix(vec3(0.02, 0.27, 0.50), vec3(0.36, 0.80, 1.0), smoothstep(0.28, 0.78, swirl));
-  vec3 dirty = mix(vec3(0.26, 0.11, 0.015), vec3(0.86, 0.47, 0.10), smoothstep(0.22, 0.82, swirl));
+  vec3 clean = mix(vec3(0.01, 0.23, 0.46), vec3(0.14, 0.62, 0.90), smoothstep(0.28, 0.78, swirl));
+  vec3 dirty = mix(vec3(0.30, 0.13, 0.015), vec3(0.80, 0.42, 0.06), smoothstep(0.22, 0.82, swirl));
   float mixing = clamp(vDirt + (swirl - 0.5) * 0.9 * smoothstep(0.0, 0.2, vDirt) * smoothstep(1.0, 0.8, vDirt), 0.0, 1.0);
   vec3 colour = mix(clean, dirty, mixing);
   float here = smoothstep(uFront, uFront - 0.5, vCome);
-  colour = mix(vec3(0.06, 0.058, 0.052), colour, here);
+  colour = mix(vec3(0.40, 0.45, 0.47), colour, here);
   colour += vec3(0.55, 0.7, 0.8) * smoothstep(1.1, 0.0, abs(vCome - uFront + 0.5)) * here;
   vec3 n = normalize(vNormal2), e = normalize(vEye);
   float rim = pow(1.0 - abs(dot(n, e)), 2.2);

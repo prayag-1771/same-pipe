@@ -1,15 +1,15 @@
-// The town's colours, shared by the 3D model and the drawing. It is a maker's model: the eight
-// buildings are pale, everything around them is dark, and only the water has a colour.
+// The town's colours, shared by the 3D model and the drawing. It is a clear
+// morning: light walls, green trees and grey streets, all muted, so the water stays the brightest.
 export const PAINT = {
-  clean: 0x5dbcec, dirty: 0xc9822b, quiet: 0x3b3933, wall: 0xe9e4d8, slab: 0xd3cdbf, plinth: 0x4a473f, dark: 0x1b1a17, steel: 0x8f8b80, drum: 0x34322d,
-  leaf: [0x5d6657, 0x6a7362, 0x4f584a], trunk: 0x3a362f, soil: 0x4d3d30, alarm: 0xd8432f, cone: 0xd0702f, tower: 0xe9e4d8, band: 0x3a5d70, lamp: 0xf3e3c4,
-  ground: 0x3a3831, street: 0x262520, kerb: 0x57534a, plot: 0x4b483f, ink: 0xf2f0ea,
+  clean: 0x2f9ad2, dirty: 0xc27a1c, quiet: 0x52646d, wall: 0xefe9dc, slab: 0xd8d1c1, plinth: 0x9ba3a0, dark: 0x33444c, steel: 0x8b9aa0, drum: 0x3a474d,
+  leaf: [0x5c8c5a, 0x709c66, 0x4a7a50], trunk: 0x6f5a45, soil: 0x9a7455, alarm: 0xcf3a2b, cone: 0xe07a35, tower: 0xeae5da, band: 0x2f7196, lamp: 0xe9ecea,
+  ground: 0x9caf88, street: 0x78868b, kerb: 0xc6cbc5, plot: 0xcac5b4,
 };
-/** The base and sign of each building: stone tones, close together, so none looks like a signal. */
-const COATS = ["#5b564b", "#6a6051", "#4f4d47", "#615c50", "#565046", "#6b665a", "#4c4a42", "#5f594c"];
+/** The painted base and sign of each building. None of them is the red that means "do not drink". */
+const COATS = ["#3d6f63", "#7a5f45", "#66557a", "#5b7040", "#33617f", "#3f7048", "#4a5f8c", "#3f7480"];
 export const coatOf = (id) => COATS[[...id].reduce((sum, c) => (sum * 19 + c.codePointAt(0)) % 8191, 10) % COATS.length];
-/** The low houses around, which take no part and stay in the background. */
-export const PLASTER = [0x6b675d, 0x625e55, 0x736e63, 0x666258, 0x5c5850, 0x6e6a5f];
+/** Plaster colours of the low houses around, which take no part. */
+export const PLASTER = [0xd9ceb9, 0xcdd2cc, 0xd6c5ae, 0xc6cfc2, 0xe0d8c6, 0xc3ccd0];
 
 /** The colour `t` of the way from one to another, as the page writes colours. */
 export function mix(a, b, t) {

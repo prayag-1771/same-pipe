@@ -1,20 +1,20 @@
-/* One building's page: a working tool. Panels one step lighter than the page, with one strong
-   mark: the advice for today. Loaded after the shared styles. */
+/* One building's page: a working tool. White panels on a soft page, with one strong mark: the
+   advice for today. Loaded after the shared styles. */
 h2 { font-size: 19px; line-height: 1.35; }
 h3 { font-size: 16.5px; line-height: 1.4; }
 html:lang(hi) :is(h1, h2, h3) { line-height: 1.5; }
 [id] { scroll-margin-top: 12px; }
 .plain { min-height: 44px; padding: 4px 8px; margin: 0 -8px; border: 0; background: none; color: var(--water); font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; } .plain:hover { color: var(--ink); }
 .note { font-weight: 500; } .note:empty { display: none; }
-input:not([type="checkbox"]), select { min-height: 46px; padding: 8px 13px; border: 1px solid var(--edge); border-radius: 7px; background: var(--night); } input::placeholder { color: var(--hint, #8fa5af); opacity: 1; }
+input:not([type="checkbox"]), select { min-height: 46px; padding: 8px 13px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); } input::placeholder { color: var(--hint, #5a707b); opacity: 1; }
 label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 
 /* ---- name, sections and language ---- */
-.bar { display: flex; align-items: center; gap: 8px 26px; padding: 9px var(--gutter); background: var(--night); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 8px 26px; padding: 9px var(--gutter); background: var(--page); }
 .nameplate { font-size: 21px; line-height: 1.3; letter-spacing: -.01em; } .nameplate span + span { margin-left: 8px; font-weight: 400; color: var(--soft); font-size: 17px; letter-spacing: 0; }
 .sections { display: flex; gap: 2px; } .sections a { padding: 10px 12px; border-radius: 7px; font-size: 15.5px; font-weight: 500; color: var(--soft); text-decoration: none; } .sections a:hover { background: var(--raised); color: var(--ink); } .sections svg { display: none; }
 .all { margin-left: auto; white-space: nowrap; font-size: 15.5px; } .all a { display: inline-block; padding: 10px 0; }
-.languages, .days, .looks { display: flex; border: 1px solid var(--edge); border-radius: 8px; background: var(--night); overflow: hidden; } .languages button, .days button, .looks button { min-height: 42px; padding: 4px 14px; border: 0; background: transparent; font-size: 15px; font-weight: 500; white-space: nowrap; } :is(.languages, .looks) button + button, .days li + li { border-left: 1px solid var(--line); }
+.languages, .days, .looks { display: flex; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); overflow: hidden; } .languages button, .days button, .looks button { min-height: 42px; padding: 4px 14px; border: 0; background: transparent; font-size: 15px; font-weight: 500; white-space: nowrap; } :is(.languages, .looks) button + button, .days li + li { border-left: 1px solid var(--line); }
 :is(.languages, .days, .looks) button:hover { background: var(--wash); } :is(.languages, .days, .looks) [aria-pressed="true"] { background: var(--key); color: var(--key-ink); font-weight: 600; } :is(.languages, .days, .looks) button:focus-visible { outline-offset: -4px; } :is(.languages, .days, .looks) [aria-pressed="true"]:focus-visible { outline-color: var(--key-ink); }
 
 /* ---- the replay, one slim line ---- */
@@ -31,7 +31,7 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 /* today's advice */
 .advice { display: flex; flex-direction: column; overflow: hidden; }
 .advice-head { --head: var(--raised); --on: var(--ink); display: flex; align-items: center; gap: 18px; padding: 20px 24px; background: var(--head); color: var(--on); border-bottom: 1px solid var(--line); transition: background .3s; }
-[data-level="strong"] .advice-head { --head: var(--alarm); --on: #fff; } [data-level="careful"] .advice-head { --head: #e2b558; --on: #251a03; } [data-level="closed"] .advice-head { --head: #1f3029; }
+[data-level="strong"] .advice-head { --head: var(--alarm); --on: #fff; } [data-level="careful"] .advice-head { --head: #e2b558; --on: #251a03; } [data-level="closed"] .advice-head { --head: var(--good-wash); }
 .advice-mark { flex: none; width: 64px; height: 64px; color: #2a7a5a; } #verdict-box:not([data-level]) .advice-mark { color: #51646e; }
 .advice h2 { font-size: clamp(25px, 2.15vw, 33px); line-height: 1.16; letter-spacing: -.012em; } html:lang(hi) .advice h2 { line-height: 1.4; } #verdict-day { font-size: 15px; margin-top: 2px; }
 .advice-body { padding: 17px 24px 4px; font-size: 17px; } .advice-body p { max-width: 68ch; } .advice-body p:empty { display: none; } .advice-body p + p { margin-top: 8px; }
@@ -39,7 +39,7 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 
 /* what our homes say: the building's own windows */
 .homes { display: flex; flex-direction: column; }
-.wall-place { display: grid; place-items: end center; margin: 14px -24px 0; padding: 26px 16px 12px; background: linear-gradient(0deg, #100f0d 12px, transparent 0), radial-gradient(60% 60% at 84% 8%, rgba(242, 240, 234, .05), transparent), radial-gradient(80% 95% at 50% 100%, #37342c, #1d1c18); } .homes .wall { --pane: clamp(15px, 1.5vw, 22px); --between: clamp(8px, .9vw, 14px); padding: 18px 20px 28px; }
+.wall-place { display: grid; place-items: end center; margin: 14px -24px 0; padding: 26px 16px 12px; background: linear-gradient(0deg, #aebfa6 12px, transparent 0), linear-gradient(0deg, #e6eff2, #c9dde5); } .homes .wall { --pane: clamp(15px, 1.5vw, 22px); --between: clamp(8px, .9vw, 14px); padding: 18px 20px 28px; }
 .homes-counts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 16px; margin: 18px 0; } .homes-counts li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; font-size: 15px; line-height: 1.3; color: var(--soft); } .homes-counts strong { grid-column: 1 / 3; font: 500 34px/1.15 var(--data); color: var(--ink); } .homes-counts li span { grid-row: 2; grid-column: 2; } .homes-counts li::before { content: ""; grid-row: 2; width: 11px; height: 12px; border-radius: 2px; background: var(--quiet); } .homes-counts .dirty::before { background: var(--dirty); } .homes-counts .clean::before { background: var(--clean); }
 .homes .button { align-self: flex-start; margin-top: auto; }
 
@@ -50,7 +50,7 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 .glass:hover { border-color: var(--water); background: var(--wash); } .glass[aria-pressed="true"] { border-color: var(--key); background: var(--wash); box-shadow: inset 0 0 0 2px var(--key); font-weight: 600; }
 .glass svg { width: 54px; aspect-ratio: 100 / 142; overflow: visible; }
 .glass[data-sample="yellow"] { --top: #ecd169; --deep: #c99f2a; } .glass[data-sample="brown"] { --top: #a86f30; --deep: #6e4015; } .glass[data-sample="smell"] { --top: #a9d3cc; --deep: #6da79f; }
-.empty { fill: rgba(222, 238, 245, .16); } .water .deep { fill: var(--deep); } .water .top { fill: var(--top); opacity: .8; } .edge { fill: none; stroke: #dbeaf0; stroke-width: 4; stroke-linejoin: round; } .shine { fill: #fff; opacity: .45; }
+.empty { fill: rgba(120, 165, 185, .16); } .water .deep { fill: var(--deep); } .water .top { fill: var(--top); opacity: .8; } .edge { fill: none; stroke: #5d7c89; stroke-width: 4; stroke-linejoin: round; } .shine { fill: #fff; opacity: .45; }
 .glass:hover .deep { animation: wave 3s linear infinite; } .glass:hover .top { animation: wave 2.2s linear infinite reverse; } @keyframes wave { to { transform: translateX(50px); } }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -4px 0 8px; font-size: 16px; font-weight: 400; } .tick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--water); }
 .write { display: flex; flex-wrap: wrap; gap: 8px; } .write input { flex: 1 1 190px; min-width: 0; } .write .button { flex: none; min-height: 46px; }
@@ -58,7 +58,7 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 
 /* the message for our homes */
 .warn { display: flex; flex-direction: column; }
-.warn pre, .letter pre { margin: 14px 0 16px; padding: 17px 20px; border-radius: 7px; background: var(--paper); color: var(--paper-ink); font-size: 16.5px; line-height: 1.55; } .warn pre { flex: 1; } .warn pre:is([data-level="strong"], [data-level="careful"]) { --mark: var(--alarm); padding-top: 25px; background: linear-gradient(var(--mark) 7px, var(--paper) 0); } .warn pre[data-level="careful"] { --mark: #d29a2e; }
+.warn pre, .letter pre { margin: 14px 0 16px; padding: 17px 20px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--paper-ink); font-size: 16.5px; line-height: 1.55; } .warn pre { flex: 1; } .warn pre:is([data-level="strong"], [data-level="careful"]) { --mark: var(--alarm); padding-top: 25px; background: linear-gradient(var(--mark) 7px, var(--paper) 0); } .warn pre[data-level="careful"] { --mark: #d29a2e; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; } .warn .button { padding-inline: 15px; } .sure { padding: 15px 18px 17px; border: 1px solid var(--key); border-radius: 8px; background: var(--raised); } .sure p { margin-bottom: 11px; font-weight: 500; } .buttons + .note, .sure + .note, .near .note { margin-top: 12px; }
 
 /* where the contamination enters, with the live town */
@@ -69,11 +69,11 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 .stage-place { flex: 1; min-height: 440px; margin: 14px -24px 0; }
 .stage { position: relative; height: 100%; overflow: hidden; border-block: 1px solid var(--line); }
 .town-window { position: absolute; inset: 44px 3% 66px; }
-.clock { right: 14px; top: 11px; padding: 4px 11px; border-radius: 7px; background: rgba(16, 15, 13, .8); }
+.clock { right: 14px; top: 11px; padding: 4px 11px; border-radius: 7px; background: rgba(255, 255, 255, .86); }
 .looks { position: absolute; left: 14px; bottom: 14px; } .looks button { font-size: 14.5px; }
-.stage-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; } .stage-tools .button { min-height: 44px; padding: 5px 14px 5px 11px; font-size: 14.5px; }
+.stage-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; } .stage-tools .button { background: var(--raised); min-height: 44px; padding: 5px 14px 5px 11px; font-size: 14.5px; }
 html:not(.big-town) #follow { display: none; }
-.house-card { position: absolute; left: 14px; top: 14px; width: min(340px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 14px 18px 15px; border: 1px solid var(--edge); border-radius: 9px; background: var(--panel); box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .7); font-size: 15px; line-height: 1.5; } .house-card h3 { padding-right: 40px; margin-bottom: 2px; } .house-card blockquote { margin-top: 8px; padding: 9px 12px; border-radius: 6px; background: var(--raised); } .house-card a { display: inline-block; margin-top: 8px; padding: 6px 0; font-weight: 500; color: var(--water); }
+.house-card { position: absolute; left: 14px; top: 14px; width: min(340px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 14px 18px 15px; border: 1px solid var(--edge); border-radius: 9px; background: var(--panel); box-shadow: 0 14px 34px -14px rgba(13, 48, 64, .55); font-size: 15px; line-height: 1.5; } .house-card h3 { padding-right: 40px; margin-bottom: 2px; } .house-card blockquote { margin-top: 8px; padding: 9px 12px; border-radius: 6px; background: var(--raised); } .house-card a { display: inline-block; margin-top: 8px; padding: 6px 0; font-weight: 500; color: var(--water); }
 .house-card button { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; } .house-card button svg { width: 20px; height: 20px; fill: currentColor; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 16px; max-width: none !important; padding: 12px 0 0; font-size: 14px; color: var(--soft); } .legend [class] { display: inline-flex; align-items: center; gap: 6px; } .legend [class]::before { content: ""; width: 10px; height: 12px; border-radius: 2px; background: var(--quiet); } .legend .clean::before { background: var(--clean); } .legend .dirty::before { background: var(--dirty); } .legend .strong::before { height: 10px; background: #e0483c; } .legend .careful::before { height: 10px; background: var(--care); }
 /* The same town over the whole window, with the days still at hand. */
@@ -101,7 +101,7 @@ footer { max-width: 1560px; margin: 0 auto; padding: 0 var(--gutter) 40px; color
 @media (max-width: 999px) {
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .nameplate { margin-right: auto; } .all, .wide { display: none; }
-  .sections { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--night); border-top: 1px solid var(--edge); }
+  .sections { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--page); border-top: 1px solid var(--edge); }
   .sections a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 58px; padding: 5px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; color: var(--ink); } .sections svg { display: block; width: 21px; height: 21px; fill: var(--water); }
   .replay { flex-wrap: wrap; } .days { flex: 1 1 calc(100% - 62px); } .days li { flex: 1; } .days button { width: 100%; padding: 3px 4px; } .replay-note { flex-basis: 100%; margin: 0; }
   .desk { display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 40px; } .stage-place { flex: none; height: 380px; min-height: 0; }

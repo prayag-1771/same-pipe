@@ -1,22 +1,25 @@
 /* Shared by the front page and the buildings' pages: letters, colours, buttons and the live town.
-   Everything is a neutral, warm dark, so that colour can mean something: blue is clean water,
-   amber is dirty water, and red is only "do not drink" or the place where dirty water enters. */
+   The pages are in daylight: soft blue-grey, with a deep blue for the bars. Bright colour is kept
+   for the water: blue is clean, amber is dirty, and red is only "do not drink" or the place where
+   dirty water enters. */
 @font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans.woff2") format("woff2"); font-weight: 100 700; font-display: swap; }
 @font-face { font-family: "IBM Plex Sans Devanagari"; src: url("fonts/plex-devanagari-400.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
 @font-face { font-family: "IBM Plex Sans Devanagari"; src: url("fonts/plex-devanagari-600.woff2") format("woff2"); font-weight: 500 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 :root {
-  color-scheme: dark;
-  --night: #100f0d; --page: #161512; --panel: #1d1c18; --raised: #272520; --wash: #37342c; --line: #2e2b25; --edge: #5a554a;
-  --ink: #f2f0ea; --soft: #aea99b; --water: #7cc7ee; --key: #8ccff2; --key-ink: #0c1c26;
-  --clean: #5dbcec; --dirty: #d08a2c; --quiet: #45423a;
-  --alarm: #c93a2a; --alarm-wash: #34201b; --alarm-ink: #ffad9f; --care: #dba63c; --care-wash: #302819; --good: #6dbb94; --good-wash: #1d2d25;
-  --paper: #f2f0ea; --paper-ink: #1b1a17;
+  color-scheme: light;
+  --night: #d8e6eb; --page: #e8f0f3; --panel: #f8fbfc; --raised: #ffffff; --wash: #d5e4ea; --line: #c4d5dc; --edge: #7b98a4;
+  --ink: #12303c; --soft: #46616d; --water: #0f6690; --key: #0f6690; --key-over: #0b5073; --key-ink: #ffffff;
+  --clean: #2f9ad2; --dirty: #c27a1c; --quiet: #7e939d;
+  --alarm: #c5392b; --alarm-wash: #fbe5e1; --alarm-ink: #a32a1d; --care: #c98f1f; --care-wash: #fbf1d9; --good: #2f8f65; --good-wash: #dff1e7;
+  --paper: #fffdf7; --paper-ink: #14222a;
   --text: "IBM Plex Sans", "IBM Plex Sans Devanagari", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
   --data: "IBM Plex Mono", "IBM Plex Sans Devanagari", ui-monospace, Consolas, monospace;
   --gutter: clamp(16px, 3vw, 48px); --round: 10px;
 }
+/* The deeper blue of the bars, the numbers and the recorded run. */
+.top, .bar, .deck, footer.sheet, #run { --night: #0d3040; --page: #11394a; --panel: #17465a; --raised: #1d4f64; --wash: #2f5a6c; --line: #2c5567; --edge: #638c9d; --ink: #f3f9fa; --soft: #b9d0d9; --water: #86cdf0; --key: #9fd9f5; --key-over: #c3e8fa; --key-ink: #0b2a38; --clean: #6cc3ee; --quiet: #6f8f9d; --alarm-ink: #ffb8ab; --care: #e6b950; --good: #77cba2; color: var(--ink); }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--ink); background: var(--page); font: 400 16.5px/1.55 var(--text); }
@@ -40,7 +43,7 @@ table { border-collapse: collapse; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 9px 20px; border: 1px solid var(--edge); border-radius: 24px; background: transparent; color: var(--ink); font-weight: 500; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
 .button:hover:not(:disabled) { background: var(--wash); border-color: var(--water); }
-.button.solid { background: var(--key); border-color: var(--key); color: var(--key-ink); font-weight: 600; } .button.solid:hover:not(:disabled) { background: #b5e0f7; border-color: #b5e0f7; }
+.button.solid { background: var(--key); border-color: var(--key); color: var(--key-ink); font-weight: 600; } .button.solid:hover:not(:disabled) { background: var(--key-over); border-color: var(--key-over); }
 .button svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 
 /* ---- the live town, in 3D or as a drawing ---- */
@@ -54,24 +57,24 @@ table { border-collapse: collapse; }
 .arc { fill: none; stroke: #d3ecf7; stroke-width: .16; stroke-linecap: round; stroke-dasharray: 1; animation: arc-out 1s ease-in-out both, arc-gone .7s 1.7s both; } .ping .glass { animation: ping .5s ease-in-out 2 alternate; }
 @keyframes run { to { stroke-dashoffset: -2.1; } } @keyframes widen { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } } @keyframes arc-out { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes arc-gone { to { opacity: 0; } } @keyframes ping { to { fill: #f4fbff; } }
 .town-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid rgba(242, 240, 234, .14); border-radius: 7px; background: rgba(16, 15, 13, .84); font-size: 13px; font-weight: 500; line-height: 1.45; white-space: nowrap; opacity: 0; transition: opacity .3s; }
-.plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(242, 240, 234, .4); }
+.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid rgba(18, 48, 60, .2); border-radius: 7px; background: rgba(255, 255, 255, .93); font-size: 13px; font-weight: 500; line-height: 1.45; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(18, 48, 60, .5); }
 .plate-label.on { opacity: 1; } .plate-label.hover { z-index: 1; border-color: var(--water); background: var(--raised); }
 .plate-label:is([data-level="strong"], [data-level="careful"])::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: #e0483c; } .plate-label[data-level="careful"]::before { background: var(--care); }
 .plate-label.me { border-color: var(--key); background: var(--key); color: var(--key-ink); font-weight: 600; } .plate-label.me[data-level="strong"]::before { background: var(--alarm); }
 .plate-label.leak { border-color: #e0483c; background: var(--alarm); color: #fff; font-size: 15px; font-weight: 600; padding: 4px 11px; } .plate-label:is(.leak, .maybe)::after { background: #e0483c; }
-.plate-label.maybe { border-color: #e0483c; color: #ffc3ba; } .plate-label.ring { background: var(--alarm); border-color: #e0483c; color: #fff; } .plate-label.note { border-color: transparent; background: none; color: var(--soft); }
+.plate-label.maybe { border-color: #e0483c; color: var(--alarm-ink); } .plate-label.ring { background: var(--alarm); border-color: #e0483c; color: #fff; } .plate-label.note { border-color: transparent; background: none; color: var(--soft); }
 .clock { position: absolute; font-size: 14px; line-height: 1.35; color: var(--soft); text-align: right; pointer-events: none; } .clock b { font-family: var(--data); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
-.stage { background: radial-gradient(70% 70% at 60% 52%, #26241e 0, #1a1915 52%, var(--night) 100%); }
+.stage { background: linear-gradient(180deg, #cfe2ea, #e3eef2 46%, var(--page)); }
 @media (max-width: 999px) { .plate-label { font-size: 12px; } .plate-label.leak { font-size: 13px; } .plate-label.building:not(.me):not(.hover), .plate-label:is(.maybe, .note) { display: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
 
 /* a building's front: one small window for each home, as on the model */
-.wall { --pane: 14px; --between: 7px; display: grid; grid-template-columns: repeat(var(--across), var(--pane)); gap: calc(var(--between) - 1px) var(--between); justify-content: center; width: max-content; padding: 13px 13px 21px; border-radius: 2px 2px 0 0; background: linear-gradient(0deg, var(--coat) 11px, transparent 0), linear-gradient(180deg, var(--coat) 4px, transparent 0), linear-gradient(100deg, #b5ad9d, #8d8a81); }
-.wall i { height: calc(var(--pane) * 1.12); border-radius: 1.500px; background: #26353e; transition: background .4s; } .wall .clean { background: #66c0ee; box-shadow: 0 0 10px rgba(102, 192, 238, .65); } .wall .dirty { background: #e39a35; box-shadow: 0 0 10px rgba(227, 154, 53, .65); }
+.wall { --pane: 14px; --between: 7px; display: grid; grid-template-columns: repeat(var(--across), var(--pane)); gap: calc(var(--between) - 1px) var(--between); justify-content: center; width: max-content; padding: 13px 13px 21px; border-radius: 2px 2px 0 0; background: linear-gradient(0deg, var(--coat) 11px, transparent 0), linear-gradient(180deg, var(--coat) 4px, transparent 0), linear-gradient(100deg, #f3eee2, #ddd6c6); }
+.wall i { height: calc(var(--pane) * 1.12); border-radius: 1.500px; background: #647982; transition: background .4s; } .wall .clean { background: var(--clean); } .wall .dirty { background: var(--dirty); }
 
 /* what is meant to be read, sent or printed lies on paper */
-.answer-box { --water: #1f5d86; --ink: #14222a; --soft: #46555d; --line: #bfcbcd; --edge: #74848c; background: var(--paper); color: var(--paper-ink); }
+.answer-box { --water: #1f5d86; --ink: #14222a; --soft: #46555d; --line: #bfcbcd; --edge: #74848c; border: 1px solid var(--line); background: var(--paper); color: var(--paper-ink); }
 
 /* a recorded run, line by line, and its answer */
 .log { border-top: 1px solid var(--edge); } .log li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0 14px; padding: 9px 0; border-bottom: 1px solid var(--line); line-height: 1.45; } .log time { font: 14.5px/1.6 var(--data); color: var(--soft); text-align: right; white-space: nowrap; } .log q { quotes: "“" "”"; } .log li:hover { background: var(--raised); }

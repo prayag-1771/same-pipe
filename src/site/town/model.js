@@ -13,7 +13,7 @@ const REACH = 2.6;
 const MASK_SCALE = 14;
 const PAINT_SCALE = 32;
 /** Layers of the ground: how deep each starts, and its colours at the top and the bottom. */
-const LAYERS = [[0, "#4a463d", "#3b382f"], [0.13, "#3f382e", "#332d25"], [0.34, "#362e25", "#1d1915"]];
+const LAYERS = [[0, "#8b9186", "#767c73"], [0.13, "#c9b294", "#b09674"], [0.34, "#b48c69", "#8a664a"]];
 
 const plain = (geometry) => {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -186,7 +186,7 @@ function paintGround(plan, ways, gapAt) {
   for (let i = 0; i < 260; i += 1) {
     const [x, z, r] = [left + random() * (right - left), back + random() * (front - back), 0.9 + random() * 1.9];
     if (gapAt(x, z) > 2.5 && gapAt(x + r, z) > 2.2 && gapAt(x - r, z) > 2.2) {
-      c.fillStyle = ["#3d4037", "#393b33", "#42453b"][i % 3];
+      c.fillStyle = ["#8ba677", "#93ad7f", "#83a071"][i % 3];
       c.beginPath();
       c.ellipse(x, z, r * 1.3, r, random() * 3, 0, 7);
       c.fill();
@@ -212,10 +212,10 @@ function paintGround(plan, ways, gapAt) {
     }
     c.setLineDash([]);
   };
-  stroke(4.5, "#201f1b");
+  stroke(4.5, "#8d9a80");
   stroke(4.1, css(PAINT.kerb));
   stroke(3.5, css(PAINT.street));
-  stroke(0.07, "#5f5b50", [0.9, 0.8]);
+  stroke(0.09, "#dfe5e4", [0.9, 0.8]);
   for (const h of plan.houses) {
     const plot = (grow, style) => {
       c.fillStyle = style;
@@ -223,12 +223,12 @@ function paintGround(plan, ways, gapAt) {
       c.roundRect(h.x - h.w / 2 - 0.9 - grow, h.z - h.d / 2 - 0.9 - grow, h.w + 1.8 + grow * 2, h.d + 1.55 + grow * 2, 0.5);
       c.fill();
     };
-    plot(0.12, "#1f1e1a");
+    plot(0.12, "#8a8f80");
     plot(0, css(PAINT.plot));
     if (h.kind === "school") {
-      c.fillStyle = "#403a31";
+      c.fillStyle = "#c39a77";
       c.fillRect(h.x + h.w / 2 + 1.2, h.z - 1.6, 3.4, 2.5);
-      c.strokeStyle = "#8b8577";
+      c.strokeStyle = "#f2ede0";
       c.lineWidth = 0.08;
       c.strokeRect(h.x + h.w / 2 + 1.4, h.z - 1.4, 3, 2.1);
       c.beginPath();
@@ -237,47 +237,20 @@ function paintGround(plan, ways, gapAt) {
     }
     // Soft shade where the building meets the ground.
     c.save();
-    c.shadowColor = "rgba(0, 0, 0, .85)";
+    c.shadowColor = "rgba(38, 48, 44, .6)";
     c.shadowBlur = 0.9 * PAINT_SCALE;
-    c.fillStyle = "#1d1c18";
+    c.fillStyle = "#6f746b";
     c.fillRect(h.x - h.w / 2, h.z - h.d / 2, h.w, h.d);
     c.restore();
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
   for (let i = 0; i < 9000; i += 1) {
-    c.fillStyle = i % 2 ? "rgba(255,250,235,.03)" : "rgba(0,0,0,.10)";
+    c.fillStyle = i % 2 ? "rgba(255,255,255,.06)" : "rgba(30,45,30,.05)";
     c.fillRect(random() * canvas.width, random() * canvas.height, 2, 2);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  return texture;
-}
-
-/** The light the street lamps throw on the ground, and the light from each building's door. */
-function paintLight(plan, lamps) {
-  const { left, right, back, front } = plan.edge;
-  const canvas = document.createElement("canvas");
-  const scale = PAINT_SCALE / 4;
-  canvas.width = Math.round((right - left) * scale);
-  canvas.height = Math.round((front - back) * scale);
-  const c = canvas.getContext("2d");
-  c.fillStyle = "#000";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.globalCompositeOperation = "lighter";
-  const pool = (x, z, radius, strength) => {
-    const [px, py, r] = [(x - left) * scale, (z - back) * scale, radius * scale];
-    const fill = c.createRadialGradient(px, py, 0, px, py, r);
-    fill.addColorStop(0, `rgba(255, 226, 184, ${strength * 0.5})`);
-    fill.addColorStop(0.35, `rgba(214, 178, 128, ${strength * 0.16})`);
-    fill.addColorStop(1, "rgba(90, 70, 46, 0)");
-    c.fillStyle = fill;
-    c.fillRect(px - r, py - r, r * 2, r * 2);
-  };
-  lamps.forEach((l) => pool(l.x + l.reach.x * 0.75, l.z + l.reach.z * 0.75, 3.7, 0.62));
-  plan.houses.forEach((h) => pool(h.x - h.w * 0.3, h.z + h.d / 2 + 0.7, 2.3, 0.4));
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
@@ -293,7 +266,7 @@ function soilFace() {
     const to = LAYERS[i + 1]?.[0] ?? BLOCK;
     const fill = c.createLinearGradient(0, deep(from), 0, deep(to));
     fill.addColorStop(0, high);
-    fill.addColorStop(1, i === LAYERS.length - 1 ? "#171511" : low);
+    fill.addColorStop(1, low);
     c.fillStyle = fill;
     c.beginPath();
     c.moveTo(0, 256);
@@ -306,7 +279,7 @@ function soilFace() {
   for (let i = 0; i < 420; i += 1) {
     const y = deep(0.42) + random() * (252 - deep(0.42));
     const r = 0.6 + random() ** 3 * 4.6;
-    c.fillStyle = ["rgba(150,140,122,.16)", "rgba(0,0,0,.3)", "rgba(112,100,84,.16)"][i % 3];
+    c.fillStyle = ["rgba(228,205,174,.4)", "rgba(88,58,38,.26)", "rgba(200,160,122,.4)"][i % 3];
     c.beginPath();
     c.ellipse(random() * 1024, y, r * 1.5, r, random(), 0, 7);
     c.fill();
@@ -364,14 +337,14 @@ export function ground(plan, ways, lamps = (gapAt) => lampSpots(plan, gapAt)) {
     }
     return shape;
   };
-  const top = new THREE.Mesh(flat(0), withCut(new THREE.MeshStandardMaterial({ map: paintGround(plan, ways, gapAt), emissiveMap: paintLight(plan, lit), emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.86 }), uniforms, /* glsl */ `
+  const top = new THREE.Mesh(flat(0), withCut(new THREE.MeshStandardMaterial({ map: paintGround(plan, ways, gapAt), roughness: 0.92 }), uniforms, /* glsl */ `
     vec2 near = street();
     float open = smoothstep(0.0, 2.6, uOpen - near.y) * ${TRENCH.toFixed(2)};
     float inside = max(open > 0.03 ? open - near.x : -9.0, inPit()) - (grain(vSpot * 6.0) - 0.5) * 0.16;
     if (inside > 0.0) discard;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.043, 0.035), smoothstep(-0.42, -0.02, inside) * 0.75);`));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.17, 0.10), smoothstep(-0.42, -0.02, inside) * 0.75);`));
   top.receiveShadow = true;
-  const floor = new THREE.Mesh(flat(FLOOR), new THREE.MeshStandardMaterial({ color: 0x1f1b16, roughness: 1 }));
+  const floor = new THREE.Mesh(flat(FLOOR), new THREE.MeshStandardMaterial({ color: 0x86654a, roughness: 1 }));
   floor.receiveShadow = true;
   const wall = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   const inTrench = `if (street().x < ${(TRENCH - 0.13).toFixed(2)}) discard;\ndiffuseColor.rgb *= 0.86 + 0.28 * grain(vec2(vSpot.x * 3.0 + vSpot.y * 2.0, gl_FragCoord.y * 0.02));`;
@@ -417,7 +390,7 @@ export function board(text, { wide, tall, colour, ink = "#ffffff", family = '"IB
 }
 
 /** A painted sign with a little light of its own, so its name can be read at this hour. */
-const signBoard = (map) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 });
+const signBoard = (map) => new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.6 });
 
 /** One building: its walls, a window for each home, and the tank on its roof. */
 export function house(h, pane, material) {
@@ -468,7 +441,7 @@ export function house(h, pane, material) {
 
   const glass = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.1 });
   glass.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat lit = smoothstep(0.12, 0.3, max(diffuseColor.r, diffuseColor.b));\ntotalEmissiveRadiance += diffuseColor.rgb * lit * 1.05;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat lit = smoothstep(0.12, 0.3, max(diffuseColor.r, diffuseColor.b));\ntotalEmissiveRadiance += diffuseColor.rgb * lit * 0.45;");
   };
   const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.5, 0.06), glass, h.homes);
   const at = new THREE.Matrix4();
@@ -584,8 +557,8 @@ export function dig(material, { heading, radius, drain }) {
       const long = half - 0.24;
       const piece = new THREE.CylinderGeometry(0.17, 0.17, long, 18, 1, true).rotateZ(Math.PI / 2);
       const lip = new THREE.TorusGeometry(0.17, 0.035, 8, 18).rotateY(Math.PI / 2);
-      parts.add(piece.translate(side * (0.24 + long / 2), 0, 0).rotateY(-heading - Math.PI / 2), 0x6d675a, 0, -0.17, 0);
-      parts.add(lip.translate(side * 0.24, 0, 0).rotateY(-heading - Math.PI / 2), 0x3b372f, 0, -0.17, 0);
+      parts.add(piece.translate(side * (0.24 + long / 2), 0, 0).rotateY(-heading - Math.PI / 2), 0x9aa49c, 0, -0.17, 0);
+      parts.add(lip.translate(side * 0.24, 0, 0).rotateY(-heading - Math.PI / 2), 0x6d7a74, 0, -0.17, 0);
     }
   }
   const mesh = parts.done(material);
@@ -627,7 +600,7 @@ export function neighbourhood(plan, gapAt, material) {
     }
     parts.box(0.2, Math.min(0.42, h * 0.62), 0.03, PAINT.dark, x - w * 0.25, Math.min(0.42, h * 0.62) / 2, z + d / 2 + 0.01);
     const lit = random() < 0.4;
-    (lit ? glow : parts).box(0.24, 0.2, 0.03, lit ? 0x8f7f63 : PAINT.dark, x + w * 0.2, h * 0.62, z + d / 2 + 0.01);
+    (lit ? glow : parts).box(0.24, 0.2, 0.03, lit ? 0x8fa9b3 : PAINT.dark, x + w * 0.2, h * 0.62, z + d / 2 + 0.01);
   });
   const group = new THREE.Group();
   if (spots.length) {
@@ -641,7 +614,7 @@ export function neighbourhood(plan, gapAt, material) {
   return { group, spots };
 }
 
-/** Street lamps: a pole with an arm, and a soft halo around the light. */
+/** Street lamps, switched off: a pole with an arm. */
 export function streetLamps(spots, material) {
   const group = new THREE.Group();
   if (!spots.length) {
@@ -660,19 +633,7 @@ export function streetLamps(spots, material) {
   }
   const lights = heads.done(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   lights.castShadow = false;
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const c = canvas.getContext("2d");
-  const fill = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  fill.addColorStop(0, "rgba(255, 222, 170, 1)");
-  fill.addColorStop(0.18, "rgba(255, 200, 130, .42)");
-  fill.addColorStop(1, "rgba(255, 170, 90, 0)");
-  c.fillStyle = fill;
-  c.fillRect(0, 0, 64, 64);
-  const halo = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)),
-    new THREE.PointsMaterial({ map: new THREE.CanvasTexture(canvas), size: 1.5, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  group.add(poles.done(material), lights, halo);
+  group.add(poles.done(material), lights);
   return group;
 }
 
@@ -705,8 +666,8 @@ export function table(plan) {
         vec2 q = vAt / uSize;
         float dark = texture2D(uShade, vec2(q.x, -q.y) * 0.5 + 0.5).a * step(max(abs(q.x), abs(q.y)), 0.99);
         float fade = smoothstep(1.7, 0.35, length(q * vec2(0.85, 0.62)));
-        float net = max(lines(vAt, 4.0) * 0.55, lines(vAt, 20.0)) * fade * (1.0 - dark) * 0.075;
-        gl_FragColor = vec4(mix(vec3(0.012, 0.011, 0.009), vec3(0.72, 0.69, 0.60), step(0.001, net)), max(net, dark * 0.75));
+        float net = max(lines(vAt, 4.0) * 0.55, lines(vAt, 20.0)) * fade * (1.0 - dark) * 0.12;
+        gl_FragColor = vec4(mix(vec3(0.03, 0.08, 0.10), vec3(0.10, 0.26, 0.33), step(0.001, net)), max(net, dark * 0.42));
         #include <colorspace_fragment>
       }`,
   }));
@@ -715,8 +676,8 @@ export function table(plan) {
   return mesh;
 }
 
-/** A dark room with one wide, soft lamp, only to be mirrored in glass and paint. */
-export function studio(renderer) {
+/** A clear morning sky, only to be mirrored in glass and paint. */
+export function morningSky(renderer) {
   const scene = new THREE.Scene();
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -724,9 +685,9 @@ export function studio(renderer) {
     fragmentShader: /* glsl */ `varying vec3 vAt;
       void main() {
         float up = vAt.y;
-        vec3 sky = mix(vec3(0.20, 0.195, 0.18), vec3(0.10, 0.098, 0.09), smoothstep(0.0, 0.75, up));
-        sky += vec3(1.0, 0.95, 0.86) * smoothstep(0.55, 0.0, abs(up - 0.62)) * smoothstep(-0.1, 0.9, dot(normalize(vAt.xz + 1e-4), normalize(vec2(-0.8, 0.6)))) * 1.5;
-        gl_FragColor = vec4(mix(vec3(0.03, 0.028, 0.025), sky, smoothstep(-0.08, 0.02, up)), 1.0);
+        vec3 sky = mix(vec3(0.82, 0.88, 0.90), vec3(0.36, 0.56, 0.72), smoothstep(0.0, 0.75, up));
+        sky += vec3(1.0, 0.95, 0.86) * smoothstep(0.55, 0.0, abs(up - 0.62)) * smoothstep(-0.1, 0.9, dot(normalize(vAt.xz + 1e-4), normalize(vec2(-0.8, 0.6)))) * 0.5;
+        gl_FragColor = vec4(mix(vec3(0.42, 0.42, 0.36), sky, smoothstep(-0.08, 0.02, up)), 1.0);
       }`,
   })));
   const maker = new THREE.PMREMGenerator(renderer);

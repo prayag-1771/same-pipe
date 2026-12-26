@@ -3,7 +3,7 @@
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { shuffledPanes } from "../panes.js";
-import { BLOCK, dig, ground, house, neighbourhood, painted, streetLamps, studio, table, tower, trees, valves } from "./model.js";
+import { BLOCK, dig, ground, house, neighbourhood, painted, morningSky, streetLamps, table, tower, trees, valves } from "./model.js";
 import { PAINT, coatOf } from "./paint.js";
 import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
@@ -73,11 +73,11 @@ export class Stage {
     this.plates = new Plates(this.canvas);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 2, 400);
-    // One soft lamp from the left, as over a model on a table.
-    this.scene.environment = studio(this.renderer);
-    this.scene.environmentIntensity = 0.8;
-    this.scene.add(new THREE.HemisphereLight(0xf2efe6, 0x16150f, 0.55));
-    this.sun = new THREE.DirectionalLight(0xfff1dc, 2.5);
+    // A clear morning: a warm sun from the left, and the light of the sky in every shadow.
+    this.scene.environment = morningSky(this.renderer);
+    this.scene.environmentIntensity = 0.55;
+    this.scene.add(new THREE.HemisphereLight(0xe2f0f8, 0xa9a58e, 0.9));
+    this.sun = new THREE.DirectionalLight(0xfff0d8, 2.5);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
@@ -236,7 +236,7 @@ export class Stage {
     if (place.kind === "none") {
       return;
     }
-    const red = new THREE.MeshStandardMaterial({ color: PAINT.alarm, roughness: 0.35, emissive: PAINT.alarm, emissiveIntensity: 0.55 });
+    const red = new THREE.MeshStandardMaterial({ color: PAINT.alarm, roughness: 0.35, emissive: PAINT.alarm, emissiveIntensity: 0.3 });
     const pin = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.06, 0.12], [0.5, 1.15], [0.62, 1.5], [0.52, 1.9], [0.26, 2.12], [0, 2.18]].map(([x, y]) => new THREE.Vector2(x, y)), 28), red);
     pin.castShadow = true;
     this.pin = pin;
