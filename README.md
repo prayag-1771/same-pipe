@@ -6,11 +6,13 @@
 
 When sewage enters a drinking-water main, one home sees brown water and thinks it is their own tank. The building next door thinks the same. Nobody joins the answers until people are ill.
 
-Same Pipe gives every apartment building a website whose agent can ask the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, and warn the buildings downstream.
+Same Pipe gives every apartment building a website whose agent can ask the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, warn the buildings downstream, and tell each one by when to close its tank valve, so the dirty water never gets in.
 
 ![The town on day 3: clean water in blue, dirty water in amber, and the buildings told not to drink marked in red](docs/town.jpg)
 
-![Gulmohar Residency's page on day 3: do not drink from the tap, four glasses for the visitor's own tap, and the live town with the two likely pipes](docs/building.jpg)
+![The next morning: the four warned buildings have closed their tank valves, the brown water stops at the red wheels, and each building counts down to it](docs/valves.jpg)
+
+![Gulmohar Residency's page after one home reported brown water: do not drink from the tap, close our tank valve before 06:08, and the live town with the two likely pipes](docs/building.jpg)
 
 ![The entry point, close up: the evidence for one pipe goes from 58% to 95% after asking two neighbours' agents](docs/leak.jpg)
 
@@ -19,8 +21,13 @@ Same Pipe gives every apartment building a website whose agent can ask the neigh
 1. **A resident says how their tap looks**, with one press on a glass that looks like it or in their own words, in Hindi or English.
 2. **The building's site reads what the other buildings publish**: how many homes say dirty or clean, and the minute water arrives each morning.
 3. **It works out the pipe.** Water reaches buildings nearer the tank first, so arrival times hint at who feeds whom. The code tries 240 possible pipe maps and trusts the ones that explain the answers.
-4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes, 58% and 39%. The school's assistant knows the road was dug up outside Gate 2 and the drain was hit. That counts as evidence, and one pipe stands at 95%.
-5. **It writes the warning and the letter.** A person presses send. The case closes only when residents say the water is clean, not when a repair is announced.
+4. **The assistants fill in what numbers cannot.** The numbers leave two possible pipes, 58% and 38%. The school's assistant knows the road was dug up outside Gate 2 and the drain was hit. That counts as evidence, and one pipe stands at 95%.
+5. **It keeps the dirty water out of the tanks.** Water reaches one building after the other: Gulmohar Residency at 06:08, Ashirwad Apartments at 06:21. So each building on the dirty stretch is told the evening before to close its tank valve before that minute.
+6. **It writes the warning and the letter.** A person presses send. The case closes only when residents say the water is clean, not when a repair is announced.
+
+One report is enough to start all this. When somebody presses the brown glass, the page counts it, asks the other sites, finds the place, works out the minute and writes the messages by itself, and shows each step. It stops where a person has to decide.
+
+**And if the water still looks clear?** Sewage uses up the chlorine in pipe water before anyone sees it. A resident can lay a chlorine strip beside its own colour chart and take one photo of both. The page reads the strip against the chart in the same picture, so the light and the brand matter little, and the result counts as evidence like a tap. On day 2 of the replay, a strip without chlorine at Lakeview Towers turns "boil it" into "do not drink", a day earlier.
 
 ## What is on a building's page
 
@@ -28,8 +35,8 @@ The [front page](https://same-pipe.vercel.app) is a map: find a building, see wh
 
 | Part | What it is for |
 |---|---|
-| Today | Whether to drink the water, and why |
-| How is your tap today? | Press the glass that looks like your water, or say it in your own words |
+| Today | Whether to drink the water, and why, and by when to close the tank valve. The message for the caretaker is written |
+| How is your tap today? | Press the glass that looks like your water, say it in your own words, or check a chlorine strip by photo. Then see what the page does by itself |
 | What our homes say | How many said dirty, clean, or nothing yet, and a WhatsApp link to ask the rest |
 | Message for our homes | The warning, ready to send, share or play aloud |
 | Where does the contamination enter? | The likely pipes, a live model of the town, and what each building's website said |
@@ -56,7 +63,7 @@ Each building has its own site at its own address, its own agent network and its
 |---|---|---|
 | Desk | Talks to residents, answers other buildings | water facts, tap report, notices, day replay |
 | Pipe tracer | Finds where the contamination enters | the pipe calculation, up to four neighbouring sites' agents |
-| Message keeper | Writes warnings and letters | message writer, sending (always asks the visitor first) |
+| Message keeper | Writes warnings, the caretaker's message and letters | message writer, sending (always asks the visitor first) |
 
 The front page has two agents of its own: a guide that knows the case and the tests, and a caller that asks one building's assistant when the visitor wants to hear it from the building itself.
 
@@ -92,9 +99,9 @@ The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-
 
 ## Break a pipe yourself
 
-On the front page, press "Break a pipe yourself" and click any building. The pipe just before it breaks, random homes answer, some of them wrongly, and the same calculation has to find the place. It is never told what broke. "Do it 100 times" repeats the test with other homes, next to a plain 250 metre circle. The page's assistant can run it too.
+On the front page, press "Break a pipe yourself" and click any building. The pipe just before it breaks, random homes answer, some of them wrongly, and the same calculation has to find the place. It is never told what broke. Then close the warned buildings' valves and watch which tanks stay clean the next morning. "Do it 100 times" repeats the test with other homes, next to a plain 250 metre circle. The page's assistant can run it too.
 
-![A visitor broke the pipe just before Lakeview Towers. The websites named the same place, 96% sure, and warned all three buildings with dirty water](docs/test.jpg)
+![A visitor broke the pipe just before Lakeview Towers. The websites named the same place, 91% sure, and warned all three buildings with dirty water](docs/test.jpg)
 
 Each of the eight pipes broken 1,000 times:
 
@@ -124,7 +131,9 @@ And what does asking the neighbours' assistants add? In 400 invented towns of 24
 | 2 homes a building answer | 3% | 19% | 81% |
 | 4 homes, water times up to a few minutes off | 8% | 31% | 76% |
 
-Run them yourself with `npm run sim` and `npm run sim:asking`. These are simulated towns, and how often digging causes a leak or gets noted is a guess, written at the top of the file. It has not been tried on a real pipe.
+The strip reading was tried on 4,000 drawn photos with yellow light, shade and camera noise. Water with almost no chlorine was read right in 94%, the page asked for another photo in 6%, and it was wrong in 0.3%. Water with enough chlorine was read right in 99.9%. No real strips have been tried yet.
+
+Run them yourself with `npm run sim`, `npm run sim:asking` and `npm run sim:strip`. These are simulated towns, and how often digging causes a leak or gets noted is a guess, written at the top of the file. It has not been tried on a real pipe.
 
 ## Run it
 
@@ -171,7 +180,7 @@ The second is the challenge's own conformance check. The front page (port 8100) 
 
 ## Where things are
 
-- `src/core/` the pipe calculation, reading answers, case rules, messages, the blind test
+- `src/core/` the pipe calculation, the tank valves, the chlorine strip, reading answers, case rules, messages, the blind test
 - `src/site/` the front page (`front.html`, `front.js`), a building's page (`index.html`, `app.js`), what their assistants may do (`front-actions.js`, `site-actions.js`), the agent networks (`network.mjs`) and the recorded run (`run.json`)
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
@@ -182,6 +191,9 @@ The second is the challenge's own conformance check. The front page (port 8100) 
 
 - The town, buildings and answers are invented. The order of events follows the contaminated water outbreak in Indore in December 2025.
 - It points to where to look. Only a lab test can say water is safe.
+- On the very first morning somebody has to report at once for the next buildings to close in time. From the second day the pipe is known, and the message goes out the evening before.
+- A closed valve means no fresh water, so the letter asks the department for a tanker, and only buildings that are told not to drink are asked to close.
+- A strip shows chlorine, not germs, and the reading has only been tried on drawn photos.
 - It needs buildings on the same pipe to take part, and a few honest answers from each.
 
 ## License

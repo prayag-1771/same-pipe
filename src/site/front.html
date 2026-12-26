@@ -180,7 +180,17 @@
           </table>
         </div>
       </div>
-      <p class="fine">When it named a pipe after asking, it was right 76–89% of the time. How often digging causes a leak, or gets noted, is an assumption written at the top of the simulation. Both simulations are in <a href="https://github.com/prayag-1771/same-pipe/tree/main/tests">the repository</a>. It has not been tried on a real pipe, and only a laboratory can say that water is safe.</p>
+      <div class="board alone">
+        <table class="compare">
+          <caption>Reading a chlorine strip from a photo. 4,000 drawn photos with yellow light, shade and camera noise. No real strips yet.</caption>
+          <thead><tr><td></td><th scope="col">Read right</th><th scope="col">Asks for another photo</th><th scope="col">Read wrong</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Almost no chlorine, under 0.1 mg/L</th><td class="reading" style="--n: 94">94%</td><td class="reading" style="--n: 5.7">6%</td><td class="reading bad" style="--n: 0.3">0.3%</td></tr>
+            <tr><th scope="row">Enough chlorine, from 0.3 mg/L</th><td class="reading" style="--n: 99.9">99.9%</td><td class="reading" style="--n: 0.1">0.1%</td><td class="reading bad" style="--n: 0">0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">When it named a pipe after asking, it was right 76–89% of the time. How often digging causes a leak, or gets noted, is an assumption written at the top of the simulation. All simulations are in <a href="https://github.com/prayag-1771/same-pipe/tree/main/tests">the repository</a>. It has not been tried on a real pipe, and only a laboratory can say that water is safe.</p>
     </section>
 
     <section class="sheet" id="publish">
