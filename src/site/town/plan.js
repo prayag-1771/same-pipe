@@ -267,6 +267,8 @@ export function streetDirt({ buildings, place, feeders }) {
 
 /** How far past the town's two ends a cloud drifts, and how far it goes in a second. */
 const BEYOND = 15;
+/** Clouds come up this far past the left edge, clear of the tank, its label and the search box. */
+const PAST_TANK = 7;
 const WIND = 0.3;
 
 /**
@@ -290,9 +292,9 @@ export function cloudSpots({ edge }) {
 
 /** Where a cloud is after `time` seconds. One that leaves at one end shrinks away and comes up at the other. */
 export function cloudAt(cloud, edge, time) {
-  const way = edge.right - edge.left + 2 * BEYOND;
+  const from = edge.left + PAST_TANK, way = edge.right + BEYOND - from;
   const gone = (((cloud.along * way + time * WIND) % way) + way) % way;
-  return { x: edge.left - BEYOND + gone, y: cloud.y, z: cloud.z, grown: Math.min(1, gone / 5, (way - gone) / 5) };
+  return { x: from + gone, y: cloud.y, z: cloud.z, grown: Math.min(1, gone / 5, (way - gone) / 5) };
 }
 
 /** How long a line under a cloud is, how thick, and how far it leans. */
