@@ -36,6 +36,7 @@
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8.5a5 5 0 0 1 0 7l1.4 1.4a7 7 0 0 0 0-9.8z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6z"/></symbol>
     <symbol id="i-bigger" viewBox="0 0 24 24"><path d="M4 4h7v2H7.4l4 4L10 11.400l-4-4V11H4zM20 20h-7v-2h3.600l-4-4 1.400-1.400 4 4V13h2z"/></symbol>
+    <symbol id="i-valve" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="4"><circle cx="24" cy="24" r="19"/><path d="M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19"/></g><circle cx="24" cy="24" r="6" fill="currentColor"/></symbol>
     <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c3.900 5.200 6.500 7.900 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 10.900 8.100 8.200 12 3z"/></symbol>
     <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M3 5h2v10H3zM19 9h2v10h-2zM6 7h7a2 2 0 0 1 2 2v2h3v6h-7a2 2 0 0 1-2-2v-2H6z"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></symbol>
@@ -80,6 +81,12 @@
           <p id="advice"></p>
         </div>
       </div>
+      <div class="valve" id="valve" hidden>
+        <svg class="valve-mark" aria-hidden="true"><use href="#i-valve"/></svg>
+        <div><h3 id="valve-title"></h3><p id="valve-why"></p></div>
+        <div class="buttons"><button type="button" id="valve-turn" class="button solid"></button><a id="valve-tell" class="button" target="_blank" rel="noopener" data-t="tellCaretaker">Tell the caretaker</a></div>
+        <details><summary data-t="caretakerTitle">Message for the caretaker</summary><pre id="caretaker-text"></pre></details>
+      </div>
       <div class="advice-foot">
         <p id="case-line" role="status"></p>
         <a id="why" class="button" href="#assistant" data-t="why">Ask the neighbours' assistants why</a>
@@ -98,6 +105,11 @@
         <button type="button" class="glass" data-sample="brown" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gBrown">Brown</span></button>
         <button type="button" class="glass" data-sample="smell" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gSmell">Clear but smells</span></button>
       </div>
+      <section class="acted" aria-labelledby="acted-title" id="acted" hidden>
+        <h3 id="acted-title" data-t="actedTitle">What this page did by itself</h3>
+        <ol id="acted-steps" aria-live="polite"></ol>
+        <button type="button" id="acted-read" class="button solid" data-t="actRead">Read the warning and send it</button>
+      </section>
       <label class="tick" hidden><input type="checkbox" id="tap-ill"> <span data-t="ill">Someone at home has loose motions, vomiting or fever</span></label>
       <form id="tap-form">
         <label for="words" data-t="orSay">Or say it in your own words, in Hindi or English</label>
@@ -108,6 +120,7 @@
         </div>
       </form>
       <p id="words-note" class="note" role="status"></p>
+      <div class="strip-row"><p id="strip-note" data-t="stripWhy">Looks clear, but is it? A chlorine strip can show more.</p><button type="button" id="strip-open" class="button" data-t="stripOpen">Check a strip by photo</button><button type="button" id="strip-undo" class="plain" data-t="nearRemove" hidden>Remove</button></div>
       <p class="fine" data-t="tapFine">No name, flat or phone number is asked. In this replay your answer stays in your browser.</p>
     </section>
 
@@ -142,7 +155,7 @@
       <div class="stage-place">
         <div class="stage" id="stage">
           <div class="town-window"></div>
-          <p class="clock" data-keep-clear><span data-t="clock">Morning supply</span> <b id="clock">06:00</b></p>
+          <p class="clock" data-keep-clear><span data-t="clock">Morning supply</span> <b id="clock">06:00</b><span id="reaches" hidden></span></p>
           <div class="looks" id="looks" role="group" aria-labelledby="pipe-title" hidden>
             <button type="button" id="look-whole" aria-pressed="true" data-t="lookWhole">Whole town</button>
             <button type="button" id="look-leak" aria-pressed="false" data-t="lookLeak">Where it enters</button>
@@ -209,6 +222,16 @@
       <p id="copy-note" class="note" role="status"></p>
     </section>
   </main>
+
+  <dialog id="strip" aria-labelledby="strip-title">
+    <div class="strip-head"><h2 id="strip-title" data-t="stripTitle">Check the chlorine with a photo</h2><button type="button" id="strip-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p data-t="stripHow">A little chlorine keeps pipe water safe. Sewage uses it up, often before the water looks dirty. Dip a chlorine strip in water from the street tap, lay it beside the colour chart on its box, and take one photo of both.</p>
+    <div class="buttons"><label class="button solid" for="strip-file" data-t="stripTake">Take or choose a photo</label><input type="file" id="strip-file" class="visually-hidden" accept="image/*" capture="environment"><button type="button" id="strip-sample" class="button" data-t="stripSample">Try a made-up photo</button></div>
+    <p id="strip-ask" class="note" role="status"></p>
+    <div id="strip-stage" hidden><canvas id="strip-photo" tabindex="0" role="img" aria-label="Your photo. Press the three spots in it."></canvas><button type="button" id="strip-again" class="plain" data-t="stripAgain">Press the spots again</button></div>
+    <div id="strip-result" class="strip-result" hidden><p id="strip-says"></p><p id="strip-means"></p><button type="button" id="strip-count" class="button solid" data-t="stripCount">Count it for our building</button></div>
+    <p class="fine" data-t="stripFine">The photo stays on your device. A strip shows chlorine, not germs, and this reading has only been tried on made-up photos so far. Only a lab can say water is safe.</p>
+  </dialog>
 
   <footer data-behind>
     <p data-t="foot1">This page points to where to look. It does not test water. Only a lab test can say water is safe.</p>

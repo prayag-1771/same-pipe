@@ -581,6 +581,22 @@ export function valves(joints, y) {
   return mesh;
 }
 
+/** The valve of one building's tank, on the pipe up its wall, with a wheel anyone can see. It turns
+ *  blue when open and red when closed. */
+export function tankValve() {
+  const group = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color: PAINT.band, roughness: 0.38 });
+  const steel = new THREE.MeshStandardMaterial({ color: PAINT.steel, roughness: 0.4, metalness: 0.2 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 12), steel);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 8).rotateX(Math.PI / 2).translate(0, 0, 0.2), steel);
+  const spokes = [0, Math.PI / 3, (Math.PI * 2) / 3].map((turn) => new THREE.CylinderGeometry(0.036, 0.036, 0.7, 6).rotateZ(turn));
+  const wheel = new THREE.Mesh(mergeGeometries([new THREE.TorusGeometry(0.37, 0.07, 10, 30), ...spokes].map((g) => g.toNonIndexed())), paint);
+  wheel.position.z = 0.4;
+  [body, stem, wheel].forEach((part) => { part.castShadow = true; });
+  group.add(body, stem, wheel);
+  return { group, wheel, paint };
+}
+
 /** The low houses of the area. They take no part, so they are plain, with a light on here and there. */
 export function neighbourhood(plan, gapAt, material) {
   const spots = otherHouses(plan, gapAt);

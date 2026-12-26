@@ -4,7 +4,8 @@ export function ownFacts(site, day) {
   return {
     building: site.name, kind: site.kind, day, homes: site.homes, homesDirty: d.dirty || 0, homesClean: d.clean || 0,
     homesSilent: Math.max(0, site.homes - (d.dirty || 0) - (d.clean || 0)), homesWithIllness: d.ill || "none",
-    colours: d.colours || [], smell: d.smell === true, streetPipeTap: d.pipeTap || "not checked", waterArrives: site.arrives,
+    colours: d.colours || [], smell: d.smell === true, streetPipeTap: d.pipeTap || "not checked",
+    chlorineStrip: { none: "almost no chlorine", ok: "chlorine is there" }[d.chlorine] ?? "not tested", waterArrives: site.arrives,
     repairClaim: d.repairClaim || "none",
     happenedNearUs: (site.notes ?? []).filter((note) => note.day <= day).map((note) => `Day ${note.day}: ${note.text}`),
     page: site.page,
@@ -26,7 +27,7 @@ export const SETTLED = 0.75;
  *  beside their names, and last what to say. A small model repeats a long table and mixes up who
  *  told it what. It also names a culprit when nobody saw anything, so `pointsTo` comes from here.
  *  `asked` holds the neighbours that were asked, and `alone` is the place the numbers alone gave. */
-export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [] }) {
+export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [], valves = [] }) {
   const names = (keep) => town.filter((site) => keep(facts[site.id], buildings[site.id])).map((site) => site.name);
   const known = place.kind !== "none";
   const [first] = place.roads;
@@ -47,6 +48,7 @@ export function traceFacts({ day, town, facts, buildings, place, alone = place, 
     noAnswersYet: names(({ dirty, clean }) => !dirty && !clean),
     tellNotToDrink: names((_, { message }) => message === "strong"),
     tellToBeCareful: names((_, { message }) => message === "careful"),
+    ...(valves.length > 0 && { closeTankValveBefore: valves.map(({ id, arrives }) => `${nameOf(id)} ${arrives}`).join(", ") }),
     siteDidNotAnswer: silent,
     note: "Worked out by this page's code. It does not test water.",
     ...(asked.length > 0 && {

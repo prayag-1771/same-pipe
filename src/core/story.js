@@ -19,7 +19,7 @@ export function onDay(site, day) {
   const facts = site.days.find((d) => d.day === day) || {};
   return {
     id: site.id, x: site.x, y: site.y, minute: minutes(site.arrives), fedBy: site.fedBy,
-    dirty: facts.dirty || 0, clean: facts.clean || 0, pipeTap: facts.pipeTap, near: nearBy(site, day),
+    dirty: facts.dirty || 0, clean: facts.clean || 0, pipeTap: facts.pipeTap, chlorine: facts.chlorine, near: nearBy(site, day),
   };
 }
 

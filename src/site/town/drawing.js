@@ -52,7 +52,12 @@ export class Drawing {
       clearTimeout(this.resting);
       this.resting = setTimeout(() => this.svg.classList.remove("running"), 6000);
     }
-    this.onClock(clockTime(Math.max(...view.buildings.map((b) => b.minute))));
+    this.run();
+  }
+
+  /** The drawing has no moving clock: it shows the morning when the water has reached everybody. */
+  run() {
+    this.onClock(clockTime(Math.max(...this.view.buildings.map((b) => b.minute))));
   }
 
   draw() {
@@ -189,7 +194,12 @@ export class Drawing {
     const wide = Math.max(w * 0.96, 3.4);
     const word = this.at(x, top + 0.14, f + 0.33);
     const letters = Math.min(0.46, (wide * 0.92) / (site.board.length * 0.5));
-    const rise = this.path([[h.joint.x, 0, h.joint.z], [h.front.x, 0, h.front.z], [h.front.x, rim + 0.4, h.front.z], [h.front.x, rim + 0.4, z - 0.1], [h.front.x, top + 0.7, z - 0.1]], false);
+    const valve = [h.front.x, 1.02, h.front.z];
+    const low = this.path([[h.joint.x, 0, h.joint.z], [h.front.x, 0, h.front.z], valve], false);
+    const high = this.path([valve, [h.front.x, rim + 0.4, h.front.z], [h.front.x, rim + 0.4, z - 0.1], [h.front.x, top + 0.7, z - 0.1]], false);
+    const water = mix(PAINT.clean, PAINT.dirty, this.street(h.id));
+    const wheel = this.at(...valve);
+    const [drum, lid] = site.shut ? ["#2f86b8", "#5aa9d3"] : inTank || this.street(h.id) >= 0.5 ? ["#9a6322", "#b77c36"] : [css(PAINT.drum), "#36424a"];
     return el("g", { "data-id": h.id },
       this.face(side(f, b, 0, rim), SIDE), this.face(side(z - d * 0.05, z - d * 0.31, BASE, rim), shade(own, 0.25)), this.face(side(f, b, 0, BASE), shade(own, 0.25)),
       this.face(front(l, r, 0, rim), css(PAINT.wall)), this.face(front(l, r, 0, BASE), h.colour),
@@ -197,8 +207,9 @@ export class Drawing {
       el("path", { d: frames, fill: css(PAINT.dark) }), ...Object.entries(glass).filter(([, d2]) => d2).map(([state, d2]) => el("path", { d: d2, fill: css(PAINT[state]), class: "glass" })),
       this.face(flat(l, r, b, f, rim), css(PAINT.slab)), this.face(flat(l + 0.16, r - 0.16, b + 0.16, f - 0.16, rim), "#a5a59d"),
       this.face(front(sl, sr, top, top + 0.75, sf - f), css(PAINT.wall)), this.face(side(sf, sb, top, top + 0.75, sr), SIDE), this.face(flat(sl - 0.07, sr + 0.07, sb - 0.07, sf + 0.07, top + 0.78), h.colour),
-      this.drum(h.front.x, top + 0.06, z - 0.1, 0.44, 0.62, inTank ? "#9a6322" : css(PAINT.drum), inTank ? "#b77c36" : "#36424a"),
-      el("path", { d: rise, class: "way", stroke: mix(PAINT.clean, PAINT.dirty, this.street(h.id)), "stroke-width": 0.2 }),
+      this.drum(h.front.x, top + 0.06, z - 0.1, 0.44, 0.62, drum, lid),
+      el("path", { d: low, class: "way", stroke: water, "stroke-width": 0.2 }), el("path", { d: high, class: "way", stroke: site.shut ? "#8b9aa0" : water, "stroke-width": 0.2 }),
+      el("circle", { cx: wheel.x, cy: wheel.y, r: 0.34, fill: "none", stroke: css(site.shut ? PAINT.alarm : PAINT.band), "stroke-width": 0.15 }),
       this.face(front(x - wide / 2 - 0.06, x + wide / 2 + 0.06, top - 0.04, top + 0.64, 0.3), css(PAINT.slab)), this.face(front(x - wide / 2, x + wide / 2, top + 0.02, top + 0.58, 0.33), h.colour),
       el("text", { transform: `matrix(${this.along.toFixed(4)} ${this.lean.toFixed(4)} 0 ${this.stand.toFixed(4)} ${word.x.toFixed(2)} ${word.y.toFixed(2)})`, "font-size": letters.toFixed(2) }, site.board));
   }

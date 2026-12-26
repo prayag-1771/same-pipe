@@ -31,6 +31,15 @@ export const MAPS_TRIED = 240;
  */
 export const NEAR = { drain: 8, dug: 3, nothing: 0.6 };
 
+/**
+ * A chlorine strip dipped in the street tap. Sewage uses up the chlorine that keeps pipe water safe,
+ * often before anyone sees or smells it. But where water comes for an hour a day, clean pipes can
+ * have little chlorine too. If 9 in 10 dirty taps and 3 in 10 clean ones have almost none, "none"
+ * counts 3 times, and a tap that has chlorine 0.14 times.
+ */
+export const NO_CHLORINE_IF_DIRTY = 0.9;
+export const NO_CHLORINE_IF_CLEAN = 0.3;
+
 const LOG_DIRTY = Math.log(SAYS_DIRTY_IF_DIRTY / SAYS_DIRTY_IF_CLEAN);
 const LOG_CLEAN = Math.log((1 - SAYS_DIRTY_IF_DIRTY) / (1 - SAYS_DIRTY_IF_CLEAN));
 
@@ -100,10 +109,17 @@ function pipeTapEvidence(pipeTap) {
   return pipeTap === "clean" ? Math.log(0.1 / 0.95) : 0;
 }
 
+function chlorineEvidence(chlorine) {
+  if (chlorine === "none") {
+    return Math.log(NO_CHLORINE_IF_DIRTY / NO_CHLORINE_IF_CLEAN);
+  }
+  return chlorine === "ok" ? Math.log((1 - NO_CHLORINE_IF_DIRTY) / (1 - NO_CHLORINE_IF_CLEAN)) : 0;
+}
+
 /**
  * Work out where the contamination enters and how likely each building is to get dirty water.
- * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, near?}. `near` is what its
- * assistant told: "drain", "dug" or "nothing". It is left out for a building nobody asked.
+ * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, chlorine?, near?}. `near` is
+ * what its assistant told: "drain", "dug" or "nothing". It is left out for a building nobody asked.
  *
  * Returns {
  *   homesDirty, alarm,
@@ -124,7 +140,8 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
   const feeders = likelyFeeders(buildings);
   const order = feeders.map((f) => f.index);
   const homes = buildings.map(homesEvidence);
-  const tap = buildings.map((b) => pipeTapEvidence(b.pipeTap));
+  // Both are about the street pipe, before the building's own tank.
+  const tap = buildings.map((b) => pipeTapEvidence(b.pipeTap) + chlorineEvidence(b.chlorine));
   const near = buildings.map((b) => Math.log(NEAR[b.near] ?? 1));
   const random = seeded(seed);
   // Every weight is divided by e^highest, so large towns do not overflow. No subtree can
@@ -201,14 +218,15 @@ function add(map, key, value) {
 
 /**
  * Which message a building should get: "strong" (do not drink it), "careful" (boil it to
- * be safe) or "none". Homes that already say "dirty" always get at least the careful one.
+ * be safe) or "none". Homes that already say "dirty" always get at least the careful one, and so
+ * does a building whose clear water has almost no chlorine left.
  */
 export function messageFor(building, trace) {
   const chance = trace.chance[building.id] ?? 0;
   if (trace.alarm && (chance >= STRONG || (building.dirty || 0) >= HOMES_FOR_ALARM)) {
     return "strong";
   }
-  if ((building.dirty || 0) > 0 || (trace.alarm && chance >= CAREFUL)) {
+  if ((building.dirty || 0) > 0 || building.chlorine === "none" || (trace.alarm && chance >= CAREFUL)) {
     return "careful";
   }
   return "none";

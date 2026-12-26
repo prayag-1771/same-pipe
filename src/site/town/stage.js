@@ -3,7 +3,7 @@
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { shuffledPanes } from "../panes.js";
-import { BLOCK, dig, ground, house, neighbourhood, painted, morningSky, streetLamps, table, tower, trees, valves } from "./model.js";
+import { BLOCK, dig, ground, house, neighbourhood, painted, morningSky, streetLamps, table, tankValve, tower, trees, valves } from "./model.js";
 import { PAINT, coatOf } from "./paint.js";
 import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
@@ -11,12 +11,16 @@ import { PIPE_Y, tubes, waterMaterial } from "./water.js";
 
 const FOV = 24;
 const FAR_BEHIND = -8;
+/** Farther than any water comes. */
+const NEVER = 1e6;
 /** Seconds of drawing to watch before judging the speed, and the frames a second that are too few. */
 const WATCH = 2.2;
 const ROUGH = 24;
 const STUCK = 9;
 /** Half the width of the pit at the leak. */
 const PIT = 1.8;
+/** How high up its wall a building's tank valve sits. */
+const VALVE = 1.02;
 const ease = "power2.inOut";
 const radians = THREE.MathUtils.degToRad;
 
@@ -114,7 +118,7 @@ export class Stage {
       this.build(view);
       this.shape = shape;
     }
-    const story = JSON.stringify([view.day, view.place, view.buildings.map((b) => [b.id, b.dirty, b.clean])]);
+    const story = JSON.stringify([view.day, view.place, view.buildings.map((b) => [b.id, b.dirty, b.clean, b.shut])]);
     const newDay = view.day !== this.view?.day;
     this.view = view;
     if (story !== this.story) {
@@ -163,8 +167,10 @@ export class Stage {
     for (const h of plan.houses) {
       const site = sites.find((s) => s.id === h.id);
       const made = house({ ...h, name: site.board || site.name }, plan.pane, coat);
-      this.town.add(made.group);
-      this.houses.set(h.id, { ...h, ...made, front: front(h), panes: [], shown: [], flash: -1 });
+      const valve = tankValve();
+      valve.group.position.set(front(h).x, VALVE, front(h).z);
+      this.town.add(made.group, valve.group);
+      this.houses.set(h.id, { ...h, ...made, valve, front: front(h), panes: [], shown: [], flash: -1 });
     }
     this.town.add(valves([tank.joint, ...plan.houses.map((h) => h.joint)], PIPE_Y), table(plan));
     this.pipes = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial());
@@ -208,12 +214,19 @@ export class Stage {
     for (const h of this.houses.values()) {
       const top = h.top + 0.9;
       const inlet = new THREE.Vector3(h.x + h.riser, top, h.z - 0.1);
-      runs.push({
-        points: rounded([flat(h.joint, PIPE_Y), flat(h.front, PIPE_Y), flat(h.front, top), inlet, inlet.clone().setY(top - 0.16)], 0.16),
-        start: this.come[h.id] ?? 0, radius: 0.095, dirt: () => street(h.id),
-      });
+      const { shut } = site[h.id];
+      const up = rounded([flat(h.joint, PIPE_Y), flat(h.front, PIPE_Y), flat(h.front, top), inlet, inlet.clone().setY(top - 0.16)], 0.16);
+      const at = up.findIndex((p) => p.y >= VALVE);
+      const start = this.come[h.id] ?? 0;
+      const far = up.slice(1, at + 1).reduce((sum, p, i) => sum + p.distanceTo(up[i]), 0);
+      // Behind a closed valve the pipe stays as it is: the morning's water never gets there.
+      runs.push({ points: up.slice(0, at + 1), start, radius: 0.095, dirt: () => street(h.id) },
+        { points: up.slice(at), start: shut ? NEVER : start + far, radius: 0.095, dirt: () => (shut ? 0 : street(h.id)) });
+      this.turnValve(h, shut);
+      h.shut = shut;
+      h.fills = shut ? "clean" : inTank(h.id) || street(h.id) >= 0.5 ? "dirty" : "drum";
       h.panes = shuffledPanes(site[h.id], view.day);
-      h.drum.material.color.set(inTank(h.id) ? PAINT.dirty : PAINT.drum);
+      h.drum.material.color.set(inTank(h.id) ? PAINT.dirty : shut ? PAINT.clean : PAINT.drum);
       gsap.killTweensOf(h.lid.position);
       gsap.killTweensOf(h.lid.rotation);
       h.lid.position.set(inTank(h.id) ? 0.5 : 0, inTank(h.id) ? 0.42 : 0.7, 0);
@@ -224,6 +237,24 @@ export class Stage {
     this.markTrouble(place, bad);
     const times = view.buildings.filter((b) => b.id in this.come).map((b) => ({ come: this.come[b.id], minute: b.minute })).sort((a, b) => a.come - b.come);
     this.clock = times.reduce((list, t) => [...list, { come: t.come, minute: Math.max(t.minute, list.at(-1)?.minute ?? 0) }], []);
+  }
+
+  /** Turn the wheel of a building's tank valve, and paint it red when it is closed. */
+  turnValve(h, shut) {
+    const { wheel, paint } = h.valve;
+    if (Boolean(shut) === Boolean(h.shut)) {
+      return;
+    }
+    gsap.killTweensOf(wheel.rotation);
+    const colour = new THREE.Color(shut ? PAINT.alarm : PAINT.band);
+    const turn = shut ? -Math.PI * 3 : 0;
+    if (this.still) {
+      wheel.rotation.z = turn;
+      paint.color.copy(colour);
+      return;
+    }
+    gsap.to(wheel.rotation, { z: turn, duration: 1.5, ease: "power2.inOut" });
+    gsap.to(paint.color, { r: colour.r, g: colour.g, b: colour.b, duration: 0.9, delay: 0.4 });
   }
 
   markTrouble(place, bad) {
@@ -304,8 +335,9 @@ export class Stage {
     this.run(this.brief ? 1.7 : 2.4);
   }
 
-  /** Let the morning water in from the tank. Windows change when it reaches them. */
-  run(seconds = 2.6) {
+  /** Let the morning water in from the tank. Windows change when it reaches them. With `known`, the
+   *  place where the contamination enters is marked from the start. */
+  run(seconds = 2.6, known = false) {
     gsap.killTweensOf(this.water, "front,pit");
     if (this.still) {
       this.finish();
@@ -320,6 +352,9 @@ export class Stage {
       h.flash = -1;
     }
     gsap.to(this.water, { front: this.plan.far + 14, duration: seconds, ease: "none", onComplete: () => this.showTrouble() });
+    if (known) {
+      this.showTrouble();
+    }
   }
 
   showTrouble() {
@@ -694,6 +729,12 @@ export class Stage {
     const colour = new THREE.Color();
     for (const h of this.houses.values()) {
       const come = this.water.front - (this.come[h.id] ?? 0) - 2.6;
+      // The tank turns brown when dirty water runs into it. Behind a closed valve it stays clean.
+      const tank = h.fills === "dirty" && come <= h.top * 0.75 && !(this.view.place.kind === "tank") ? "drum" : h.fills;
+      if (tank !== h.tankShown) {
+        h.tankShown = tank;
+        h.drum.material.color.set(PAINT[tank]);
+      }
       let changed = false;
       h.spots.forEach((s, i) => {
         const state = come > s.y * 0.75 ? h.panes[i] : "quiet";

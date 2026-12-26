@@ -72,6 +72,14 @@
           <p>A simple response is to warn everyone within a set radius. Here, 250 metres covers {{wrong}} with clean water, and misses {{missed}}, further down the same pipe.</p>
           {{warned}}
         </section>
+        <section class="panel" id="stop" data-day="3" data-look="whole" data-morning>
+          <h2>The next morning, the valves are closed in time</h2>
+          <p>Water reaches one building after the other, so there is time. Each site on the dirty stretch tells its caretaker the evening before: close the tank valve before the water comes.</p>
+          <div class="pair" role="group" aria-label="Valves of the tanks"><button type="button" data-valves="shut" aria-pressed="true">Valves closed</button><button type="button" data-valves="open" aria-pressed="false">Valves left open</button></div>
+          {{tanks}}
+          <p class="state" id="tanks-say" data-level="none" aria-live="polite">{{tanksSay}}</p>
+          <button type="button" class="button" id="morning-again">Run this morning again</button>
+        </section>
         <section class="panel" id="closed" data-day="5" data-look="whole">
           <h2>Residents close the case</h2>
           <p>On day 4 the department reports the fault as fixed. Three homes at Gulmohar still see dirty water, so the case stays open.</p>
@@ -88,6 +96,7 @@
           <div id="test-result" aria-live="polite" hidden>
             <p class="state" id="test-says"></p>
             <dl id="test-facts"></dl>
+            <button type="button" class="button" id="test-valves">Next morning: close the warned buildings' valves</button>
             <button type="button" class="button" id="hundred">Do it 100 times</button>
             <table class="facts" id="hundred-table" hidden></table>
           </div>
@@ -179,7 +188,7 @@
       <table class="files">
         <thead><tr><th scope="col">File</th><th scope="col">What is in it</th><th scope="col">Who can use it</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><a class="reading" href="{{gulmohar}}water.json">water.json</a></th><td>Counts of dirty and clean answers for each day, the supply time, the position</td><td>Anyone. Other buildings read it without asking.</td></tr>
+          <tr><th scope="row"><a class="reading" href="{{gulmohar}}water.json">water.json</a></th><td>Counts of dirty and clean answers for each day, a chlorine strip's reading, the supply time, the position</td><td>Anyone. Other buildings read it without asking.</td></tr>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}agent-manifest.json">agent-manifest.json</a></th><td>The building's agents, the questions they take, and the neighbours they may contact</td><td>Any agent that wants to talk to this building</td></tr>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}gulmohar_water.hocon">gulmohar_water.hocon</a></th><td>The agents' full instructions and what each may pass on</td><td>Anyone who wants to check how it works</td></tr>
           <tr><th scope="row"><span class="reading">notes.json</span></th><td>What happened near the building: digging, a broken drain, a tank cleaning</td><td>Its own agent only. Other buildings must ask, and the resident must allow it.</td></tr>

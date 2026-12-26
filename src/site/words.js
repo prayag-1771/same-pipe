@@ -13,6 +13,24 @@ export const WORDS = {
     counted: ({ water, colour, smell }) => `Counted: ${water === "clean" ? "clear" : [colour, smell && "smells"].filter(Boolean).join(", ") || "dirty"}. Press another glass to change it.`,
     unread: "I could not tell from that. Please press a glass.", needOne: "Press a glass, or write a few words first.", listening: "Listening…", micFailed: "I could not hear that. Please type it or press a glass.",
 
+    valveClose: (t) => `Close our tank valve before ${t}`, valveWhy: (at, m) => `Dirty water reaches us ${m} minutes after ${at}. A closed valve keeps it out of our tank.`, valveFirst: "Dirty water gets into the pipe just before us. A closed valve keeps it out of our tank.", valveDone: "The valve is closed",
+    valveShut: "Our tank valve is closed", valveShutWhy: (t) => `The dirty water that comes at ${t} stops at the valve. The tank keeps the water it has.`, valveUndo: "It is not closed",
+    valveOpen: "We can open the tank valve again", valveOpenWhy: "Our homes say the water is clean. Let the street tap run for a while first.", valveOpened: "The valve is open",
+    tellCaretaker: "Tell the caretaker", caretakerTitle: "Message for the caretaker", reachesIn: (m) => `Dirty water reaches us in ${m} min`, reachesNow: "Dirty water runs into our tank", reachesShut: "Dirty water stopped at our valve",
+
+    actedTitle: "What this page did by itself", actRead: "Read the warning and send it", actCounted: (d, n) => `Counted your answer: ${d} of our ${n} homes ${d === 1 ? "says" : "say"} dirty`, actStrip: () => "Counted your strip: almost no chlorine",
+    actAsking: () => "Asking the other buildings' websites…", actAsked: (n) => `Asked ${n} other buildings' websites`, actFew: (n) => `Too few answers to say where it enters. ${n} more dirty ${n === 1 ? "tap" : "taps"} would settle it`,
+    actFound: (at, sure) => `Found where it enters: just before ${at}, ${sure}% sure`, actTank: (at, sure) => `Found the cause: ${at}'s own tank, ${sure}% sure`, actClean: () => "It is not on our pipe, as far as the answers show",
+    actValve: (t) => `Worked out when it comes: ${t}. The caretaker's message is ready`, actReady: (n) => `Wrote the warning for our ${n} homes. A person sends it`,
+
+    stripWhy: "Looks clear, but is it? A chlorine strip can show more.", stripOpen: "Check a strip by photo", stripCounted: { none: "Counted: almost no chlorine in our water.", ok: "Counted: chlorine is there." }, stripTitle: "Check the chlorine with a photo",
+    stripHow: "A little chlorine keeps pipe water safe. Sewage uses it up, often before the water looks dirty. Dip a chlorine strip in water from the street tap, lay it beside the colour chart on its box, and take one photo of both.",
+    stripTake: "Take or choose a photo", stripSample: "Try a made-up photo", stripAgain: "Press the spots again", stripCount: "Count it for our building", stripFailed: "This file could not be opened as a photo.", stripMadeUp: "A made-up photo in yellow light. The three spots are already pressed.",
+    stripPress: { pad: "Press the wet pad of the strip.", zero: "Press the chart's square for 0.", some: "Press the chart's square for 0.5." },
+    stripSays: { none: ["Almost no chlorine", "Clear water can still carry sewage. Boil it before drinking, and tell your building."], ok: ["Chlorine is there", "That is a good sign, but it does not prove the water is safe."], unsure: ["Too close to call", "Take another photo in daylight, with no shade on the strip."], retake: ["This cannot be read", "Press the pad and the two squares again, or take a sharper photo in daylight."] },
+    stripFine: "The photo stays on your device. A strip shows chlorine, not germs, and this reading has only been tried on made-up photos so far. Only a lab can say water is safe.",
+    chlorineSaid: { none: "Test strip: almost no chlorine", ok: "Test strip: chlorine is there" }, askedAgain: "This page asks them again every five minutes.",
+
     homesCount: (n) => `What our ${n} homes say`, homesSay: { dirty: "dirty", clean: "clean", quiet: "have not said" }, askHomes: "Ask the homes that have not said",
     askText: (name, link) => `${name}: how is your tap water today? Please tell us with one press here: ${link}`,
 
@@ -27,7 +45,7 @@ export const WORDS = {
     homesSaid: (d, c) => (d + c ? [d && `${d} dirty`, c && `${c} clean`].filter(Boolean).join(", ") : "nothing yet"),
     how: "How the pipe is worked out", lgWindow: "Each window is one home:", lgClean: "clean", lgDirty: "dirty", lgQuiet: "no answer", lgStrong: "told not to drink", lgCareful: "told to boil",
     howText: "Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.",
-    arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "250 m radius", tankMark: "Overhead tank",
+    arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "250 m radius", tankMark: "Overhead tank", shutMark: "valve closed",
 
     askTitle: (name) => `Ask ${name}`, askIntro: "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।",
     keyNote: "Everything else on this page works without a key.",
@@ -62,6 +80,24 @@ export const WORDS = {
     counted: ({ water, colour, smell }) => `गिन लिया: ${water === "clean" ? "साफ़" : [{ yellow: "पीला", brown: "भूरा", black: "काला" }[colour], smell && "बदबूदार"].filter(Boolean).join(", ") || "गंदा"}। बदलने के लिए दूसरा गिलास दबाएँ।`,
     unread: "इससे समझ नहीं आया। कृपया एक गिलास दबाएँ।", needOne: "एक गिलास दबाएँ, या पहले कुछ लिखें।", listening: "सुन रहे हैं…", micFailed: "सुनाई नहीं दिया। लिखें या गिलास दबाएँ।",
 
+    valveClose: (t) => `${t} से पहले हमारी टंकी का वाल्व बंद करें`, valveWhy: (at, m) => `गंदा पानी ${at} के ${m} मिनट बाद हम तक पहुँचता है। वाल्व बंद हो तो वह टंकी में नहीं जाता।`, valveFirst: "गंदा पानी हमारे ठीक पहले पाइप में मिलता है। वाल्व बंद हो तो वह टंकी में नहीं जाता।", valveDone: "वाल्व बंद है",
+    valveShut: "हमारी टंकी का वाल्व बंद है", valveShutWhy: (t) => `${t} बजे आने वाला गंदा पानी वाल्व पर रुक जाएगा। टंकी में पहले वाला पानी ही रहेगा।`, valveUndo: "वाल्व बंद नहीं है",
+    valveOpen: "अब टंकी का वाल्व खोल सकते हैं", valveOpenWhy: "हमारे घरों ने पानी साफ़ बताया है। पहले सड़क वाले नल से थोड़ा पानी बहने दें।", valveOpened: "वाल्व खुला है",
+    tellCaretaker: "चौकीदार को बताएँ", caretakerTitle: "चौकीदार के लिए संदेश", reachesIn: (m) => `गंदा पानी ${m} मिनट में हम तक पहुँचेगा`, reachesNow: "गंदा पानी हमारी टंकी में जा रहा है", reachesShut: "गंदा पानी हमारे वाल्व पर रुक गया",
+
+    actedTitle: "इस पेज ने ख़ुद क्या किया", actRead: "चेतावनी पढ़ें और भेजें", actCounted: (d, n) => `आपका जवाब गिना: हमारे ${n} में से ${d} घरों ने पानी गंदा बताया`, actStrip: () => "आपकी स्ट्रिप गिनी: क्लोरीन लगभग नहीं",
+    actAsking: () => "बाकी इमारतों की वेबसाइटों से पूछ रहे हैं…", actAsked: (n) => `${n} और इमारतों की वेबसाइटों से पूछा`, actFew: (n) => `कहाँ मिल रही है, यह बताने के लिए जवाब कम हैं। ${n} और गंदे नल से पता चल जाएगा`,
+    actFound: (at, sure) => `गंदगी की जगह मिली: ${at} से ठीक पहले, ${sure}% पक्का`, actTank: (at, sure) => `कारण मिला: ${at} की अपनी टंकी, ${sure}% पक्का`, actClean: () => "जवाबों के अनुसार गंदगी हमारी पाइप पर नहीं है",
+    actValve: (t) => `पानी कब आएगा, पता किया: ${t}। चौकीदार का संदेश तैयार है`, actReady: (n) => `हमारे ${n} घरों के लिए चेतावनी लिखी। भेजना किसी इंसान का काम है`,
+
+    stripWhy: "पानी साफ़ दिखता है, पर क्या है? क्लोरीन स्ट्रिप से और पता चलता है।", stripOpen: "स्ट्रिप की फ़ोटो से जाँचें", stripCounted: { none: "गिन लिया: हमारे पानी में क्लोरीन लगभग नहीं है।", ok: "गिन लिया: क्लोरीन मौजूद है।" }, stripTitle: "फ़ोटो से क्लोरीन जाँचें",
+    stripHow: "थोड़ी क्लोरीन पाइप के पानी को सुरक्षित रखती है। गंदगी उसे ख़त्म कर देती है, अक्सर पानी गंदा दिखने से पहले। सड़क वाले नल के पानी में स्ट्रिप डुबोएँ, उसे डिब्बे के रंगों वाले चार्ट के पास रखें और दोनों की एक फ़ोटो लें।",
+    stripTake: "फ़ोटो लें या चुनें", stripSample: "बनाई हुई फ़ोटो से देखें", stripAgain: "जगहें फिर से दबाएँ", stripCount: "हमारी इमारत के लिए गिनें", stripFailed: "यह फ़ाइल फ़ोटो की तरह नहीं खुली।", stripMadeUp: "पीली रोशनी में बनाई हुई फ़ोटो। तीनों जगहें पहले से दबी हैं।",
+    stripPress: { pad: "स्ट्रिप का गीला हिस्सा दबाएँ।", zero: "चार्ट में 0 वाला खाना दबाएँ।", some: "चार्ट में 0.5 वाला खाना दबाएँ।" },
+    stripSays: { none: ["क्लोरीन लगभग नहीं है", "साफ़ दिखने वाले पानी में भी गंदगी हो सकती है। उबालकर पिएँ और अपनी इमारत को बताएँ।"], ok: ["क्लोरीन मौजूद है", "यह अच्छी बात है, पर इससे साबित नहीं होता कि पानी सुरक्षित है।"], unsure: ["साफ़ पता नहीं चल रहा", "दिन की रोशनी में एक और फ़ोटो लें, स्ट्रिप पर छाया न हो।"], retake: ["यह पढ़ा नहीं जा सका", "स्ट्रिप और दोनों खाने फिर से दबाएँ, या दिन की रोशनी में साफ़ फ़ोटो लें।"] },
+    stripFine: "फ़ोटो आपके फ़ोन में ही रहती है। स्ट्रिप क्लोरीन दिखाती है, कीटाणु नहीं, और यह तरीका अभी सिर्फ़ बनाई हुई फ़ोटो पर आज़माया गया है। पानी सुरक्षित है या नहीं, यह लैब ही बता सकती है।",
+    chlorineSaid: { none: "टेस्ट स्ट्रिप: क्लोरीन लगभग नहीं", ok: "टेस्ट स्ट्रिप: क्लोरीन मौजूद" }, askedAgain: "यह पेज हर पाँच मिनट में उनसे फिर पूछता है।",
+
     homesCount: (n) => `हमारे ${n} घर क्या कहते हैं`, homesSay: { dirty: "गंदा", clean: "साफ़", quiet: "ने नहीं बताया" }, askHomes: "जिन घरों ने नहीं बताया, उनसे पूछें",
     askText: (name, link) => `${name}: आज आपके नल का पानी कैसा है? यहाँ एक बटन दबाकर बताएँ: ${link}`,
 
@@ -76,7 +112,7 @@ export const WORDS = {
     homesSaid: (d, c) => (d + c ? [d && `${d} गंदा`, c && `${c} साफ़`].filter(Boolean).join(", ") : "अभी कुछ नहीं"),
     how: "पाइप का पता कैसे लगाया जाता है", lgWindow: "हर खिड़की एक घर है:", lgClean: "साफ़", lgDirty: "गंदा", lgQuiet: "जवाब नहीं", lgStrong: "पीने से मना किया", lgCareful: "उबालने को कहा",
     howText: "टंकी के पास की इमारतों में पानी पहले आता है। हर इमारत की साइट अपने पानी का समय बताती है, जिससे अंदाज़ा होता है कि पानी किससे होकर किस तक जाता है। साइट 240 संभावित नक्शे जाँचती है और जो जवाबों से सबसे ज़्यादा मेल खाएँ उन पर भरोसा करती है। यह ग़लत भी हो सकती है, इसलिए यह बताती है कि कितनी पक्की है। पानी की जाँच फिर भी ज़रूरी है।",
-    arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "250 मीटर का घेरा", tankMark: "पानी की टंकी",
+    arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "250 मीटर का घेरा", tankMark: "पानी की टंकी", shutMark: "वाल्व बंद",
 
     askTitle: (name) => `${name} से पूछें`, askIntro: "यह आपके नल का जवाब गिनता है, पड़ोसी इमारतों के सहायकों से पूछता है कि उनके पास क्या हुआ, और चेतावनी या पत्र लिखता है।",
     keyNote: "बाकी पूरा पेज key के बिना चलता है।",

@@ -3,7 +3,7 @@
 import { App } from "./front.js";
 
 const PIPES = ["shanti", "vidyalaya", "palm", "gulmohar", "greenpark", "lakeview", "saikrupa", "ashirwad"];
-const STEPS = ["start", "one", "asking", "found", "circle", "closed"];
+const STEPS = ["start", "one", "asking", "found", "circle", "stop", "closed"];
 
 export function registerActions(actions) {
   actions.register({
@@ -26,7 +26,7 @@ export function registerActions(actions) {
     effect: "write",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["step"],
-      properties: { step: { type: "string", enum: STEPS, description: "start: overview. one: the first reports, day 1. asking: the sites ask each other. found: the entry point. circle: compared with a 250 metre radius. closed: residents close the case, day 5." } },
+      properties: { step: { type: "string", enum: STEPS, description: "start: overview. one: the first reports, day 1. asking: the sites ask each other. found: the entry point. circle: compared with a 250 metre radius. stop: the next morning, when the warned buildings have closed their tank valves. closed: residents close the case, day 5." } },
     },
     execute: (args) => App.page.showPart(args.step),
   });

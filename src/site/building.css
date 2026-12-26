@@ -37,6 +37,10 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 .advice-body { padding: 17px 24px 4px; font-size: 17px; } .advice-body p { max-width: 68ch; } .advice-body p:empty { display: none; } .advice-body p + p { margin-top: 8px; }
 .advice-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: auto; padding: 12px 24px 20px; } #case-line { flex: 1 1 200px; font-weight: 500; }
 
+/* our tank's valve: the one thing that cannot wait until the water is here */
+.valve { --turn: var(--alarm); display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px 16px; align-items: center; margin: 16px 24px 4px; padding: 15px 18px 6px; border: 1px solid var(--line); border-left: 5px solid var(--turn); border-radius: 9px; background: var(--paper); } .valve[data-state="shut"] { --turn: var(--clean); } .valve[data-state="open"] { --turn: var(--good); }
+.valve-mark { width: 44px; height: 44px; color: var(--turn); transition: transform 1.2s, color .4s; } .valve[data-state="shut"] .valve-mark { transform: rotate(180deg); } .valve h3 { font-size: 19px; line-height: 1.3; } .valve p { font-size: 15.5px; line-height: 1.45; } .valve .buttons { grid-column: 1 / 3; margin-top: 10px; } .valve details { grid-column: 1 / 3; margin-top: 2px; } .valve pre { padding: 0 0 10px; font-size: 15.5px; line-height: 1.55; }
+
 /* what our homes say: the building's own windows */
 .homes { display: flex; flex-direction: column; }
 .wall-place { display: grid; place-items: end center; margin: 14px -24px 0; padding: 26px 16px 12px; background: linear-gradient(0deg, #aebfa6 12px, transparent 0), var(--map); } .homes .wall { --pane: clamp(15px, 1.5vw, 22px); --between: clamp(8px, .9vw, 14px); padding: 18px 20px 28px; }
@@ -55,6 +59,18 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -4px 0 8px; font-size: 16px; font-weight: 400; } .tick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--water); }
 .write { display: flex; flex-wrap: wrap; gap: 8px; } .write input { flex: 1 1 190px; min-width: 0; } .write .button { flex: none; min-height: 46px; }
 #words-note { margin-top: 10px; } .tap .fine { margin-top: 12px; }
+.strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); } .strip-row p { flex: 1 1 200px; font-weight: 500; } .strip-row .plain { margin: 0; }
+
+/* what the page did by itself after one report */
+.acted { margin: 0 0 16px; padding: 15px 18px 17px; border-radius: 9px; background: var(--page); } .acted ol { margin-top: 8px; } .acted li { position: relative; padding: 5px 0 5px 29px; line-height: 1.4; animation: come .35s; } .acted li::before { content: ""; position: absolute; left: 1px; top: 7px; width: 17px; height: 17px; border-radius: 50%; background: var(--good); } .acted li::after { content: ""; position: absolute; left: 7px; top: 10px; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(40deg) scale(.86); }
+.acted .busy::before { background: none; border: 2.500px solid var(--water); border-right-color: transparent; animation: turn 1s linear infinite; } .acted .busy::after { display: none; } .acted .button { margin-top: 11px; } @keyframes come { from { opacity: 0; transform: translateY(5px); } } @keyframes turn { to { transform: rotate(360deg); } }
+
+/* the photo of a chlorine strip */
+#strip { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px 24px 22px; border: 0; border-radius: var(--round); color: var(--ink); background: var(--panel); box-shadow: 0 12px 50px rgba(29, 43, 51, .4); } #strip::backdrop { background: rgba(29, 43, 51, .5); } #strip > p + .buttons, #strip-ask:not(:empty) { margin-top: 14px; } #strip > .fine { margin-top: 16px; }
+.strip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; } .strip-head button { width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; border: 0; background: none; } .strip-head svg { width: 22px; height: 22px; fill: currentColor; }
+#strip label.button { margin: 0; font-size: 16px; font-weight: 600; cursor: pointer; } #strip-file:focus-visible + * , #strip label:has(+ :focus-visible) { outline: 2px solid var(--water); outline-offset: 2px; }
+#strip-stage { margin-top: 12px; } #strip-photo { display: block; max-width: 100%; max-height: 46vh; margin: 0 auto; border-radius: 9px; background: var(--page); cursor: crosshair; touch-action: manipulation; }
+.strip-result { margin-top: 12px; padding: 15px 18px 17px; border-radius: 9px; background: var(--page); border-left: 5px solid var(--quiet); } .strip-result[data-level="careful"] { border-color: var(--care); } .strip-result[data-level="none"] { border-color: var(--good); } #strip-says { font-size: 21px; font-weight: 600; line-height: 1.3; } #strip-count { margin-top: 12px; }
 
 /* the message for our homes */
 .warn { display: flex; flex-direction: column; }
@@ -62,14 +78,14 @@ label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; } .warn .button { padding-inline: 15px; } .sure { padding: 15px 18px 17px; border: 1px solid var(--key); border-radius: 8px; background: var(--raised); } .sure p { margin-bottom: 11px; font-weight: 500; } .buttons + .note, .sure + .note, .near .note { margin-top: 12px; }
 
 /* where the contamination enters, with the live town */
-.pipe { display: flex; flex-direction: column; padding-bottom: 14px; }
+.pipe { display: flex; flex-direction: column; padding-bottom: 14px; align-self: start; position: sticky; top: 12px; }
 .answer { margin-top: 3px; font-size: clamp(20px, 1.7vw, 25px); line-height: 1.32; font-weight: 500; letter-spacing: -.008em; } #roads-box { margin-top: 8px; color: var(--soft); }
 .roads { display: grid; margin-top: 8px; color: var(--ink); } .roads li { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(60px, 1fr) 52px; gap: 2px 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.3; } .roads strong { text-align: right; font-size: 18px; font-weight: 500; } .roads small { grid-column: 2 / 4; font-size: 13.5px; color: var(--soft); }
 .road-pipe { position: relative; height: 12px; border-radius: 3px; background: var(--wash); } .road-pipe b { display: block; width: calc(var(--share) * 100%); height: 100%; border-radius: 3px; background: var(--dirty); transition: width .6s; } .road-pipe u { position: absolute; left: calc(var(--before) * 100%); top: -4px; bottom: -4px; width: 2px; background: var(--ink); box-shadow: 0 0 0 1px var(--panel); }
-.stage-place { flex: 1; min-height: 440px; margin: 14px -24px 0; }
+.stage-place { height: clamp(440px, calc(100svh - 330px), 720px); margin: 14px -24px 0; }
 .stage { position: relative; height: 100%; overflow: hidden; border-block: 1px solid var(--line); }
 .town-window { position: absolute; inset: 44px 3% 66px; }
-.clock { right: 14px; top: 11px; padding: 4px 11px; border-radius: 7px; background: rgba(255, 255, 255, .86); }
+.clock { right: 14px; top: 11px; padding: 4px 11px; border-radius: 7px; background: rgba(255, 255, 255, .86); } #reaches { display: block; font-weight: 600; color: var(--alarm-ink); } #reaches[data-level="none"] { color: var(--water); }
 .looks { position: absolute; left: 14px; bottom: 14px; } .looks button { font-size: 14.5px; }
 .stage-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; } .stage-tools .button { background: var(--raised); min-height: 44px; padding: 5px 14px 5px 11px; font-size: 14.5px; }
 html:not(.big-town) #follow { display: none; }
@@ -104,14 +120,14 @@ footer { max-width: 1560px; margin: 0 auto; padding: 0 var(--gutter) 40px; color
   .sections { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--line); }
   .sections a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 58px; padding: 5px 4px; font-size: 13.5px; line-height: 1.15; text-align: center; color: var(--ink); } .sections svg { display: block; width: 21px; height: 21px; fill: var(--water); }
   .replay { flex-wrap: wrap; } .days { flex: 1 1 calc(100% - 62px); } .days li { flex: 1; } .days button { width: 100%; padding: 3px 4px; } .replay-note { flex-basis: 100%; margin: 0; }
-  .desk { display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 40px; } .stage-place { flex: none; height: 380px; min-height: 0; }
+  .desk { display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 40px; } .pipe { align-self: stretch; position: static; } .stage-place { height: 380px; }
 }
 @media (max-width: 560px) {
   .card { padding: 17px 16px 19px; } .stage-place, .wall-place { margin-inline: -16px; } .advice-head { padding: 16px; gap: 14px; } .advice-body { padding: 14px 16px 2px; } .advice-foot { padding: 10px 16px 16px; } .advice h2 { font-size: 25px; } .advice-mark { width: 56px; height: 56px; } .advice .button { width: 100%; }
   html:lang(en) .nameplate [lang="hi"], html:lang(hi) .nameplate span:not([lang]), .happened { display: none; } html:lang(hi) .nameplate span { margin: 0; color: var(--ink); font-weight: 600; font-size: 19px; } .languages button { padding: 4px 10px; } .days small { display: none; }
   .glasses { grid-template-columns: repeat(2, minmax(0, 1fr)); } .glass { grid-template-columns: auto 1fr; justify-items: start; align-items: center; gap: 13px; min-height: 92px; padding: 10px 13px; font-size: 17px; text-align: left; } .glass svg { width: 42px; }
   .homes .wall { --pane: 18px; --between: 10px; } .homes-counts strong { font-size: 30px; }
-  .write input { flex-basis: 100%; } .write .button { flex: 1; } .buttons .button { flex: 1 1 auto; } .homes .button { align-self: stretch; } .letter pre { padding: 18px 17px; }
+  .valve { margin-inline: 16px; padding-inline: 14px; } #strip { padding: 16px 16px 18px; } .write input { flex-basis: 100%; } .write .button { flex: 1; } .buttons .button { flex: 1 1 auto; } .homes .button { align-self: stretch; } .letter pre { padding: 18px 17px; }
   .stage-place { height: 360px; } .looks { left: 8px; bottom: 8px; } .looks button { padding: 3px 11px; font-size: 14px; } .stage-tools { right: 8px; bottom: 8px; } .stage-tools .button { padding: 5px 12px; } html:not(.big-town) #bigger-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .town-window { inset: 44px 1% 64px; }
   .roads li { grid-template-columns: minmax(0, 1fr) 52px; } .road-pipe { grid-column: 1 / -1; order: 3; margin: 4px 0; } .roads small { grid-column: 1 / -1; order: 4; }
   .facts td, .facts tbody th, .facts thead th { padding-right: 9px; } .facts thead th { font-size: 13.5px; } .facts em { display: block; margin: 0; } .chance i { width: 14px; }
@@ -122,6 +138,6 @@ footer { max-width: 1560px; margin: 0 auto; padding: 0 var(--gutter) 40px; color
 @media print {
   :root { color-scheme: light; --ink: #000; --soft: #333; --line: #999; --edge: #000; --panel: #fff; }
   body { background: #fff; color: #000; padding: 0; font-size: 12pt; } .desk { display: flex; flex-direction: column; padding: 0; margin: 0; max-width: none; } .stack { order: 2; display: block; }
-  .bar, .replay, .advice, .homes, .tap, .warn, .pipe, .said, .assistant, .near, footer, .letter .fine, .letter .buttons, .letter .plain, .note, #letter-title, .skip { display: none !important; }
+  .bar, .replay, .advice, .homes, .tap, .warn, .pipe, .said, .assistant, .near, #strip, footer, .letter .fine, .letter .buttons, .letter .plain, .note, #letter-title, .skip { display: none !important; }
   .card { border: 0; padding: 0; background: none; } .letter { display: block; } .letter pre, .letter pre.cut { max-height: none; mask: none; -webkit-mask: none; border: 0; background: none; color: #000; padding: 0; margin: 0 0 10mm; font-size: 12pt; } .record { break-inside: avoid; border-top: 1px solid #000; border-radius: 0; padding-top: 6mm; }
 }

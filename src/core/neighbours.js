@@ -36,6 +36,7 @@ export function checkedSite(raw, address) {
     return {
       day: whole(d?.day, 31), dirty, clean: Math.min(whole(d?.clean, homes), homes - dirty),
       pipeTap: ["dirty", "clean"].includes(d?.pipeTap) ? d.pipeTap : undefined,
+      chlorine: ["none", "ok"].includes(d?.chlorine) ? d.chlorine : undefined,
       ill: ["none", "some", "3 or more"].includes(d?.ill) ? d.ill : "none",
       colours: (Array.isArray(d?.colours) ? d.colours : []).filter((c) => ["yellow", "brown", "black"].includes(c)),
       smell: d?.smell === true,

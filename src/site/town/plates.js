@@ -67,11 +67,13 @@ export class Plates {
       p.at = spots[key] || null;
     };
     view.buildings.forEach((b) => {
-      put(b.id, b.id === view.me && view.words.here ? `${b.name} (${view.words.here})` : b.name);
+      const more = [b.id === view.me && view.words.here, b.shut && view.words.shut].filter(Boolean).join(", ");
+      put(b.id, more ? `${b.name} (${more})` : b.name);
       const p = this.all.get(b.id);
       p.kind = b.id === view.me ? "building me" : "building";
       p.node.classList.toggle("me", b.id === view.me);
       p.node.dataset.level = b.level;
+      p.node.classList.toggle("shut", Boolean(b.shut));
     });
     put("tank", view.words.tank);
     put("leak", view.words.leak);

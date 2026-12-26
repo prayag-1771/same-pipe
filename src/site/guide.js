@@ -1,6 +1,7 @@
 // The case as the front page's assistant reads it: the same calculation as the buildings' pages,
 // over the whole replayed town, with what the two neighbours' agents told counted in.
 import { TOWN } from "../town/town.mjs";
+import { valvePlan } from "../core/valve.js";
 import { traceFacts } from "./facts.js";
 import { ME, dayStory, nameOf, sites, told } from "./motipura.js";
 
@@ -13,7 +14,7 @@ export function caseFacts(day = TOWN.today) {
   const asked = place.roads.length > 1 ? told.filter((s) => s.asked).map((s) => s.id) : [];
   const claim = sites.find((s) => s.id === ME).days.find((d) => d.day === day)?.repairClaim;
   return {
-    ...traceFacts({ day, town: told, facts, buildings, place, alone: alone.place, nameOf, silent: [], asked }),
+    ...traceFacts({ day, town: told, facts, buildings, place, alone: alone.place, nameOf, silent: [], asked, valves: valvePlan({ town: told, place, buildings }).list }),
     askedBy: nameOf(ME),
     theCaseIs: CASE[buildings[ME].case] ?? "not opened yet",
     waterDepartmentSays: claim || "nothing yet",

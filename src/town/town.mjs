@@ -4,7 +4,8 @@
 //
 // x and y are metres. `arrives` is when the morning water reaches the building.
 // `days` is what each building's own site publishes on each day of the replay: how many
-// homes last said "dirty" or "clean", never which homes.
+// homes last said "dirty" or "clean", never which homes. `chlorine` is what a strip in the street
+// tap showed that day: "none" for almost none, or "ok".
 
 export const TOWN = {
   name: "Motipura",
@@ -64,7 +65,7 @@ export const BUILDINGS = [
   },
   {
     id: "ashirwad", name: "Ashirwad Apartments", nameHi: "आशीर्वाद अपार्टमेंट्स", kind: "housing society", homes: 28, x: 650, y: 535, arrives: "06:21",
-    neighbours: ["saikrupa"],
+    neighbours: ["saikrupa"], chlorine: { 3: "none" },
     days: { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [1, 1], 5: [0, 4] }, colours: ["yellow"], claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [{ day: 3, kind: "other", text: "Reminder: monthly meeting on Sunday at 6 pm." }],
   },

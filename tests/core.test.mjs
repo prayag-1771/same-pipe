@@ -5,7 +5,11 @@ import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
 import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
+import { colourAt, readStrip } from "../src/core/strip.js";
 import { dirtyBelow, trials } from "../src/core/trial.js";
+import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../src/core/valve.js";
+import { stripPhoto } from "../src/site/strip-photo.js";
+import { trySome } from "./sim_strip.mjs";
 import { FEEDS } from "../src/town/town.mjs";
 import { checkedNotes, nearBy } from "../src/core/notes.js";
 import { ownFacts, stillToAsk, traceFacts } from "../src/site/facts.js";
@@ -243,6 +247,64 @@ test("does not trust what other sites write", async () => {
   const { sites, silent } = await askAround(site("gulmohar"), { read: async (a) => (a.includes("palm") ? twin : read(a)) });
   assert.equal(sites.filter((s) => s.id === "gulmohar").length, 1);
   assert.ok(silent.includes("https://palm.example/water.json"));
+});
+
+/** Everything about one day, with the plan for the valves. */
+const storyOf = (sites, day) => {
+  const { trace, buildings } = follow(sites, day);
+  const place = whereItEnters(trace);
+  return { trace, buildings, place, plan: valvePlan({ town: sites, place, buildings }) };
+};
+/** The town after one building dipped a chlorine strip on `day`. */
+const withStrip = (id, day, chlorine) => TOWN_SITES.map((s) => (s.id === id ? { ...s, days: s.days.map((d) => (d.day === day ? { ...d, chlorine } : d)) } : s));
+
+test("the valves: who must close, in which order, and how many minutes each has", () => {
+  assert.deepEqual(storyOf(TOWN_SITES, 1).plan.list, [], "one complaint closes nobody's water");
+  const { plan, buildings } = storyOf(TOWN_SITES, 3);
+  assert.deepEqual(plan.list.map((s) => [s.id, s.after]), [["gulmohar", 0], ["lakeview", 4], ["saikrupa", 8], ["ashirwad", 13]]);
+  assert.equal(valveFor("ashirwad", plan, buildings.ashirwad).arrives, "06:21");
+  assert.equal(valveFor("palm", plan, buildings.palm), null, "clean water is never shut out");
+  assert.equal(valveFor("greenpark", plan, buildings.greenpark), null, "a mere maybe is not enough");
+  assert.deepEqual([minutesLeft(381, 368), minutesLeft(381, 380.2), minutesLeft(381, 390)], [13, 1, 0]);
+  const five = storyOf(TOWN_SITES, 5);
+  assert.deepEqual(five.plan.list, [], "a dirty roof tank is not in the street pipe");
+  assert.equal(valveFor("ashirwad", five.plan, five.buildings.ashirwad).act, "open");
+});
+
+test("the caretaker gets the time, the reason and what to do, in both languages", () => {
+  const { plan, buildings } = storyOf(TOWN_SITES, 3);
+  const nameOf = (id) => ({ en: site(id).name, hi: site(id).nameHi });
+  const last = valveFor("ashirwad", plan, buildings.ashirwad);
+  assert.match(caretakerMessage(last, { me: "ashirwad", nameOf }), /^Close the valve of our water tank before 06:21 tomorrow\.\n.*13 minutes after it reaches them/);
+  assert.match(caretakerMessage(last, { me: "ashirwad", nameOf, language: "hi" }), /06:21 से पहले हमारी टंकी का वाल्व बंद/);
+  assert.match(caretakerMessage(valveFor("gulmohar", plan, buildings.gulmohar), { me: "gulmohar", dirtyHomes: 6, nameOf }), /just before us[\s\S]*emptied and washed/);
+  assert.match(caretakerMessage({ act: "open" }, { me: "ashirwad", nameOf }), /open the tank's valve/);
+  assert.equal(caretakerMessage(null, { me: "palm", nameOf }), "");
+});
+
+test("clear water without chlorine is a sign, and never an alarm by itself", () => {
+  const before = storyOf(TOWN_SITES, 2);
+  const after = storyOf(withStrip("lakeview", 2, "none"), 2);
+  assert.deepEqual([before.buildings.lakeview.message, after.buildings.lakeview.message], ["careful", "strong"], "warned a day earlier");
+  assert.ok(storyOf(withStrip("lakeview", 2, "ok"), 2).trace.chance.lakeview < before.trace.chance.lakeview / 3);
+  const alone = storyOf(withStrip("shanti", 1, "none"), 1);
+  assert.equal(alone.trace.alarm, false);
+  assert.equal(alone.buildings.shanti.message, "careful", "boil it, although it looks clear");
+  assert.match(reasonFor({ me: "shanti", place: alone.place, facts: { dirty: 0, clean: 2, chlorine: "none" }, level: "careful", caseState: "none", nameOf: () => ({ en: "", hi: "" }) }).en, /looks clear, but a test strip/);
+  assert.equal(checkedSite({ ...FILES["https://palm.example/water.json"], days: [{ day: 1, chlorine: "plenty" }] }, "https://palm.example/water.json").days[0].chlorine, undefined);
+});
+
+test("a strip is read against its own chart, in any light, and an unclear photo is refused", () => {
+  const read = (photo) => readStrip(Object.fromEntries(Object.entries(photo.spots).map(([name, spot]) => [name, colourAt(photo, spot, 7)]))).level;
+  const lamp = { light: [0.95, 0.8, 0.6], shadow: 0.35, noise: 12, around: 12 };
+  assert.equal(read(stripPhoto({ chlorine: 0.02, ...lamp })), "none");
+  assert.equal(read(stripPhoto({ chlorine: 1, ...lamp })), "ok");
+  assert.equal(read(stripPhoto({ chlorine: 0.2, ...lamp })), "unsure");
+  assert.equal(readStrip({ pad: [200, 190, 180], zero: [250, 245, 235], some: [249, 243, 234] }).level, "retake", "the two squares look the same");
+  assert.equal(readStrip({ pad: [40, 120, 60], zero: [250, 244, 232], some: [233, 170, 190] }).level, "retake", "that was not the pad");
+  const { low, enough } = trySome(600, 4);
+  assert.ok(low.wrong <= 6 && enough.wrong <= 3, `wrong: ${low.wrong} and ${enough.wrong} of 300`);
+  assert.ok(low.right > 260 && enough.right > 285, `right: ${low.right} and ${enough.right} of 300`);
 });
 
 test("published files never point to a home", () => {

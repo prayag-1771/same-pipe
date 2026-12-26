@@ -1,8 +1,9 @@
 // The front page's tables and the recorded run, written out as HTML when the page is built. The
 // numbers come from the same code the buildings' pages run, so they can never disagree with it.
 import { readFile } from "node:fs/promises";
-import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
+import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, NO_CHLORINE_IF_CLEAN, NO_CHLORINE_IF_DIRTY, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
 import { chanceOfPipe, circle, onDay } from "../src/core/story.js";
+import { valvePlan } from "../src/core/valve.js";
 import { ME, dayStory, nameOf, sites, told } from "../src/site/motipura.js";
 import { adviceCounts, cardOf } from "../src/site/card.js";
 import { shuffledPanes } from "../src/site/panes.js";
@@ -70,6 +71,11 @@ const warned = table(["", "250&nbsp;m radius", "Same&nbsp;Pipe"], [
   ["Buildings with only clean answers that are warned", reading(cleanInside), reading(strong.filter((s) => !asked.facts[s.id].dirty && !asked.trace.chance[s.id]).length)],
 ]);
 
+/** The buildings the dirty water reaches next morning. front.js counts each one down. */
+const { list: reached } = valvePlan({ town: told, ...asked });
+const tanks = `<ul class="tanks" id="tanks">${reached.map((s) => `<li data-tank="${s.id}" data-minute="${s.minute}" data-homes="${s.homes}" data-state="clean"><span>${safe(nameOf(s.id))}</span> <time>${s.arrives}</time> <b>Stopped at the valve</b></li>`).join("")}</ul>`;
+const tanksSay = `${reached.length} of ${reached.length} tanks reached, all still clean`;
+
 const closing = table(["", "Department", "Homes report", "Case"], [3, 4, 5].map((day) => {
   const { facts, buildings } = dayStory(day, sites);
   const claim = sites.find((s) => s.id === ME).days.find((d) => d.day === day).repairClaim;
@@ -114,7 +120,7 @@ const assumed = table([], [
   ["A home with dirty water reports it", reading(`${SAYS_DIRTY_IF_DIRTY * 100}%`)], ["A home with clean water reports dirt by mistake", reading(`${SAYS_DIRTY_IF_CLEAN * 100}%`)],
   ["Water fills a street pipe at", reading(`${METRES_PER_MINUTE} m a minute`)], ["A broken drain beside a pipe counts", reading(`${NEAR.drain} times`)],
   ["A road dug up beside a pipe counts", reading(`${NEAR.dug} times`)], ["“Nothing happened here” counts", reading(`${NEAR.nothing} times`)],
-  ["Homes reporting dirty water before anything is called an alarm", reading(HOMES_FOR_ALARM)], ["Chance of dirty water at which a building is told not to drink", reading(`${STRONG * 100}%`)],
+  ["A test strip that finds almost no chlorine counts", reading(`${(NO_CHLORINE_IF_DIRTY / NO_CHLORINE_IF_CLEAN).toFixed(0)} times`)], ["Homes reporting dirty water before anything is called an alarm", reading(HOMES_FOR_ALARM)], ["Chance of dirty water at which a building is told not to drink", reading(`${STRONG * 100}%`)],
 ]);
 
 /** One card for each building, with one small window for each home, as on the model. */
@@ -181,7 +187,7 @@ export async function frontParts(address) {
   return {
     options, days, pipes, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
     ...Object.fromEntries(Object.entries(card).map(([key, value]) => [`card${key[0].toUpperCase()}${key.slice(1)}`, safe(value)])),
-    growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
+    growth, exchange: exchange(address), roads, warned, tanks, tanksSay, closing, maps, assumed, rows: rows(address), run: runHtml(run),
     wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),
     date: new Date(`${run.recorded}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
     preview: `${address("front")}preview.jpg`, address: address("front"), gulmohar: address(ME),

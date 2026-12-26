@@ -9,14 +9,14 @@ const DAY = { type: "integer", minimum: 1, maximum: 5, description: "Replay day 
 export function registerActions(actions) {
   actions.register({
     name: "get_water_status",
-    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives, what happened near it, such as digging, drains or tanks, any repair claim, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
+    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives, what happened near it, such as digging, drains or tanks, any repair claim, whether the tank's valve must be closed and by when, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
     effect: "read",
     inputSchema: { type: "object", additionalProperties: false, properties: { day: DAY } },
     execute: (args) => App.page.waterStatus(args.day),
   });
   actions.register({
     name: "trace_pipe",
-    description: "Read what every building's site publishes and work out where contamination enters the pipe: the place, how sure it is, which pipes are still possible, and which buildings to warn. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. What their assistants tell then counts in the numbers. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
+    description: "Read what every building's site publishes and work out where contamination enters the pipe: the place, how sure it is, which pipes are still possible, which buildings to warn, and by when each must close its tank valve. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. What their assistants tell then counts in the numbers. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
     effect: "read",
     inputSchema: nothing,
     // Each neighbour's own code hands over its notes under its name. No model reads or changes them.
@@ -63,13 +63,13 @@ export function registerActions(actions) {
   });
   actions.register({
     name: "write_message",
-    description: "Write the message for this building's homes, or the letter for the water department, from the page's facts. Changes nothing and sends nothing. Give the text to the visitor word for word.",
+    description: "Write the message for this building's homes, the message that tells the caretaker when to close the tank's valve, or the letter for the water department, from the page's facts. Changes nothing and sends nothing. Give the text to the visitor word for word.",
     effect: "read",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["for", "language"],
       properties: {
-        for: { type: "string", enum: ["homes", "department"], description: "Who will read it." },
-        language: { type: "string", enum: ["en", "hi"], description: "The language of the homes' message. The letter is always in English." },
+        for: { type: "string", enum: ["homes", "caretaker", "department"], description: "Who will read it." },
+        language: { type: "string", enum: ["en", "hi"], description: "The language of the message. The letter is always in English." },
       },
     },
     execute: async (args) => {

@@ -47,11 +47,16 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
   if (place.kind === "pipe" && level === "strong") {
     const at = nameOf(place.before);
     if (n === 0) {
-      return { en: `Nobody here has complained yet. But your water comes down the same pipe, after ${at.en}, where homes already say it is dirty.`, hi: `यहाँ अभी किसी ने शिकायत नहीं की। लेकिन आपका पानी उसी पाइप से, ${at.hi} के बाद आता है, जहाँ घर पानी को गंदा बता चुके हैं।` };
+      const strip = facts.chlorine === "none"
+        ? { en: " A test strip here found almost no chlorine, which fits.", hi: " यहाँ टेस्ट स्ट्रिप में क्लोरीन भी लगभग नहीं मिली।" } : { en: "", hi: "" };
+      return { en: `Nobody here has complained yet. But your water comes down the same pipe, after ${at.en}, where homes already say it is dirty.${strip.en}`, hi: `यहाँ अभी किसी ने शिकायत नहीं की। लेकिन आपका पानी उसी पाइप से, ${at.hi} के बाद आता है, जहाँ घर पानी को गंदा बता चुके हैं।${strip.hi}` };
     }
     return place.before === me
       ? { en: `${homes.en} The buildings before you on the pipe are clean, so the contamination enters just before you.`, hi: `${homes.hi} पाइप पर आपसे पहले की इमारतों में पानी साफ़ है, यानी गंदगी आपके ठीक पहले मिल रही है।` }
       : { en: `${homes.en} The contamination enters the pipe before ${at.en} and flows on to you.`, hi: `${homes.hi} गंदगी ${at.hi} से पहले पाइप में मिलकर आप तक आ रही है।` };
+  }
+  if (n === 0 && facts.chlorine === "none") {
+    return { en: "Our water looks clear, but a test strip found almost no chlorine in it. Sewage uses up chlorine before anyone can see it.", hi: "हमारा पानी साफ़ दिखता है, पर टेस्ट स्ट्रिप में क्लोरीन लगभग नहीं मिली। गंदगी दिखने से पहले ही क्लोरीन को ख़त्म कर देती है।" };
   }
   return n > 0 ? homes : { en: "Homes on what may be your pipe say their water is dirty.", hi: "जो पाइप शायद आपकी भी है, उस पर घरों ने पानी गंदा बताया है।" };
 }
@@ -60,14 +65,14 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
  * The letter for the water department. It has counts and places, never a name, a flat or a
  * phone number. `rows` are the buildings on the dirty stretch.
  */
-export function departmentLetter({ place, rows, roads, notes, names, day, town }) {
+export function departmentLetter({ place, rows, roads, notes, names, day, town, closed = 0 }) {
   const lines = [
     "To the Executive Engineer, Water Supply",
     "",
     `Subject: Sewage may be entering the drinking water pipe before ${names(place.before)}, ${town}`,
     "",
     `Day ${day}: what residents say about their taps, in the ${rows.length === 1 ? "building" : `${rows.length} buildings`} on this stretch of pipe:`,
-    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty + r.clean ? `${r.dirty} ${r.dirty === 1 ? "home" : "homes"} dirty, ${r.clean} clean` : "no answers yet"}`),
+    ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty + r.clean ? `${r.dirty} ${r.dirty === 1 ? "home" : "homes"} dirty, ${r.clean} clean` : "no answers yet"}${r.chlorine === "none" ? ", almost no chlorine on a test strip" : ""}`),
     "",
     place.kind === "tank"
       ? `The buildings around ${names(place.before)} are clean, so its own roof tank is the likely cause.`
@@ -76,6 +81,7 @@ export function departmentLetter({ place, rows, roads, notes, names, day, town }
     ...(notes.length ? ["", "What buildings wrote on their own sites:", ...notes.map((n) => `- ${n.name}, day ${n.day}: ${n.text}`)] : []),
     "",
     "Please test the water on this stretch and open the pipe there. Residents will check their taps after the repair. The case closes when they say the water is clean.",
+    ...(closed > 0 ? ["", `Until then, ${closed === 1 ? "the building on this stretch is" : `the ${closed} buildings on this stretch are`} asked to keep the valves of their tanks closed. Please send them drinking water by tanker.`] : []),
     "",
     "This letter has no names, flat numbers or phone numbers. We can arrange access to any building on request.",
   ];
