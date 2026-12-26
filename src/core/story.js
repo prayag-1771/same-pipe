@@ -93,8 +93,9 @@ export function chanceOfPipe(trace, after, before) {
 }
 
 /** Whom a 250 m radius would warn, for comparison. */
-export function circle(sites, day) {
-  const today = sites.map((s) => onDay(s, day));
+export const circle = (sites, day) => circleOf(sites.map((s) => onDay(s, day)));
+
+export function circleOf(today) {
   if (today.reduce((sum, b) => sum + b.dirty, 0) < HOMES_FOR_ALARM) {
     return { centre: null, inside: [] };
   }

@@ -5,6 +5,8 @@ import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
 import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
+import { dirtyBelow, trials } from "../src/core/trial.js";
+import { FEEDS } from "../src/town/town.mjs";
 import { checkedNotes, nearBy } from "../src/core/notes.js";
 import { ownFacts, stillToAsk, traceFacts } from "../src/site/facts.js";
 import { WORDS } from "../src/site/words.js";
@@ -284,4 +286,15 @@ test("the letter counts one home as one home", () => {
   assert.match(letter, /: 1 home dirty, 2 clean/);
   assert.match(letter, /: 3 homes dirty, 0 clean/);
   assert.match(letter, /- D \(water arrives 06:20\): no answers yet/);
+});
+
+test("the blind test finds most breaks from the homes' answers alone", () => {
+  assert.deepEqual(dirtyBelow(FEEDS, "lakeview").sort(), ["ashirwad", "lakeview", "saikrupa"]);
+  assert.equal(dirtyBelow(FEEDS, "shanti").length, 8);
+  for (const broken of Object.keys(FEEDS)) {
+    const { found, ours, circle } = trials(TOWN_SITES, FEEDS, broken, { answers: 4, times: 60, seed: 5 });
+    assert.ok(found >= 48, `${broken}: found ${found} of 60`);
+    assert.ok(ours.told > 0.9 && ours.forNothing < 0.1, `${broken}: told ${ours.told}, for nothing ${ours.forNothing}`);
+    assert.ok(circle.forNothing >= ours.forNothing, `${broken}: the circle alarmed ${circle.forNothing}`);
+  }
 });

@@ -162,7 +162,7 @@ export const guideManifest = (partners) => manifestOf({
   brand: "Same Pipe", network: GUIDE, front: "case_guide", partners, samples: GUIDE_SAMPLES,
   description: "Ask how eight buildings' websites traced contaminated tap water together, or what one building's own assistant says today.",
   policy: "Asks only the eight buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
-  tools: ["read_case", "read_evidence", "show_step"],
+  tools: ["read_case", "read_evidence", "show_step", "break_a_pipe"],
 });
 
 /** Two agents: the guide knows the case and the tests, the caller asks a building's own assistant. */
@@ -206,11 +206,12 @@ How to work:
 - For how it works, how well, compared with warning everyone nearby, or its limits, call website_read_evidence.
 - When the visitor wants a building to be asked, or wants to know what happened near one, call building_caller with the building's name and the question. It cannot see this chat.
 - When the visitor wants to see a part of the case, call website_show_step.
+- When the visitor wants to test it, try it or break a pipe, call website_break_a_pipe and say honestly whether the websites found the place.
 - To report their own tap, a visitor opens their building's page: give its link from buildingPages in website_read_case. You cannot count a tap here.
 - Answer in two to five short sentences. Reply in Hindi to Hindi and in English to English.
 {cruse_rules}
 `)},
-            "tools": ["website_read_case", "website_read_evidence", "website_show_step", "building_caller"]
+            "tools": ["website_read_case", "website_read_evidence", "website_show_step", "website_break_a_pipe", "building_caller"]
         },
         {
             "name": "building_caller",

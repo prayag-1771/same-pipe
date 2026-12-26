@@ -2,6 +2,7 @@
 // them, and turn the page to a part of the case. It counts no taps and sends nothing.
 import { App } from "./front.js";
 
+const PIPES = ["shanti", "vidyalaya", "palm", "gulmohar", "greenpark", "lakeview", "saikrupa", "ashirwad"];
 const STEPS = ["start", "one", "asking", "found", "circle", "closed"];
 
 export function registerActions(actions) {
@@ -28,5 +29,18 @@ export function registerActions(actions) {
       properties: { step: { type: "string", enum: STEPS, description: "start: overview. one: the first reports, day 1. asking: the sites ask each other. found: the entry point. circle: compared with a 250 metre radius. closed: residents close the case, day 5." } },
     },
     execute: (args) => App.page.showPart(args.step),
+  });
+  actions.register({
+    name: "break_a_pipe",
+    description: "Run a blind test in the live town: break the pipe just before one building, let random homes answer, and see whether the websites find the place without being told. Only when the visitor asks to test it, try it or break a pipe. Returns what broke and what the websites said.",
+    effect: "write",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["building"],
+      properties: {
+        building: { type: "string", enum: PIPES, description: "The pipe just before this building breaks. vidyalaya is Saraswati School, palm is Palm Grove, shanti is Shanti Kunj, saikrupa is Sai Krupa Society." },
+        homes: { type: "integer", enum: [2, 4, 6], description: "About how many homes answer in each building. Leave it out for 4." },
+      },
+    },
+    execute: (args) => App.page.breakPipe(args.building, args.homes),
   });
 }

@@ -48,7 +48,7 @@
             <div><dt>Dirt enters</dt><dd id="card-enters">{{cardEnters}}</dd></div>
             <div id="card-sure-row"><dt>How sure</dt><dd id="card-sure">{{cardSure}}</dd></div>
           </dl>
-          <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}#warn">Warn all homes</a><a class="button" id="go-letter" href="{{gulmohar}}#letter">Letter to the water office</a></div>
+          <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}#warn">Warn this building's homes</a><a class="button" id="go-letter" href="{{gulmohar}}#letter">Letter to the water office</a></div>
         </section>
         <section class="panel" id="one" data-day="1" data-look="home">
           <h2>Day 1: one home reports brown water</h2>
@@ -78,14 +78,30 @@
           <p>On day 5 the cracked pipe is replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble as well, but its neighbours are clean, so its site points at its own roof tank.</p>
           {{closing}}
         </section>
+        <section class="panel" id="test" aria-labelledby="test-title">
+          <div class="test-head"><h2 id="test-title">Break a pipe yourself</h2><button type="button" id="test-close">Close</button></div>
+          <p>Choose a building here or on the map, and the pipe just before it breaks. The websites are not told. They see only what random homes answer, and some homes answer wrongly.</p>
+          <label for="broken">Dirty water enters just before</label>
+          <select id="broken">{{pipes}}</select>
+          <fieldset class="amount"><legend>Homes that answer in each building</legend><label><input type="radio" name="answers" value="2"> about 2</label><label><input type="radio" name="answers" value="4" checked> about 4</label><label><input type="radio" name="answers" value="6"> about 6</label></fieldset>
+          <button type="button" class="button solid" id="break">Break this pipe</button>
+          <div id="test-result" aria-live="polite" hidden>
+            <p class="state" id="test-says"></p>
+            <dl id="test-facts"></dl>
+            <button type="button" class="button" id="hundred">Do it 100 times</button>
+            <table class="facts" id="hundred-table" hidden></table>
+          </div>
+          <p class="fine">Homes answer at random, at the rates the method assumes: 85% notice dirty water, and 10% call clean water dirty.</p>
+        </section>
       </div>
       <div class="days box">
         <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play the case</span></button>
         <div id="days" role="group" aria-label="Day of the case">{{days}}</div>
+        <button type="button" class="try" data-open-test>Break a pipe yourself</button>
         <p class="clock-now"><b id="clock">06:00</b> water on</p>
       </div>
       <p class="legend"><span>One window, one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span></p>
-      <nav class="more box" aria-label="On this page"><a href="#method">How it works</a><a href="#assistant">Ask the agents</a><a href="#evidence">Evidence</a></nav>
+      <nav class="more box" aria-label="On this page"><button type="button" class="try" data-open-test>Break a pipe yourself</button><a href="#method">How it works</a><a href="#assistant">Ask the agents</a><a href="#evidence">Evidence</a></nav>
     </section>
 
     <section class="sheet split" id="case">

@@ -24,7 +24,7 @@ Same Pipe gives every apartment building a website whose agent can ask the neigh
 
 ## What is on a building's page
 
-The [front page](https://same-pipe.vercel.app) explains the case, the method and the evidence. Its own assistant answers questions about them, and can ask any of the eight buildings' assistants for you. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
+The [front page](https://same-pipe.vercel.app) is a map: find a building, see what its website says on each day, play the case, or break a pipe yourself. Below it are the method and the evidence. Its own assistant answers questions about them, and can ask any of the eight buildings' assistants for you. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
 
 | Part | What it is for |
 |---|---|
@@ -90,6 +90,21 @@ The assumptions stand at the top of [src/core/pipe.js](src/core/pipe.js), and th
 
 The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit in the browser, with the visitor's own AI key. One script builds the front page and all eight buildings' sites, and the pages work without a key.
 
+## Break a pipe yourself
+
+On the front page, press "Break a pipe yourself" and click any building. The pipe just before it breaks, random homes answer, some of them wrongly, and the same calculation has to find the place. It is never told what broke. "Do it 100 times" repeats the test with other homes, next to a plain 250 metre circle. The page's assistant can run it too.
+
+Each of the eight pipes broken 1,000 times:
+
+| Homes that answer in a building | Found the place | Buildings with dirty water told not to drink | Clean buildings told so wrongly |
+|---|---|---|---|
+| about 2 | 75% | 83% | 2% |
+| **about 4** | **93%** | **97%** | **1%** |
+| about 6 | 97% | 99% | 2% |
+| 250 m circle, about 4 | does not say | 84% | 46% |
+
+The homes answer at the rates the method assumes, in this one small town, so this shows the logic at its best. The harder tests are below.
+
 ## Does it work better than a circle?
 
 A simple answer to a dirty water report is to warn everyone within a set radius, here 250 metres. In 100 invented towns per setting, with random pipes and missing answers:
@@ -154,7 +169,7 @@ The second is the challenge's own conformance check. The front page (port 8100) 
 
 ## Where things are
 
-- `src/core/` the pipe calculation, reading answers, case rules, messages
+- `src/core/` the pipe calculation, reading answers, case rules, messages, the blind test
 - `src/site/` the front page (`front.html`, `front.js`), a building's page (`index.html`, `app.js`), what their assistants may do (`front-actions.js`, `site-actions.js`), the agent networks (`network.mjs`) and the recorded run (`run.json`)
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes

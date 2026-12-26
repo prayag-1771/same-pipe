@@ -1,7 +1,9 @@
-// The front page: one live town to look a building up in, and the case played in it step by step.
+// The front page: one live town to look a building up in, the case played in it step by step, and a
+// blind test in which the visitor breaks a pipe and the same calculation has to find it.
 // Everything drawn comes from the same code the buildings' own pages use.
 import { circle } from "../core/story.js";
-import { TOWN } from "../town/town.mjs";
+import { trial, trials } from "../core/trial.js";
+import { FEEDS, TOWN } from "../town/town.mjs";
 import { Ledger, askInChat } from "./chat.js";
 import { adviceCounts, cardOf } from "./card.js";
 import { caseFacts, tableFacts } from "./guide.js";
@@ -19,7 +21,7 @@ const ASK_AGAIN = 6;
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const town = $("town");
-const panels = [...document.querySelectorAll(".panel")];
+const panels = [...document.querySelectorAll(".panel:not(#test)")];
 const [card] = panels;
 const days = [...document.querySelectorAll("[data-pick-day]")];
 let stage = null;
@@ -29,9 +31,15 @@ let playing = null;
 /** The building looked up, and the day. A step of the case brings its own day. */
 let place = ME;
 let day = TOWN.today;
+/** The blind test: whether it is open, how often a pipe was broken, and what came of it last. */
+const test = { open: false, tries: 0, last: null };
 
 /** The town as the page shows it: the building looked up is marked, or the one that asks in the case. */
 function view() {
+  if (test.open && test.last) {
+    const { broken, ...result } = test.last;
+    return modelView({ ...result, town: sites, day: 100 + test.tries, me: broken, name: TOWN.name, nameOf, words: { ...WORDS.en, here: "you broke its pipe", leakMark: () => WORDS.en.leakMark(0) }, usual: null });
+  }
   const story = shown !== card;
   return modelView({
     ...dayStory(day, told), town: told, day, me: story ? ME : place, name: TOWN.name, nameOf,
@@ -78,11 +86,85 @@ function writeCard() {
   $("go-warn").href = `${href}#warn`;
   $("go-warn").hidden = c.level === "none";
   $("go-letter").href = `${href}#letter`;
-  Object.entries(adviceCounts(day)).forEach(([level, n]) => { $(`n-${level}`).textContent = n; });
+  writeCounts(adviceCounts(day));
   days.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pickDay) === day)));
 }
 
+function writeCounts(counts) {
+  Object.entries(counts).forEach(([level, n]) => { $(`n-${level}`).textContent = n; });
+}
+
+// ---- the blind test --------------------------------------------------------------------------------
+
+const answers = () => Number(document.querySelector("[name=answers]:checked").value);
+const rows = (list) => list.map(([name, value]) => {
+  const row = document.createElement("div");
+  row.append(Object.assign(document.createElement("dt"), { textContent: name }), Object.assign(document.createElement("dd"), { textContent: value }));
+  return row;
+});
+
+function openTest() {
+  stop();
+  showStep(card.id);
+  Object.assign(test, { open: true, last: null });
+  town.classList.add("testing");
+  days.forEach((b) => b.setAttribute("aria-pressed", "false"));
+  card.classList.remove("on");
+  $("test").classList.add("on");
+  $("test-result").hidden = true;
+  $("break").textContent = "Break this pipe";
+}
+
+function closeTest() {
+  test.open = false;
+  town.classList.remove("testing");
+  $("test").classList.remove("on");
+}
+
+/** Break the pipe just before `broken`, let homes answer, and show what the websites make of it. */
+function breakPipe(broken = $("broken").value) {
+  $("broken").value = broken;
+  test.tries += 1;
+  test.last = { broken, ...trial(sites, FEEDS, broken, { answers: answers(), seed: Math.floor(Math.random() * 1e6) }) };
+  const { place, found, bad, fine, ours, buildings } = test.last;
+  const levels = Object.values(buildings).map((b) => b.message);
+  writeCounts(Object.fromEntries(["strong", "careful", "none"].map((level) => [level, levels.filter((l) => l === level).length])));
+  const said = { pipe: `Just before ${nameOf(place.before)}`, tank: `Roof tank of ${nameOf(place.before)}` }[place.kind] ?? "Too few dirty taps to say";
+  $("test-says").textContent = found && place.kind === "pipe" ? "The websites found it" : place.kind === "none" ? "Not enough answers yet" : "Not found this time";
+  $("test-says").dataset.level = found ? "none" : "careful";
+  $("test-facts").replaceChildren(...rows([
+    ["You broke", `Just before ${nameOf(broken)}`], ["The websites say", place.sure ? `${said}, ${Math.min(99, Math.round(place.sure * 100))}% sure` : said],
+    ["Dirty water, told not to drink", `${ours.told} of ${bad} ${bad === 1 ? "building" : "buildings"}`], ...(fine ? [["Clean water, told so wrongly", `${ours.forNothing} of ${fine} ${fine === 1 ? "building" : "buildings"}`]] : []),
+  ]));
+  $("test-result").hidden = false;
+  $("hundred-table").hidden = true;
+  $("break").textContent = "Again, with other homes";
+  showTown();
+  return { ok: true, broke: `the pipe just before ${nameOf(broken)}`, homesAnsweringPerBuilding: `about ${answers()}`, websitesFoundIt: found, websitesSay: $("test-facts").children[1].textContent, buildingsWithDirtyWaterToldNotToDrink: `${ours.told} of ${bad}`, cleanBuildingsWronglyTold: `${ours.forNothing} of ${fine}` };
+}
+
+/** The same break a hundred times, each time with other homes, next to a plain 250 metre circle. */
+function hundredTimes() {
+  const sum = trials(sites, FEEDS, $("broken").value, { answers: answers(), seed: Math.floor(Math.random() * 1e6) });
+  const percent = (x) => `${Math.round(x * 100)}%`;
+  const line = (cells, kind = "td") => {
+    const row = document.createElement("tr");
+    row.append(...cells.map((text, i) => Object.assign(document.createElement(i ? kind : text ? "th" : "td"), { textContent: text, ...(i || !text ? {} : { scope: "row" }) })));
+    return row;
+  };
+  const table = $("hundred-table");
+  table.replaceChildren();
+  table.createTHead().append(line(["", "Same Pipe", "250 m circle"], "th"));
+  table.createTBody().append(
+    line(["Found the place", `${sum.found} of 100`, "does not say"]), line(["Dirty water, told not to drink", percent(sum.ours.told), percent(sum.circle.told)]),
+    line(["Clean water, told so wrongly", percent(sum.ours.forNothing), percent(sum.circle.forNothing)]),
+  );
+  table.hidden = false;
+  table.scrollIntoView({ block: "nearest", behavior: CALM ? "auto" : "smooth" });
+}
+
 function showStep(id) {
+  closeTest();
   shown = panels.find((p) => p.id === id) ?? card;
   const at = panels.indexOf(shown);
   if (at) {
@@ -148,8 +230,16 @@ class Page {
   showPart(id) {
     stop();
     showStep(id);
-    $("town").scrollIntoView({ behavior: CALM ? "auto" : "smooth" });
+    town.scrollIntoView({ behavior: CALM ? "auto" : "smooth" });
     return { ok: true, shown: shown.querySelector("h2").textContent, words: [...shown.querySelectorAll("p:not(.fine)")].map((p) => p.textContent.trim()) };
+  }
+
+  /** The blind test, for the page's assistant. */
+  breakPipe(building, homes = 4) {
+    openTest();
+    document.querySelector(`[name=answers][value="${homes}"]`).checked = true;
+    town.scrollIntoView({ behavior: CALM ? "auto" : "smooth" });
+    return { ...breakPipe(building), note: "A blind test: the websites were not told which pipe broke. The homes' answers are random." };
   }
 
   /** Each call to a building's assistant is drawn in the town and written beside the chat. */
@@ -182,13 +272,22 @@ async function start() {
   $("story-next").addEventListener("click", turn(1));
   $("story-close").addEventListener("click", () => lookUp({}));
   $("play").addEventListener("click", () => (playing ? stop() : play()));
+  document.querySelectorAll("[data-open-test]").forEach((b) => b.addEventListener("click", () => {
+    openTest();
+    $("test").scrollIntoView({ block: "nearest", behavior: CALM ? "auto" : "smooth" });
+  }));
+  $("test-close").addEventListener("click", () => lookUp({}));
+  $("break").addEventListener("click", () => breakPipe());
+  $("broken").addEventListener("change", () => test.last && breakPipe());
+  document.querySelectorAll("[name=answers]").forEach((r) => r.addEventListener("change", () => test.last && breakPipe()));
+  $("hundred").addEventListener("click", hundredTimes);
   document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
   // A link to one step of the case opens that step.
   addEventListener("hashchange", () => panels.some((p) => `#${p.id}` === location.hash) && showStep(location.hash.slice(1)));
   await Promise.all(["600 13px Inter"].map((font) => document.fonts.load(font)));
   await openTown($("stage"), {
     still: CALM, onClock: (time) => { $("clock").textContent = time; },
-    onPick: (id) => { if (id) { lookUp({ place: id }); } },
+    onPick: (id) => { if (id) { test.open ? breakPipe(id) : lookUp({ place: id }); } },
     use: (opened) => { stage = opened; showTown(); },
   });
 }

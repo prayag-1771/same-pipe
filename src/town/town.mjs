@@ -19,6 +19,10 @@ export const TOWN = {
   ],
 };
 
+/** Which building or main really feeds each building. The websites never read this: they have to work
+ *  it out. Only the blind test on the front page uses it, to know what broke. */
+export const FEEDS = { shanti: "main", vidyalaya: "shanti", gulmohar: "vidyalaya", lakeview: "gulmohar", saikrupa: "lakeview", ashirwad: "saikrupa", palm: "shanti", greenpark: "palm" };
+
 const claim = (day, text) => ({ day, text });
 const FIRST_CLAIM = claim(4, "Line flushed and chlorine added. Problem resolved.");
 const SECOND_CLAIM = claim(5, "Cracked pipe outside the school replaced. Line flushed.");

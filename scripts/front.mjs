@@ -36,6 +36,8 @@ const bar = (chance) => `<td class="reading" style="--n: ${(chance * 100).toFixe
 const card = cardOf(ME, TOWN.today);
 const levels = adviceCounts(TOWN.today);
 const options = [...sites].sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<option value="${s.id}"${s.id === ME ? " selected" : ""}>${safe(s.name)}</option>`).join("");
+/** What can be broken in the blind test, nearest the tank first. */
+const pipes = [...sites].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => `<option value="${s.id}"${s.id === "lakeview" ? " selected" : ""}>${safe(s.name)}</option>`).join("");
 const days = [1, 2, 3, 4, 5].map((d) => `<button type="button" data-pick-day="${d}" aria-pressed="${d === TOWN.today}">Day ${d}</button>`).join("");
 
 // ---- the small tables beside the scenes --------------------------------------------------
@@ -177,7 +179,7 @@ export function runHtml(run) {
 export async function frontParts(address) {
   const run = JSON.parse(await readFile(new URL("../src/site/run.json", import.meta.url), "utf8"));
   return {
-    options, days, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
+    options, days, pipes, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
     ...Object.fromEntries(Object.entries(card).map(([key, value]) => [`card${key[0].toUpperCase()}${key.slice(1)}`, safe(value)])),
     growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
     wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),
