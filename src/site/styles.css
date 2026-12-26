@@ -1,7 +1,6 @@
 /* Shared by the front page and the buildings' pages: letters, colours, buttons and the live town.
-   It is the hour before sunrise, when the water comes: slate greys, one step lighter for each
-   layer. Blue is clean water and amber is dirty water, everywhere. Red means one thing only: do
-   not drink, or the place where dirty water enters. */
+   Everything is a neutral, warm dark, so that colour can mean something: blue is clean water,
+   amber is dirty water, and red is only "do not drink" or the place where dirty water enters. */
 @font-face { font-family: "IBM Plex Sans"; src: url("fonts/plex-sans.woff2") format("woff2"); font-weight: 100 700; font-display: swap; }
 @font-face { font-family: "IBM Plex Sans Devanagari"; src: url("fonts/plex-devanagari-400.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
 @font-face { font-family: "IBM Plex Sans Devanagari"; src: url("fonts/plex-devanagari-600.woff2") format("woff2"); font-weight: 500 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
@@ -9,11 +8,11 @@
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 :root {
   color-scheme: dark;
-  --night: #0f1b21; --page: #14232a; --panel: #1b2e37; --raised: #233a45; --wash: #2b4550; --line: #2e4854; --edge: #5d7b8a;
-  --ink: #eaf1f3; --soft: #adc0c8; --water: #86c6ea; --key: #b5daee; --key-ink: #0f2029;
-  --clean: #4fb0e0; --dirty: #d08a2c; --quiet: #42555f;
-  --alarm: #bf352b; --alarm-wash: #3b2427; --alarm-ink: #ffa89c; --care: #dba63c; --care-wash: #352d1d; --good: #6dbb94; --good-wash: #1c3a33;
-  --paper: #dde4e3; --paper-ink: #14222a;
+  --night: #100f0d; --page: #161512; --panel: #1d1c18; --raised: #272520; --wash: #37342c; --line: #2e2b25; --edge: #5a554a;
+  --ink: #f2f0ea; --soft: #aea99b; --water: #7cc7ee; --key: #8ccff2; --key-ink: #0c1c26;
+  --clean: #5dbcec; --dirty: #d08a2c; --quiet: #45423a;
+  --alarm: #c93a2a; --alarm-wash: #34201b; --alarm-ink: #ffad9f; --care: #dba63c; --care-wash: #302819; --good: #6dbb94; --good-wash: #1d2d25;
+  --paper: #f2f0ea; --paper-ink: #1b1a17;
   --text: "IBM Plex Sans", "IBM Plex Sans Devanagari", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
   --data: "IBM Plex Mono", "IBM Plex Sans Devanagari", ui-monospace, Consolas, monospace;
   --gutter: clamp(16px, 3vw, 48px); --round: 10px;
@@ -39,9 +38,9 @@ table { border-collapse: collapse; }
 .fine { font-size: 14.5px; line-height: 1.5; color: var(--soft); }
 .reading { font-family: var(--data); font-variant-numeric: tabular-nums; }
 
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); color: var(--ink); font-weight: 500; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 9px 20px; border: 1px solid var(--edge); border-radius: 24px; background: transparent; color: var(--ink); font-weight: 500; line-height: 1.25; text-decoration: none; transition: background .15s, border-color .15s; }
 .button:hover:not(:disabled) { background: var(--wash); border-color: var(--water); }
-.button.solid { background: var(--key); border-color: var(--key); color: var(--key-ink); font-weight: 600; } .button.solid:hover:not(:disabled) { background: #d6ecf8; border-color: #d6ecf8; }
+.button.solid { background: var(--key); border-color: var(--key); color: var(--key-ink); font-weight: 600; } .button.solid:hover:not(:disabled) { background: #b5e0f7; border-color: #b5e0f7; }
 .button svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 
 /* ---- the live town, in 3D or as a drawing ---- */
@@ -55,15 +54,15 @@ table { border-collapse: collapse; }
 .arc { fill: none; stroke: #d3ecf7; stroke-width: .16; stroke-linecap: round; stroke-dasharray: 1; animation: arc-out 1s ease-in-out both, arc-gone .7s 1.7s both; } .ping .glass { animation: ping .5s ease-in-out 2 alternate; }
 @keyframes run { to { stroke-dashoffset: -2.1; } } @keyframes widen { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } } @keyframes arc-out { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes arc-gone { to { opacity: 0; } } @keyframes ping { to { fill: #f4fbff; } }
 .town-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid rgba(160, 190, 204, .38); border-radius: 5px; background: rgba(15, 27, 33, .86); font-size: 13px; font-weight: 500; line-height: 1.45; white-space: nowrap; opacity: 0; transition: opacity .3s; }
-.plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(190, 212, 222, .6); }
+.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid rgba(242, 240, 234, .14); border-radius: 7px; background: rgba(16, 15, 13, .84); font-size: 13px; font-weight: 500; line-height: 1.45; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(242, 240, 234, .4); }
 .plate-label.on { opacity: 1; } .plate-label.hover { z-index: 1; border-color: var(--water); background: var(--raised); }
 .plate-label:is([data-level="strong"], [data-level="careful"])::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: #e0483c; } .plate-label[data-level="careful"]::before { background: var(--care); }
 .plate-label.me { border-color: var(--key); background: var(--key); color: var(--key-ink); font-weight: 600; } .plate-label.me[data-level="strong"]::before { background: var(--alarm); }
 .plate-label.leak { border-color: #e0483c; background: var(--alarm); color: #fff; font-size: 15px; font-weight: 600; padding: 4px 11px; } .plate-label:is(.leak, .maybe)::after { background: #e0483c; }
 .plate-label.maybe { border-color: #e0483c; color: #ffc3ba; } .plate-label.ring { background: var(--alarm); border-color: #e0483c; color: #fff; } .plate-label.note { border-color: transparent; background: none; color: var(--soft); }
 .clock { position: absolute; font-size: 14px; line-height: 1.35; color: var(--soft); text-align: right; pointer-events: none; } .clock b { font-family: var(--data); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
-.stage { background: radial-gradient(70% 60% at 88% 4%, rgba(222, 158, 96, .2), transparent 70%), radial-gradient(90% 80% at 58% 56%, #2c4650 0, #1c3039 48%, #132229 100%); }
+.stage { background: radial-gradient(70% 70% at 60% 52%, #26241e 0, #1a1915 52%, var(--night) 100%); }
 @media (max-width: 999px) { .plate-label { font-size: 12px; } .plate-label.leak { font-size: 13px; } .plate-label.building:not(.me):not(.hover), .plate-label:is(.maybe, .note) { display: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
 

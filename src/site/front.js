@@ -49,6 +49,18 @@ function showTown() {
   }
 }
 
+/** The numbers under the town, for the day on screen. */
+function writeReadings(day) {
+  const { facts, buildings, place } = dayStory(day, told);
+  const [likely] = place.roads;
+  $("clock-day").textContent = `Day ${day}, water on`;
+  $("dirty-homes").textContent = Object.values(facts).reduce((sum, f) => sum + f.dirty, 0);
+  $("told").textContent = `${Object.values(buildings).filter((b) => b.message === "strong").length} of ${sites.length}`;
+  const onPipe = place.kind === "pipe" && likely;
+  $("sure").textContent = onPipe ? `${Math.min(99, Math.round(likely.chance * 100))}%` : "None";
+  $("sure-words").textContent = onPipe ? "Sure of the pipe" : "Signs of a shared pipe";
+}
+
 function showStep(id) {
   shown = panels.find((p) => p.id === id) ?? panels[0];
   const at = panels.indexOf(shown);
@@ -58,12 +70,12 @@ function showStep(id) {
     b.classList.toggle("past", i < at);
     if (i === at) {
       b.setAttribute("aria-current", "step");
-      $("steps").scrollTo({ left: b.parentElement.offsetLeft - $("steps").offsetLeft, behavior: "smooth" });
+      $("steps").scrollTo({ left: b.parentElement.offsetLeft - $("steps").firstElementChild.offsetLeft, behavior: "smooth" });
     } else {
       b.removeAttribute("aria-current");
     }
   });
-  $("clock-day").textContent = `Day ${shown.dataset.day}`;
+  writeReadings(Number(shown.dataset.day));
   showTown();
 }
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Same Pipe: buildings' websites that trace contaminated tap water together</title>
   <meta name="description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
-  <meta name="theme-color" content="#0f1b21">
+  <meta name="theme-color" content="#100f0d">
   <meta property="og:title" content="Same Pipe: buildings' websites that trace contaminated tap water together">
   <meta property="og:description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
   <meta property="og:image" content="{{preview}}">
@@ -23,23 +23,22 @@
   <a class="skip" href="#buildings">Skip to the eight buildings</a>
   <header class="top">
     <a class="nameplate" href="#start"><strong>Same Pipe</strong> <span lang="hi">एक ही पाइप</span></a>
-    <nav class="top-links" aria-label="On this page"><a href="#case">Indore</a><a href="#method">Method</a><a href="#run">Recorded run</a><a href="#assistant">Ask</a><a href="#evidence">Evidence</a><a href="#publish">Data</a><a href="#buildings">Buildings</a><a href="https://github.com/prayag-1771/same-pipe">Code</a></nav>
+    <nav class="top-links" aria-label="On this page"><a href="#method">How it works</a><a href="#evidence">Evidence</a><a href="#buildings">Buildings</a></nav>
+    <a class="button solid" href="{{gulmohar}}">Open a building</a>
   </header>
 
   <main>
     <section class="case-room" id="town" aria-label="The case in the town, step by step">
       <div class="stage" id="stage">
         <div class="town-window"></div>
-        <p class="clock" data-keep-clear><span id="clock-day">Day 3</span>, morning supply <b id="clock">06:00</b></p>
-        <p class="legend"><span>Each window is one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span> <span class="strong">told not to drink</span></p>
+        <p class="sample" data-keep-clear>An invented town</p>
+        <p class="legend"><span>One window, one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span> <span class="strong">told not to drink</span></p>
       </div>
       <div class="panels">
         <section class="panel hero" id="start" data-day="3" data-look="whole" aria-labelledby="line">
           <h1 id="line">Dirty water travels in pipes, not circles.</h1>
-          <p class="lead">When sewage enters a drinking-water main, each building sees only its own taps. Same Pipe gives every building a website whose agent asks the neighbouring buildings' agents. Together they work out where on the pipe the contamination enters, and warn the buildings downstream.</p>
-          <div class="hero-actions"><a class="button solid" href="{{gulmohar}}">Open a building's page</a><a class="button" href="#run">See a recorded agent run</a></div>
-          <dl class="status">{{status}}</dl>
-          <p class="fine">Motipura is an invented town. The order of events follows Indore, December 2025.</p>
+          <p class="lead">When sewage enters a water main, each building sees only its own taps. Here the buildings' websites ask each other, and find the place where it enters.</p>
+          <div class="hero-actions"><a class="button solid" href="{{gulmohar}}">Open a building's page</a><a class="button" href="#run">See the agents at work</a></div>
         </section>
         <section class="panel" id="one" data-day="1" data-look="home">
           <h2>Day 1: one home reports brown water</h2>
@@ -70,15 +69,21 @@
           {{closing}}
         </section>
       </div>
-      <div class="steps">
-        <button type="button" class="button play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M7 4.5v15l12-7.5z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play the case</span></button>
+      <div class="deck">
+        <div class="readings">
+          <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span class="visually-hidden" id="play-words">Play the case</span></button>
+          <p><b id="clock">06:00</b> <span id="clock-day">Day 3, water on</span></p>
+          <p><b id="dirty-homes">12</b> <span>Homes with dirty taps</span></p>
+          <p><b id="told">4 of 8</b> <span>Told not to drink</span></p>
+          <p class="most"><b id="sure">95%</b> <span id="sure-words">Sure of the pipe</span></p>
+        </div>
         <ol id="steps">
-          <li><button type="button" data-step="start"><b>Overview</b> <span>Day 3</span></button></li>
-          <li><button type="button" data-step="one"><b>First reports</b> <span>Day 1 to 3</span></button></li>
-          <li><button type="button" data-step="asking"><b>Sites ask each other</b> <span>Day 3</span></button></li>
-          <li><button type="button" data-step="found"><b>Entry point</b> <span>Day 3</span></button></li>
-          <li><button type="button" data-step="circle"><b>Radius compared</b> <span>Day 3</span></button></li>
-          <li><button type="button" data-step="closed"><b>Case closed</b> <span>Day 5</span></button></li>
+          <li><button type="button" data-step="start">Overview</button></li>
+          <li><button type="button" data-step="one">First reports</button></li>
+          <li><button type="button" data-step="asking">Sites ask</button></li>
+          <li><button type="button" data-step="found">Entry point</button></li>
+          <li><button type="button" data-step="circle">Radius</button></li>
+          <li><button type="button" data-step="closed">Case closed</button></li>
         </ol>
       </div>
     </section>

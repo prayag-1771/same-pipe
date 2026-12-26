@@ -3,7 +3,7 @@
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { shuffledPanes } from "../panes.js";
-import { BLOCK, dig, ground, house, morningSky, neighbourhood, painted, streetLamps, table, tower, trees, valves } from "./model.js";
+import { BLOCK, dig, ground, house, neighbourhood, painted, streetLamps, studio, table, tower, trees, valves } from "./model.js";
 import { PAINT, coatOf } from "./paint.js";
 import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
@@ -73,11 +73,11 @@ export class Stage {
     this.plates = new Plates(this.canvas);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 2, 400);
-    // Early morning: a low, warm sun, and the cool light of the sky in every shadow.
-    this.scene.environment = morningSky(this.renderer);
-    this.scene.environmentIntensity = 0.85;
-    this.scene.add(new THREE.HemisphereLight(0x9cc4dc, 0x26343a, 0.95));
-    this.sun = new THREE.DirectionalLight(0xffc68d, 2.35);
+    // One soft lamp from the left, as over a model on a table.
+    this.scene.environment = studio(this.renderer);
+    this.scene.environmentIntensity = 0.8;
+    this.scene.add(new THREE.HemisphereLight(0xf2efe6, 0x16150f, 0.55));
+    this.sun = new THREE.DirectionalLight(0xfff1dc, 2.5);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
@@ -213,7 +213,7 @@ export class Stage {
         start: this.come[h.id] ?? 0, radius: 0.095, dirt: () => street(h.id),
       });
       h.panes = shuffledPanes(site[h.id], view.day);
-      h.drum.material.color.set(inTank(h.id) ? 0x9a6322 : PAINT.drum);
+      h.drum.material.color.set(inTank(h.id) ? PAINT.dirty : PAINT.drum);
       gsap.killTweensOf(h.lid.position);
       gsap.killTweensOf(h.lid.rotation);
       h.lid.position.set(inTank(h.id) ? 0.5 : 0, inTank(h.id) ? 0.42 : 0.7, 0);
@@ -294,27 +294,14 @@ export class Stage {
 
   // ---- things that happen --------------------------------------------------------------------
 
-  /** The first look: the buildings, then the streets cut open, then the water. */
+  /** The first look: the streets already lie open, and the water runs in. */
   open() {
     if (this.still) {
       this.finish();
       return;
     }
-    const { water } = this;
-    if (this.brief) {
-      water.open = this.plan.far + 5;
-      this.run(1.7);
-      return;
-    }
-    const list = [...this.houses.values()];
-    this.trouble.visible = false;
-    this.troubleShown = false;
-    const story = gsap.timeline();
-    list.forEach((h, i) => {
-      story.fromTo(h.group.scale, { y: 0.001 }, { y: 1, duration: 1, ease: "power2.out" }, 0.1 + i * 0.08);
-    });
-    story.to(water, { open: this.plan.far + 5, duration: 2, ease: "power1.inOut" }, 0.9);
-    story.call(() => this.run(3.4), null, 1.5);
+    this.water.open = this.plan.far + 5;
+    this.run(this.brief ? 1.7 : 2.4);
   }
 
   /** Let the morning water in from the tank. Windows change when it reaches them. */
