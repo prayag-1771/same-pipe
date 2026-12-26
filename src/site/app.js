@@ -622,7 +622,17 @@ export class App {
   /** What the page did by itself after the last report, line by line. */
   renderActed(w) {
     $("acted").hidden = !this.acted.length;
-    $("acted-steps").replaceChildren(...this.acted.map(({ key, values }) => make("li", key === "actAsking" ? "busy" : "", w[key](...values))));
+    // Lines that already stand there are left alone, so only the new one moves in.
+    const list = $("acted-steps");
+    this.acted.forEach(({ key, values }, i) => {
+      const line = make("li", key === "actAsking" ? "busy" : "", w[key](...values)), old = list.children[i];
+      if (!old) {
+        list.append(line);
+      } else if (old.textContent !== line.textContent) {
+        old.replaceWith(line);
+      }
+    });
+    [...list.children].slice(this.acted.length).forEach((line) => line.remove());
     $("acted-read").hidden = this.acted.at(-1)?.key !== "actReady";
   }
 
