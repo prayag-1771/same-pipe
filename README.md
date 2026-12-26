@@ -101,7 +101,7 @@ The sites run on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-
 
 On the front page, press "Break a pipe yourself" and click any building. The pipe just before it breaks, random homes answer, some of them wrongly, and the same calculation has to find the place. It is never told what broke. Then close the warned buildings' valves and watch which tanks stay clean the next morning. "Do it 100 times" repeats the test with other homes, next to a plain 250 metre circle. The page's assistant can run it too.
 
-![A visitor broke the pipe just before Lakeview Towers. The websites named the same place, 91% sure, and warned all three buildings with dirty water](docs/test.jpg)
+![A visitor broke the pipe just before Lakeview Towers. The websites named the same place, 99% sure, and warned all three buildings with dirty water](docs/test.jpg)
 
 Each of the eight pipes broken 1,000 times:
 
