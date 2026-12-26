@@ -26,7 +26,8 @@ h2 { font-size: clamp(25px, 2.200vw, 34px); line-height: 1.18; letter-spacing: -
 #start .where { margin-top: 2px; color: var(--soft); }
 .state { margin: 15px 0 13px; padding: 14px 16px; border-radius: 10px; background: var(--good); color: #fff; font-size: 19px; font-weight: 600; line-height: 1.3; } .state[data-level="strong"] { background: var(--alarm); } .state[data-level="careful"] { background: var(--care); color: var(--care-ink); }
 #card-advice { font-weight: 600; } .panel dl { margin-top: 15px; } .panel dl div { display: flex; justify-content: space-between; gap: 18px; padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.4; } .panel dt { flex: none; color: var(--soft); } .panel dd { font-weight: 600; text-align: right; }
-.act { display: grid; gap: 8px; margin-top: 8px; }
+.act { display: grid; gap: 8px; margin-top: 8px; } .act .button { text-align: center; }
+.map-page:has(#found.on) .plate-label.note { opacity: 0; }
 .story-bar { display: none; } .live.in-story .story-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 2px; padding: 7px 8px 7px 22px; border-bottom: 1px solid var(--line); background: var(--panel); } .story-bar p { margin-right: auto; font-size: 14.5px; font-weight: 500; color: var(--soft); white-space: nowrap; } .story-bar button { min-height: 44px; padding: 6px 11px; border: 0; border-radius: 8px; background: none; color: var(--key); font-size: 15px; font-weight: 600; } .story-bar button:hover:not(:disabled) { background: var(--wash); }
 
 /* tables: a reading, and under it a bar of the same length for the eye */
