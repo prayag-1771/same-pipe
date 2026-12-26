@@ -2,7 +2,7 @@
 // same views and answers the same calls as the 3D stage, and it only works when something changes.
 import { shuffledPanes } from "../panes.js";
 import { PAINT, PLASTER, coatOf, css, mix } from "./paint.js";
-import { BASE, METRES, cloudAt, cloudSpots, dropAt, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
+import { BASE, LINE, METRES, cloudAt, cloudSpots, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 
 const DEPTH = 3.2;
@@ -262,19 +262,23 @@ export class Drawing {
       el("ellipse", { cx: middle.x, cy: middle.y, rx, ry, fill: css(leaf) }), el("ellipse", { cx: middle.x - rx * 0.26, cy: middle.y - ry * 0.28, rx: rx * 0.6, ry: ry * 0.6, fill: "rgba(150, 190, 150, .24)" }));
   }
 
-  /** One cloud, hanging still: its drops, then the shaded puffs, and the lit ones a little higher. */
+  /** One cloud, hanging still: its drops and lines, then the shaded puffs, and the lit ones a little higher. */
   cloud(cloud, { x, y, z }) {
-    const { puffs, drops } = cloud;
+    const { puffs, drops, lines } = cloud;
     const round = (p, up, size, fill) => {
       const q = this.at(x + p.x, y + p.r * up, z + p.z);
       return el("circle", { cx: q.x, cy: q.y, r: p.r * size, fill });
     };
     const drop = (d) => {
-      const fall = dropAt(cloud, d, 1);
-      const q = this.at(x + d.x, y - fall.below, z + d.z);
-      return el("path", { transform: `translate(${q.x} ${q.y}) scale(${0.8 * fall.grown})`, d: "M0-.75C.16-.4.42-.1.42.16a.42.42 0 1 1-.84 0C-.42-.1-.16-.4 0-.75Z", fill: css(PAINT.clean) });
+      const q = this.at(x + d.x, y - d.below, z + d.z);
+      return el("path", { transform: `translate(${q.x} ${q.y}) scale(0.8)`, d: "M0-.75C.16-.4.42-.1.42.16a.42.42 0 1 1-.84 0C-.42-.1-.16-.4 0-.75Z", fill: css(PAINT.clean) });
     };
-    return el("g", {}, ...drops.map(drop), ...puffs.map((p) => round(p, 0.2, 0.9, mix(PAINT.cloud, 0x9fb3a4, 0.4))), ...puffs.map((p) => round(p, 0.45, 0.82, css(PAINT.cloud))));
+    const line = (s) => {
+      const q = this.at(x + s.x, y - s.below, z + s.z);
+      const [dx, dy] = [Math.sin(LINE.lean) * LINE.long / 2, Math.cos(LINE.lean) * LINE.long / 2];
+      return el("path", { d: `M${q.x + dx} ${q.y - dy}L${q.x - dx} ${q.y + dy}`, class: "way", stroke: css(PAINT.clean), "stroke-width": LINE.thick * 2 });
+    };
+    return el("g", {}, ...drops.map(drop), ...lines.map(line), ...puffs.map((p) => round(p, 0.2, 0.9, mix(PAINT.cloud, PAINT.rain, 0.75))), ...puffs.map((p) => round(p, 0.45, 0.82, css(PAINT.cloud))));
   }
 
   circle() {

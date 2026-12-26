@@ -265,26 +265,26 @@ export function streetDirt({ buildings, place, feeders }) {
   };
 }
 
-/** How far past the town's two ends a cloud drifts, how far it goes in a second, and how long a drop falls. */
+/** How far past the town's two ends a cloud drifts, and how far it goes in a second. */
 const BEYOND = 15;
 const WIND = 0.3;
-const FALL = 2.8;
 
 /**
- * Clouds of a wet season morning. They drift along behind the town, so none ever covers a building,
- * a label or the water. Each is a heap of puffs around its middle, with `r` for how big a puff is,
- * and a few drops that fall from under it one after the other.
+ * Clouds just before rain. They drift along behind the town, so none ever covers a building, a label
+ * or the water. Each is a heap of puffs around its middle, with `r` for how big a puff is, and a few
+ * drops and thin lines that hang under it, as on a weather map. It is about to rain, so none falls.
  */
 export function cloudSpots({ edge }) {
   const random = seeded(12);
-  const row = [[0.03, 4, 8, 1.3], [0.24, 3.6, 8, 1], [0.45, 4, 9, 1.45], [0.66, 5.4, 10, 1.05], [0.85, 3.5, 7, 1.35]];
+  const row = [[0.03, 4, 8, 1.3], [0.24, 3.6, 8, 1], [0.45, 5.2, 9, 1.4], [0.66, 5.4, 10, 1.05], [0.85, 3.5, 7, 1.35]];
   return row.map(([along, y, away, size]) => ({
     along, y, z: edge.back - away, size,
     puffs: Array.from({ length: 9 }, (_, i) => {
       const out = (i - 4) / 4;
       return { x: (out * 2.5 + (random() - 0.5) * 0.4) * size, z: (random() - 0.5) * 1.5 * size, r: (1.25 - 0.72 * out * out + (random() - 0.5) * 0.4) * size };
     }),
-    drops: [-1.7, -0.6, 0.5, 1.6].flatMap((x, i) => [0, 0.5].map((late) => ({ x: (x + late * 0.9) * size, z: 0.5 * size, late: (late + i * 0.31) % 1 }))),
+    drops: [-1.65, -0.55, 0.55, 1.65].map((x, i) => ({ x: x * size, z: 0.5 * size, below: (i % 2 ? 1.75 : 1.15) * size ** 0.5, late: i * 1.7 })),
+    lines: [-1.1, 0, 1.1, 2.2].map((x, i) => ({ x: x * size, z: 0.5 * size, below: (i % 2 ? 1.2 : 1.55) * size ** 0.5 })),
   }));
 }
 
@@ -295,8 +295,8 @@ export function cloudAt(cloud, edge, time) {
   return { x: edge.left - BEYOND + gone, y: cloud.y, z: cloud.z, grown: Math.min(1, gone / 5, (way - gone) / 5) };
 }
 
-/** Where one drop of a cloud is: how far below the cloud, and how big. It starts and ends small. */
-export function dropAt(cloud, drop, time) {
-  const t = (time / FALL + drop.late) % 1;
-  return { below: 0.7 + t * (cloud.y - 0.2), grown: Math.min(1, t * 6, (1 - t) * 5) };
-}
+/** How long a line under a cloud is, how thick, and how far it leans. */
+export const LINE = { long: 1.15, thick: 0.075, lean: 0.28 };
+
+/** How big a hanging drop is at a time: it swells and shrinks a little, slowly, and stays where it is. */
+export const swell = (drop, time) => 0.92 + 0.08 * Math.sin(time * 0.9 + drop.late);

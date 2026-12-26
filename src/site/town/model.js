@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { seeded } from "../../core/pipe.js";
 import { PAINT, PLASTER, css } from "./paint.js";
-import { BASE, TRENCH, cloudAt, cloudSpots, dropAt, lampSpots, otherHouses, treeSpots } from "./plan.js";
+import { BASE, LINE, TRENCH, cloudAt, cloudSpots, lampSpots, otherHouses, swell, treeSpots } from "./plan.js";
 
 export const FLOOR = -1.42;
 export const BLOCK = 1.75;
@@ -540,18 +540,23 @@ function dropShape() {
   return new THREE.LatheGeometry(side, 16);
 }
 
-/** The clouds and their drops, and `drift(time)` to move them. Every puff is the same round heap with a flat bottom. */
+/** The clouds with their drops and lines, and `drift(time)` to move them. Every puff is the same round heap
+    with a flat bottom, white above and rain grey below. */
 export function clouds(plan) {
   const puff = new THREE.IcosahedronGeometry(1, 4);
   const points = puff.attributes.position;
+  const tints = new Float32Array(points.count * 3);
+  const [low, high] = [new THREE.Color(PAINT.rain), new THREE.Color(PAINT.cloud)];
   for (let i = 0; i < points.count; i += 1) {
     const [x, y, z] = [points.getX(i), points.getY(i), points.getZ(i)];
     const k = 1 + 0.05 * Math.sin(x * 4.3 + 1) * Math.sin(z * 4.9) + 0.04 * Math.sin(y * 5.7 + x * 2);
     points.setXYZ(i, x * k, (y < 0 ? y * 0.3 : y) * k, z * k);
+    low.clone().lerp(high, THREE.MathUtils.smoothstep(y, -0.1, 0.85)).toArray(tints, i * 3);
   }
+  puff.setAttribute("color", new THREE.BufferAttribute(tints, 3));
   puff.computeVertexNormals();
   const all = cloudSpots(plan);
-  const mesh = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ color: PAINT.cloud, roughness: 1, emissive: PAINT.cloud, emissiveIntensity: 0.2 }), all.reduce((sum, c) => sum + c.puffs.length, 0));
+  const mesh = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: PAINT.rain, emissiveIntensity: 0.14 }), all.reduce((sum, c) => sum + c.puffs.length, 0));
   // Under each one, a soft shadow on the table the town stands on.
   const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
@@ -560,11 +565,12 @@ export function clouds(plan) {
   }), all.length);
   const group = new THREE.Group();
   const drops = new THREE.InstancedMesh(dropShape(), new THREE.MeshStandardMaterial({ color: PAINT.clean, roughness: 0.25, emissive: PAINT.clean, emissiveIntensity: 0.35 }), all.reduce((sum, c) => sum + c.drops.length, 0));
-  group.add(shade, mesh, drops);
-  mesh.frustumCulled = shade.frustumCulled = drops.frustumCulled = false;
+  const lines = new THREE.InstancedMesh(new THREE.CapsuleGeometry(LINE.thick, LINE.long, 3, 8).rotateZ(-LINE.lean), drops.material, all.reduce((sum, c) => sum + c.lines.length, 0));
+  group.add(shade, mesh, drops, lines);
+  mesh.frustumCulled = shade.frustumCulled = drops.frustumCulled = lines.frustumCulled = false;
   const place = new THREE.Object3D();
   const drift = (time) => {
-    let [i, k] = [0, 0];
+    let [i, k, l] = [0, 0, 0];
     for (const [n, cloud] of all.entries()) {
       const at = cloudAt(cloud, plan.edge, time);
       place.position.set(at.x + 0.8, -BLOCK, at.z - 0.6);
@@ -579,15 +585,21 @@ export function clouds(plan) {
         i += 1;
       }
       for (const d of cloud.drops) {
-        const fall = dropAt(cloud, d, time);
-        place.position.set(at.x + d.x * at.grown, at.y - fall.below, at.z + d.z);
-        place.scale.setScalar(Math.max(0.001, 0.8 * fall.grown * at.grown));
+        place.position.set(at.x + d.x * at.grown, at.y - d.below, at.z + d.z);
+        place.scale.setScalar(Math.max(0.001, 0.8 * swell(d, time) * at.grown));
         place.updateMatrix();
         drops.setMatrixAt(k, place.matrix);
         k += 1;
       }
+      for (const s of cloud.lines) {
+        place.position.set(at.x + s.x * at.grown, at.y - s.below, at.z + s.z);
+        place.scale.setScalar(Math.max(0.001, at.grown));
+        place.updateMatrix();
+        lines.setMatrixAt(l, place.matrix);
+        l += 1;
+      }
     }
-    mesh.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = drops.instanceMatrix.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = drops.instanceMatrix.needsUpdate = lines.instanceMatrix.needsUpdate = true;
   };
   drift(0);
   return { group, drift };

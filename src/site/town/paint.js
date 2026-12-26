@@ -2,7 +2,7 @@
 // morning: light walls, green trees and grey streets, all muted, so the water stays the brightest.
 export const PAINT = {
   clean: 0x2f9ad2, dirty: 0xc27a1c, quiet: 0x52646d, wall: 0xefe9dc, slab: 0xd8d1c1, plinth: 0x9ba3a0, dark: 0x33444c, steel: 0x8b9aa0, drum: 0x3a474d,
-  leaf: [0x5a8555, 0x699664, 0x4c7348], trunk: 0x6f5a45, soil: 0x9a7455, alarm: 0xcf3a2b, cone: 0xe07a35, tower: 0xeae5da, band: 0x2f7196, lamp: 0xe9ecea, cloud: 0xffffff,
+  leaf: [0x5a8555, 0x699664, 0x4c7348], trunk: 0x6f5a45, soil: 0x9a7455, alarm: 0xcf3a2b, cone: 0xe07a35, tower: 0xeae5da, band: 0x2f7196, lamp: 0xe9ecea, cloud: 0xe4e9eb, rain: 0x84919a,
   ground: 0x8eaa8a, street: 0x78868b, kerb: 0xc6cbc5, plot: 0xcac5b4,
 };
 /** The painted base and sign of each building. None of them is the red that means "do not drink". */
