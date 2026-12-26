@@ -2,7 +2,7 @@
 // same views and answers the same calls as the 3D stage, and it only works when something changes.
 import { shuffledPanes } from "../panes.js";
 import { PAINT, PLASTER, coatOf, css, mix } from "./paint.js";
-import { BASE, METRES, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
+import { BASE, METRES, cloudAt, cloudSpots, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 
 const DEPTH = 3.2;
@@ -98,7 +98,8 @@ export class Drawing {
       ...this.around().others.map((o) => ({ near: near(o), node: this.block(o) })), ...this.around().trees.map((t) => ({ near: near(t), node: this.tree(t) })),
       { near: near(plan.tank), node: this.tower() },
     ].sort((a, b) => a.near - b.near).map((thing) => thing.node);
-    this.whole.replaceChildren(this.ground(), this.streets(bad), this.circle(), this.otherWay(), el("g", {}, ...standing), this.trouble(), this.arcs);
+    const clouds = cloudSpots(plan).map((c) => ({ behind: c.along !== undefined, node: this.cloud(c, cloudAt(c, plan.edge, 0)) }));
+    this.whole.replaceChildren(...clouds.filter((c) => c.behind).map((c) => c.node), this.ground(), this.streets(bad), this.circle(), this.otherWay(), el("g", {}, ...standing), ...clouds.filter((c) => !c.behind).map((c) => c.node), this.trouble(), this.arcs);
     this.writePlates();
     this.look(this.looking);
     // From here on, changes of view glide. The first one must not.
@@ -143,7 +144,7 @@ export class Drawing {
       return this.face([[l, 0, f], [r, 0, f], [r + dx, 0, f + dz], [r + dx, 0, b + dz], [l + dx, 0, b + dz], [l, 0, b]], CAST);
     });
     const round = this.at(tank.x, 0, tank.z);
-    return el("g", {}, ...cliffs, this.face(block.map((p) => [p.x, 0, p.z]), "#48634d"),
+    return el("g", {}, ...cliffs, this.face(block.map((p) => [p.x, 0, p.z]), "#475c45"),
       ...plots, el("ellipse", { cx: round.x, cy: round.y, rx: 3, ry: 3 * this.flatten, fill: css(PAINT.plot) }), ...shadows);
   }
 
@@ -260,6 +261,15 @@ export class Drawing {
     return el("g", {}, el("ellipse", { cx: foot.x + size * 0.5, cy: foot.y - size * 0.2, rx: size, ry: size * 0.5, fill: CAST }),
       el("path", { d: `M${foot.x} ${foot.y}L${middle.x} ${middle.y}`, class: "way", stroke: css(PAINT.trunk), "stroke-width": 0.16 }),
       el("ellipse", { cx: middle.x, cy: middle.y, rx, ry, fill: css(leaf) }), el("ellipse", { cx: middle.x - rx * 0.26, cy: middle.y - ry * 0.28, rx: rx * 0.6, ry: ry * 0.6, fill: "rgba(150, 190, 150, .24)" }));
+  }
+
+  /** One cloud, hanging still: the shaded puffs first, and the lit ones a little higher. */
+  cloud({ puffs }, { x, y, z }) {
+    const round = (p, up, size, fill) => {
+      const q = this.at(x + p.x, y + p.r * up, z + p.z);
+      return el("circle", { cx: q.x, cy: q.y, r: p.r * size, fill });
+    };
+    return el("g", {}, ...puffs.map((p) => round(p, 0.2, 0.9, mix(PAINT.cloud, 0x9fb3a4, 0.4))), ...puffs.map((p) => round(p, 0.45, 0.82, css(PAINT.cloud))));
   }
 
   circle() {

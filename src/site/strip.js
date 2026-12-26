@@ -130,13 +130,13 @@ export class StripTest {
     pen.putImageData(this.picture, 0, 0);
     pen.lineWidth = size / 4;
     this.spots.forEach(({ x, y }, i) => {
-      for (const [colour, wide] of [["#fff", 1.12], ["#1d5fae", 0.86]]) {
+      for (const [colour, wide] of [["#fff", 1.12], ["#22604a", 0.86]]) {
         pen.strokeStyle = colour;
         pen.beginPath();
         pen.arc(x, y, size * wide, 0, Math.PI * 2);
         pen.stroke();
       }
-      pen.fillStyle = "#1d5fae";
+      pen.fillStyle = "#22604a";
       pen.beginPath();
       pen.arc(x + size, y - size, size * 0.72, 0, Math.PI * 2);
       pen.fill();
@@ -147,7 +147,7 @@ export class StripTest {
       pen.fillText(String(i + 1), x + size, y - size * 0.96);
     });
     if (this.cross) {
-      pen.strokeStyle = "#1d5fae";
+      pen.strokeStyle = "#22604a";
       pen.beginPath();
       pen.moveTo(this.cross.x - size, this.cross.y);
       pen.lineTo(this.cross.x + size, this.cross.y);

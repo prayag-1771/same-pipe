@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { seeded } from "../../core/pipe.js";
 import { PAINT, PLASTER, css } from "./paint.js";
-import { BASE, TRENCH, lampSpots, otherHouses, treeSpots } from "./plan.js";
+import { BASE, TRENCH, cloudAt, cloudSpots, lampSpots, otherHouses, treeSpots } from "./plan.js";
 
 export const FLOOR = -1.42;
 export const BLOCK = 1.75;
@@ -186,7 +186,7 @@ function paintGround(plan, ways, gapAt) {
   for (let i = 0; i < 260; i += 1) {
     const [x, z, r] = [left + random() * (right - left), back + random() * (front - back), 0.9 + random() * 1.9];
     if (gapAt(x, z) > 2.5 && gapAt(x + r, z) > 2.2 && gapAt(x - r, z) > 2.2) {
-      c.fillStyle = ["#8ba677", "#93ad7f", "#83a071"][i % 3];
+      c.fillStyle = ["#7ea17a", "#86a881", "#779b73"][i % 3];
       c.beginPath();
       c.ellipse(x, z, r * 1.3, r, random() * 3, 0, 7);
       c.fill();
@@ -212,7 +212,7 @@ function paintGround(plan, ways, gapAt) {
     }
     c.setLineDash([]);
   };
-  stroke(4.5, "#8d9a80");
+  stroke(4.5, "#829580");
   stroke(4.1, css(PAINT.kerb));
   stroke(3.5, css(PAINT.street));
   stroke(0.09, "#dfe5e4", [0.9, 0.8]);
@@ -529,6 +529,50 @@ export function trees(plan, gapAt, taken) {
   const group = new THREE.Group();
   group.add(leaves, trunks);
   return group;
+}
+
+/** The clouds, and `drift(time)` to move them. Every puff is the same round heap with a flat bottom. */
+export function clouds(plan) {
+  const puff = new THREE.IcosahedronGeometry(1, 4);
+  const points = puff.attributes.position;
+  for (let i = 0; i < points.count; i += 1) {
+    const [x, y, z] = [points.getX(i), points.getY(i), points.getZ(i)];
+    const k = 1 + 0.05 * Math.sin(x * 4.3 + 1) * Math.sin(z * 4.9) + 0.04 * Math.sin(y * 5.7 + x * 2);
+    points.setXYZ(i, x * k, (y < 0 ? y * 0.3 : y) * k, z * k);
+  }
+  puff.computeVertexNormals();
+  const all = cloudSpots(plan);
+  const mesh = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ color: PAINT.cloud, roughness: 1, emissive: PAINT.cloud, emissiveIntensity: 0.2 }), all.reduce((sum, c) => sum + c.puffs.length, 0));
+  // Under each one, a soft shadow on the table the town stands on.
+  const shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: "varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec2 vAt; void main() { gl_FragColor = vec4(0.05, 0.12, 0.08, 0.2 * smoothstep(1.0, 0.1, length(vAt))); }",
+  }), all.length);
+  const group = new THREE.Group();
+  group.add(shade, mesh);
+  mesh.frustumCulled = shade.frustumCulled = false;
+  const place = new THREE.Object3D();
+  const drift = (time) => {
+    let i = 0;
+    for (const [n, cloud] of all.entries()) {
+      const at = cloudAt(cloud, plan.edge, time);
+      place.position.set(at.x + 0.8, -BLOCK, at.z - 0.6);
+      place.scale.set(cloud.size * 4.6 * at.grown + 0.001, 1, cloud.size * 2.5 * at.grown + 0.001);
+      place.updateMatrix();
+      shade.setMatrixAt(n, place.matrix);
+      for (const p of cloud.puffs) {
+        place.position.set(at.x + p.x * at.grown, at.y, at.z + p.z * at.grown);
+        place.scale.setScalar(Math.max(0.001, p.r * at.grown));
+        place.updateMatrix();
+        mesh.setMatrixAt(i, place.matrix);
+        i += 1;
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = true;
+  };
+  drift(0);
+  return { group, drift };
 }
 
 // ---- the place where contamination enters ------------------------------------------------

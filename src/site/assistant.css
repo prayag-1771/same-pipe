@@ -6,7 +6,7 @@
 .ledger { display: grid; } .ledger:not(:empty) { margin-top: 12px; border-bottom: 1px solid var(--line); } .ledger li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.4; } .ledger li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 2px; background: var(--water); } .ledger .asking::before { animation: beat .9s steps(2) infinite; } .ledger .answered::before { background: var(--good); } .ledger .failed::before { background: #e0483c; }
 @keyframes beat { to { opacity: 0; } }
 /* The kit's own chat, in the page's colours. */
-#agent-app { --night: #f4f8fa; --hint: #5b6b74; --ns-radius: 8px; --ns-border: var(--line); margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 10px; background: #f7fafb; font-size: 16px; }
+#agent-app { --night: #f3f8f3; --hint: #616b63; --ns-radius: 8px; --ns-border: var(--line); margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 10px; background: #f7faf6; font-size: 16px; }
 #agent-app .ns-header { border-bottom: 0; padding: 0; gap: 10px; }
 #agent-app .ns-title { font-size: 16px; font-weight: 600; }
 #agent-app .assistant-panels { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 8px; }

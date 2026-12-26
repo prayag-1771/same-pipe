@@ -3,7 +3,7 @@
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { shuffledPanes } from "../panes.js";
-import { BLOCK, dig, ground, house, neighbourhood, painted, morningSky, streetLamps, table, tankValve, tower, trees, valves } from "./model.js";
+import { BLOCK, clouds, dig, ground, house, neighbourhood, painted, morningSky, streetLamps, table, tankValve, tower, trees, valves } from "./model.js";
 import { PAINT, coatOf } from "./paint.js";
 import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
@@ -80,7 +80,7 @@ export class Stage {
     // A clear morning: a warm sun from the left, and the light of the sky in every shadow.
     this.scene.environment = morningSky(this.renderer);
     this.scene.environmentIntensity = 0.55;
-    this.scene.add(new THREE.HemisphereLight(0xe2f0f8, 0xa9a58e, 0.9));
+    this.scene.add(new THREE.HemisphereLight(0xe2f0f8, 0x94a392, 0.9));
     this.sun = new THREE.DirectionalLight(0xfff0d8, 2.5);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -173,6 +173,8 @@ export class Stage {
       this.houses.set(h.id, { ...h, ...made, valve, front: front(h), panes: [], shown: [], flash: -1 });
     }
     this.town.add(valves([tank.joint, ...plan.houses.map((h) => h.joint)], PIPE_Y), table(plan));
+    this.clouds = clouds(plan);
+    this.town.add(this.clouds.group);
     this.pipes = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial());
     this.pipes.frustumCulled = false;
     this.pipes.castShadow = true;
@@ -695,6 +697,7 @@ export class Stage {
     camera.setViewOffset(box.width, box.height, box.width / 2 - cam.sx, box.height / 2 - cam.sy, box.width, box.height);
     camera.updateMatrixWorld();
     this.pipes.material.uniforms.uTime.value = this.time;
+    this.clouds.drift(this.time);
     this.pipes.material.uniforms.uFront.value = water.front;
     this.earth.uniforms.uOpen.value = water.open;
     if (this.leak && this.view.place.kind === "pipe") {

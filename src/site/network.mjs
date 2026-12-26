@@ -138,7 +138,7 @@ function manifestOf({ brand, network, front, partners, samples, description, pol
     allowed_peers: [...new Set(partners.map((p) => new URL(p.url).origin))],
     peer_policy: { mode: "closed", deny_origins: [], note: policy },
     agent_mcp: { protocol: "nsdeploy-agent-mcp/v1", network, front_man: front, available: false, reason: "This is a static bundle; a public MCP facade requires an application host." },
-    theme: { primary: "#1d5fae" },
+    theme: { primary: "#22604a" },
     linking: { protocol: "nsdeploy-link/v1", exports: [{ network, front_man: front, aliases: [network, front], url: network }], imports: [], link_updates: { mode: "browser-local" } },
     deployment: { mode: "static", self_contained_runtime: true, browser_mock: false, direct_byok: true, direct_mcp_requires_cors: true, public_mcp_facade: false },
     actions: { version: 1, module: "./site-actions.js", bridge: "./bridge/action-bridge.html", agentTools: tools },

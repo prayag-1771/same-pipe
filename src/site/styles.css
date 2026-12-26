@@ -8,14 +8,14 @@
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/plex-mono.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 :root {
   color-scheme: light;
-  --map: #dbe7ea; --night: #d7e3e7; --page: #e4ecef; --panel: #ffffff; --raised: #ffffff; --wash: #e3edf5; --line: #d3dfe3; --edge: #7d919b;
-  --ink: #1d2b33; --soft: #50616a; --water: #1d5fae; --key: #1d5fae; --key-over: #164c8d; --key-ink: #ffffff;
-  --clean: #2f9ad2; --dirty: #c27a1c; --quiet: #7e939d;
+  --map: #d2dfcf; --night: #cad9c7; --page: #e2eadf; --panel: #ffffff; --raised: #ffffff; --wash: #e1eee4; --line: #cfdacc; --edge: #7a8e7b;
+  --ink: #1f2e26; --soft: #4c5f53; --water: #22604a; --key: #22604a; --key-over: #184937; --key-ink: #ffffff;
+  --clean: #2f9ad2; --dirty: #c27a1c; --quiet: #7f9282;
   --alarm: #c8371f; --alarm-wash: #fbe7e2; --alarm-ink: #a92c17; --care: #e0a02a; --care-ink: #291d03; --care-wash: #fbf1d9; --good: #187a57; --good-wash: #dff1e7;
-  --paper: #f5f8f9; --paper-ink: #1d2b33;
+  --paper: #f5f9f4; --paper-ink: #1f2e26;
   --text: Inter, "IBM Plex Sans Devanagari", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
   --code: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  --gutter: clamp(16px, 3vw, 48px); --round: 12px; --lift: 0 2px 10px rgba(29, 43, 51, .22);
+  --gutter: clamp(16px, 3vw, 48px); --round: 12px; --lift: 0 2px 10px rgba(30, 48, 36, .22);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -51,11 +51,11 @@ table { border-collapse: collapse; }
 .circle { fill: rgba(191, 53, 43, .2); stroke: var(--alarm); stroke-width: .2; } .pin { fill: var(--alarm); stroke: #ffd9d3; stroke-width: .07; } .wave { fill: none; stroke: var(--alarm); stroke-width: .2; opacity: .75; } .wave.second { opacity: 0; }
 .town-drawing text { font-family: var(--text); font-weight: 600; fill: #f3efe4; text-anchor: middle; }
 .running .wave { transform-box: fill-box; transform-origin: center; animation: widen 2.6s ease-out infinite; } .running .second { animation-delay: 1.3s; }
-.arc { fill: none; stroke: #d3ecf7; stroke-width: .16; stroke-linecap: round; stroke-dasharray: 1; animation: arc-out 1s ease-in-out both, arc-gone .7s 1.7s both; } .ping .glass { animation: ping .5s ease-in-out 2 alternate; }
-@keyframes run { to { stroke-dashoffset: -2.1; } } @keyframes widen { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } } @keyframes arc-out { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes arc-gone { to { opacity: 0; } } @keyframes ping { to { fill: #f4fbff; } }
+.arc { fill: none; stroke: #dfebe1; stroke-width: .16; stroke-linecap: round; stroke-dasharray: 1; animation: arc-out 1s ease-in-out both, arc-gone .7s 1.7s both; } .ping .glass { animation: ping .5s ease-in-out 2 alternate; }
+@keyframes run { to { stroke-dashoffset: -2.1; } } @keyframes widen { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } } @keyframes arc-out { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes arc-gone { to { opacity: 0; } } @keyframes ping { to { fill: #f6fcf6; } }
 .town-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px rgba(29, 43, 51, .3); font-size: 13.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; opacity: 0; transition: opacity .3s, background .15s, color .15s; }
-.plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(29, 43, 51, .55); }
+.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px rgba(35, 43, 36, .3); font-size: 13.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; opacity: 0; transition: opacity .3s, background .15s, color .15s; }
+.plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(35, 43, 36, .55); }
 .plate-label.on { opacity: 1; } .plate-label.building.on { pointer-events: auto; cursor: pointer; } .plate-label.hover { z-index: 1; background: var(--wash); }
 .plate-label[data-level]::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--good); } .plate-label[data-level="strong"]::before { background: var(--alarm); } .plate-label[data-level="careful"]::before { background: var(--care); }
 .plate-label.me { background: var(--key); color: var(--key-ink); } .plate-label.me::before { box-shadow: 0 0 0 1.500px #fff; }
@@ -68,7 +68,7 @@ table { border-collapse: collapse; }
 
 /* a building's front: one small window for each home, as on the model */
 .wall { --pane: 14px; --between: 7px; display: grid; grid-template-columns: repeat(var(--across), var(--pane)); gap: calc(var(--between) - 1px) var(--between); justify-content: center; width: max-content; padding: 13px 13px 21px; border-radius: 2px 2px 0 0; background: linear-gradient(0deg, var(--coat) 11px, transparent 0), linear-gradient(180deg, var(--coat) 4px, transparent 0), linear-gradient(100deg, #f3eee2, #ddd6c6); }
-.wall i { height: calc(var(--pane) * 1.12); border-radius: 1.500px; background: #647982; transition: background .4s; } .wall .clean { background: var(--clean); } .wall .dirty { background: var(--dirty); }
+.wall i { height: calc(var(--pane) * 1.12); border-radius: 1.500px; background: #6e7870; transition: background .4s; } .wall .clean { background: var(--clean); } .wall .dirty { background: var(--dirty); }
 
 /* what is meant to be read, sent or printed lies on paper */
 .answer-box { border: 1px solid var(--line); background: var(--panel); }
