@@ -2,7 +2,7 @@
 // same views and answers the same calls as the 3D stage, and it only works when something changes.
 import { shuffledPanes } from "../panes.js";
 import { PAINT, PLASTER, coatOf, css, mix } from "./paint.js";
-import { BASE, METRES, cloudAt, cloudSpots, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
+import { BASE, METRES, cloudAt, cloudSpots, dropAt, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 
 const DEPTH = 3.2;
@@ -98,8 +98,7 @@ export class Drawing {
       ...this.around().others.map((o) => ({ near: near(o), node: this.block(o) })), ...this.around().trees.map((t) => ({ near: near(t), node: this.tree(t) })),
       { near: near(plan.tank), node: this.tower() },
     ].sort((a, b) => a.near - b.near).map((thing) => thing.node);
-    const clouds = cloudSpots(plan).map((c) => ({ behind: c.along !== undefined, node: this.cloud(c, cloudAt(c, plan.edge, 0)) }));
-    this.whole.replaceChildren(...clouds.filter((c) => c.behind).map((c) => c.node), this.ground(), this.streets(bad), this.circle(), this.otherWay(), el("g", {}, ...standing), ...clouds.filter((c) => !c.behind).map((c) => c.node), this.trouble(), this.arcs);
+    this.whole.replaceChildren(...cloudSpots(plan).map((c) => this.cloud(c, cloudAt(c, plan.edge, 0))), this.ground(), this.streets(bad), this.circle(), this.otherWay(), el("g", {}, ...standing), this.trouble(), this.arcs);
     this.writePlates();
     this.look(this.looking);
     // From here on, changes of view glide. The first one must not.
@@ -263,13 +262,19 @@ export class Drawing {
       el("ellipse", { cx: middle.x, cy: middle.y, rx, ry, fill: css(leaf) }), el("ellipse", { cx: middle.x - rx * 0.26, cy: middle.y - ry * 0.28, rx: rx * 0.6, ry: ry * 0.6, fill: "rgba(150, 190, 150, .24)" }));
   }
 
-  /** One cloud, hanging still: the shaded puffs first, and the lit ones a little higher. */
-  cloud({ puffs }, { x, y, z }) {
+  /** One cloud, hanging still: its drops, then the shaded puffs, and the lit ones a little higher. */
+  cloud(cloud, { x, y, z }) {
+    const { puffs, drops } = cloud;
     const round = (p, up, size, fill) => {
       const q = this.at(x + p.x, y + p.r * up, z + p.z);
       return el("circle", { cx: q.x, cy: q.y, r: p.r * size, fill });
     };
-    return el("g", {}, ...puffs.map((p) => round(p, 0.2, 0.9, mix(PAINT.cloud, 0x9fb3a4, 0.4))), ...puffs.map((p) => round(p, 0.45, 0.82, css(PAINT.cloud))));
+    const drop = (d) => {
+      const fall = dropAt(cloud, d, 1);
+      const q = this.at(x + d.x, y - fall.below, z + d.z);
+      return el("path", { transform: `translate(${q.x} ${q.y}) scale(${0.8 * fall.grown})`, d: "M0-.75C.16-.4.42-.1.42.16a.42.42 0 1 1-.84 0C-.42-.1-.16-.4 0-.75Z", fill: css(PAINT.clean) });
+    };
+    return el("g", {}, ...drops.map(drop), ...puffs.map((p) => round(p, 0.2, 0.9, mix(PAINT.cloud, 0x9fb3a4, 0.4))), ...puffs.map((p) => round(p, 0.45, 0.82, css(PAINT.cloud))));
   }
 
   circle() {
