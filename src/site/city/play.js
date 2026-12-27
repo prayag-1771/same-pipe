@@ -8,7 +8,7 @@ import { flowIn } from "./flow.js";
 
 export const LINE = { found: 0xcf3a2b, way: 0x1f7a5c, refused: 0x7a5a3c, share: 0x2f7fb0, plan: 0x0f8a8a, risk: 0xb8621b };
 /** The words over the table of each kind of frame. */
-const HEAD = { found: "Chance that sewage gets in here", tap: "Street taps", ways: "Backup pipes tried", repair: "Tests along the closed pipe", closed: "Homes that got dirty water" };
+const HEAD = { found: "Chance that sewage gets in here", tap: "Street taps", ways: "Backup pipes tried", closed: "Homes that got dirty water" };
 
 export const one = (n) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "");
 export const whole = (n) => Math.round(n).toLocaleString("en-IN");
@@ -29,7 +29,7 @@ export function verdict(net, way) {
   const { place, pipe } = namesIn(net);
   const [p] = way.problems;
   if (!p) {
-    return `Works${way.later ? ", but only at an hour when the others have had their water" : ""}: ${one(way.lowest.metres)} m of pressure at the weakest tap`;
+    return way.later ? "Works at an hour of its own, after the others have had their water" : "Works: enough pressure at every tap, and not too much for any pipe";
   }
   return {
     weak: () => (p.metres < 0.5 ? `Too weak: no water would come out at ${place(p.place)}` : `Too weak: ${one(p.metres)} m of pressure at ${place(p.place)}, ${LEAST_PRESSURE} m needed`),
@@ -165,6 +165,8 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
         text: day === 1 ? [`${whole(step.homes)} homes answered, ${whole(step.dirty)} say it is dirty. Nobody knows yet which street it comes from.`, "Each building's website asks the websites near it."] : [read.trim()],
         rows: [["Buildings with dirty water", whole(dirty.length)], ...(step.truth.dry.size ? [["Buildings without water", whole(step.truth.dry.size)]] : [])],
         asks: dirty.slice(0, 7).flatMap((id) => net.beside.get(id).map((p) => [id, p.a === id ? p.b : p.a])).filter(([, to]) => !net.isTank.has(to)).slice(0, 14),
+        // Later mornings are about the streets that were dirty the day before, so the picture goes near.
+        look: before?.length && !step.repaired ? `round:${[...new Set([...before, ...dirty])].join(",")}` : "whole",
         view: { marks },
       });
       before = dirty;
@@ -212,7 +214,7 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
       const marks = refused.map((w) => ({ key: `r ${w.open[0]}`, kind: "refused", text: verdict(net, w).split(":")[0], on: { pipe: w.open[0] } }));
       const bands = refused.map((w) => ({ key: `r ${w.open[0]}`, look: "dashes", colour: LINE.refused, strong: 0.95, wide: 1.1, nodes: ends(w.open[0]) }));
       const near = `round:${[...step.places.slice(0, 14), ...tried.slice(0, 5).flatMap((w) => w.open), ...(best?.open ?? [])].join(",")}`;
-      const table = [...refused.slice(0, 5).map((w) => [w.open.map(pipe).join(" and "), verdict(net, w), false]), ...(best ? [[best.open.map(pipe).join(" and "), verdict(net, best), true]] : [])];
+      const table = [...(best ? [[best.open.map(pipe).join(" and "), verdict(net, best), true]] : []), ...refused.slice(0, 5).map((w) => [w.open.map(pipe).join(" and "), verdict(net, w), false])];
       if (best) {
         state = best.state;
         red.set(step.pipe, [...red.get(step.pipe), ...best.shut.flatMap((id) => ends(id).map((at) => ({ pipe: id, at })))]);
@@ -221,7 +223,7 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
         add({
           day, kind, pipe: step.pipe, title: "Clean water comes another way", look: near, seconds: 11, fresh: true, table,
           text: [`${many(step.homes, "home")} get water through ${best.open.length > 1 ? "two backup pipes" : "a backup pipe"}. The shortest way that passes all checks is taken. It washes the pipes for ${best.wash} minutes first.`],
-          rows: [["Way from the tank", `${whole(best.metres)} m`], ["Pressure at the weakest tap", `${one(best.lowest.metres)} m, ${LEAST_PRESSURE} m needed`], ...(best.highest.pipe ? [["Highest pressure at night", `${one(best.highest.metres)} m, that pipe takes ${one(best.highest.takes)} m`]] : [])],
+          rows: [["Way from the tank", `${whole(best.metres)} m`], ["Pressure, weakest tap", `${one(best.lowest.metres)} m, needs ${LEAST_PRESSURE}`], ...(best.highest.pipe ? [["Pressure at night", `${one(best.highest.metres)} m, limit ${one(best.highest.takes)}`]] : [])],
           view: { marks: [{ key: "way", kind: "good", text: best.later ? "This way, at an hour of its own" : "Water comes this way", on: { pipe: best.open[0] } }, ...marks], bands: [...bands, ...wayLines(best, step.places).map((nodes) => ({ key: `w ${nodes.join()}`, look: "arrows", colour: LINE.way, wide: 1.5, y: 0.2, nodes }))] },
         });
       } else {
@@ -261,7 +263,7 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
           day, kind, pipe: job.pipe, seconds: 10, look: `pipe:${job.pipe}`,
           title: job.real ? `Dig up ${dig}, not ${whole(job.metres)}` : "The worker finds nothing broken here",
           text: job.real ? [`The worker tests the water in the middle of the closed pipe. Dirty there: the leak lies before that spot. Clean: after it. Every test halves the rest, until ${dig} are left.`] : [`The pipe ${between(job.pipe)} is whole. It is opened again, and the homes are asked again tomorrow.`],
-          table: job.tests.map((t, k) => [`Test ${k + 1}, ${whole(t.at)} m from ${name}`, t.dirty ? "dirty, so before it" : "clean, so after it"]),
+          head: `Tests along the closed pipe, from ${name}`, table: job.tests.map((t, k) => [`Test ${k + 1}, at ${whole(t.at)} m`, t.dirty ? "dirty, so before it" : "clean, so after it"]),
           view: job.real ? {
             marks: [{ key: "dig", kind: "leak", text: "Dig here", on: { pipe: job.pipe, share: (job.from + job.to) / 2 / job.metres } }, ...job.tests.map((t, k) => ({ key: `n${k}`, kind: t.dirty ? "care" : "good", text: `${k + 1}`, on: { pipe: job.pipe, share: t.at / job.metres, high: 0.2 } }))],
             bands: [{ key: `d ${job.pipe}`, look: "strip", colour: LINE.found, wide: 3.1, pipe: job.pipe, part: [job.from / job.metres, job.to / job.metres] }],

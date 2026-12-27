@@ -31,7 +31,7 @@ void main() {
   float mixing = clamp(vDirt + (swirl - 0.5) * 0.9 * smoothstep(0.0, 0.2, vDirt) * smoothstep(1.0, 0.8, vDirt), 0.0, 1.0);
   vec3 colour = mix(clean, dirty, mixing);
   float here = smoothstep(uFront, uFront - 0.5, vCome);
-  colour = mix(vWas < -0.5 ? vec3(0.40, 0.45, 0.47) : mix(clean, dirty, clamp(vWas, 0.0, 1.0)), colour, here);
+  colour = mix(vWas < -1.5 ? vec3(0.17, 0.42, 0.30) : vWas < -0.5 ? vec3(0.40, 0.45, 0.47) : mix(clean, dirty, clamp(vWas, 0.0, 1.0)), colour, here);
   colour += vec3(0.55, 0.7, 0.8) * smoothstep(1.1, 0.0, abs(vCome - uFront + 0.5)) * here;
   vec3 n = normalize(vNormal2), e = normalize(vEye);
   float rim = pow(1.0 - abs(dot(n, e)), 2.2);
@@ -52,7 +52,7 @@ export function waterMaterial() {
 /**
  * Tubes along `runs`: [{points: Vector3[], start, dirt: (share) => 0..1, was, radius, round}].
  * `start` is the distance the water has come when it enters the run, `round` the corners of the tube. `was`
- * is like `dirt`, for the water that stood there before; -1 means the pipe was empty.
+ * is like `dirt`, for the water that stood there before; -1 means the pipe was empty, -2 a backup pipe that waits.
  */
 export function tubes(runs) {
   const position = [];

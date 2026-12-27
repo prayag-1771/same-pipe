@@ -39,19 +39,19 @@ export function rounded(corners, radius = 0.4, step = 0.3) {
 }
 
 /** One website asks another: light goes from `start` to `end` and comes back. */
-export function arc(start, end, group, all, thick = 0.07) {
+export function arc(start, end, group, all, { thick = 0.07, line = [0.45, 0.66, 0.76], strong = 0.4 } = {}) {
   const far = start.distanceTo(end);
   const middle = start.clone().lerp(end, 0.5).setY(Math.max(start.y, end.y) + 2.4 + far * 0.2);
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uAt: { value: 0 }, uFade: { value: 1 } },
+    transparent: true, depthWrite: false, uniforms: { uAt: { value: 0 }, uFade: { value: 1 }, uLine: { value: new THREE.Vector3(...line) }, uStrong: { value: strong } },
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: /* glsl */ `uniform float uAt; uniform float uFade; varying vec2 vUv;
+    fragmentShader: /* glsl */ `uniform float uAt; uniform float uFade; uniform vec3 uLine; uniform float uStrong; varying vec2 vUv;
       void main() {
         float back = step(1.0, uAt); float head = back > 0.5 ? 2.0 - uAt : uAt;
         float drawn = back > 0.5 ? 1.0 : step(vUv.x, uAt);
         float light = exp(-pow((vUv.x - head) * 15.0, 2.0));
-        vec3 colour = mix(vec3(0.45, 0.66, 0.76), back > 0.5 ? vec3(1.0, 0.84, 0.58) : vec3(0.86, 0.97, 1.0), light);
-        gl_FragColor = vec4(colour, drawn * (0.4 + light * 0.6) * uFade);
+        vec3 colour = mix(uLine, back > 0.5 ? vec3(1.0, 0.84, 0.58) : vec3(0.86, 0.97, 1.0), light);
+        gl_FragColor = vec4(colour, drawn * (uStrong + light * (1.0 - uStrong)) * uFade);
         #include <colorspace_fragment>
       }`,
   });

@@ -96,7 +96,7 @@ export class CityDrawing {
     for (const [id, { line, flow }] of this.pipes) {
       const f = view.flow.pipes.get(id);
       const dirty = f && f.dirt[1] > 0;
-      line.setAttribute("stroke", !f || view.off ? "#9aa6a4" : dirty ? DIRTY : CLEAN);
+      line.setAttribute("stroke", !f && id.includes("+") ? "#6f9f88" : !f || view.off ? "#a5afb2" : dirty ? DIRTY : CLEAN);
       flow.style.display = f && !view.off ? "" : "none";
       flow.style.animationDirection = f?.back ? "reverse" : "";
     }

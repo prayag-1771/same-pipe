@@ -29,7 +29,7 @@ const LOOK = {
   dirty: [0xd0851f, 0xdb9a45, PAINT.dirty],
   dry: [0x4b565b, 0x7b868a, 0x2d383d],
 };
-const WHEEL = { open: PAINT.band, shut: PAINT.alarm, spare: 0x55626a };
+const WHEEL = { open: PAINT.band, shut: PAINT.alarm, spare: 0x4f8a70 };
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -138,7 +138,8 @@ export class CityStage extends Viewer {
     const edge = Object.fromEntries(Object.entries(plan.edge).map(([k, v]) => [k, v / by]));
     const made = clouds({ edge });
     made.group.scale.setScalar(by);
-    made.group.position.y = 3;
+    made.group.position.set(0, 0, 13);
+    made.shade.visible = false; // So large, it would look like a stain on the table.
     return made;
   }
 
@@ -186,21 +187,21 @@ export class CityStage extends Viewer {
   fill(flow, before) {
     const { plan } = this;
     const runs = [];
-    const lay = (points, now, old, more) => {
+    const lay = (points, now, old, { empty = -1, ...more }) => {
       const same = Boolean(before) && JSON.stringify(now) === JSON.stringify(old);
       const share = ([a, b], leak) => (leak ? (t) => a + (b - a) * smooth(0.49, 0.6, t) : (t) => a + (b - a) * t);
       const of = now ?? old;
-      const was = old && of ? share(old.back === of.back ? old.dirt : reversed(old.dirt), old.dirt[0] !== old.dirt[1]) : () => -1;
+      const was = old && of ? share(old.back === of.back ? old.dirt : reversed(old.dirt), old.dirt[0] !== old.dirt[1]) : () => empty;
       runs.push({
         points: of?.back ? reversed(points) : points, start: now ? (same ? LONG_AGO : now.start) : NEVER, dirt: now ? share(now.dirt, now.dirt[0] !== now.dirt[1]) : () => 0,
-        was: now && !same ? was : () => -1, ...more,
+        was: now && !same ? was : () => empty, ...more,
       });
     };
     for (const t of this.towers.values()) {
       runs.push({ points: [new THREE.Vector3(t.x, t.mouth, t.z), new THREE.Vector3(t.x, WATER_Y, t.z), new THREE.Vector3(t.x - SIDE * 0.92, WATER_Y, t.z - SIDE * 0.92)], start: BEHIND + 1, dirt: () => 0, radius: 0.26, round: 12 });
     }
     for (const p of plan.pipes) {
-      lay(this.lines.get(p.id), flow.pipes.get(p.id), before?.pipes.get(p.id), { radius: p.radius, round: 12 });
+      lay(this.lines.get(p.id), flow.pipes.get(p.id), before?.pipes.get(p.id), { radius: p.radius, round: 12, empty: p.id.includes("+") ? -2 : -1 });
     }
     const at = (f, id) => (f?.come.has(id) ? { start: f.come.get(id), dirt: f.dirty.has(id) ? [1, 1] : [0, 0] } : null);
     for (const h of this.places.values()) {
@@ -240,8 +241,9 @@ export class CityStage extends Viewer {
       const [plate, roof, pane] = LOOK[state];
       this.homes.plates.mesh.setColorAt(h.owner, colour.set(plate));
       h.roofs.forEach((i) => this.homes.roofs.mesh.setColorAt(i, colour.set(roof)));
-      const dirty = state === "dirty" ? Math.max(1, Math.round(share * h.windows.length)) : 0;
-      h.windows.forEach((i, k) => this.homes.windows.mesh.setColorAt(i, colour.set(state === "dirty" ? (k < dirty ? PAINT.dirty : PAINT.quiet) : k % 3 && state === "clean" ? PAINT.quiet : pane)));
+      // As many windows are orange as homes say "dirty", also where most of the neighbours call it clean.
+      const dirty = share ? Math.max(1, Math.round(share * h.windows.length)) : 0;
+      h.windows.forEach((i, k) => this.homes.windows.mesh.setColorAt(i, colour.set(k < dirty ? PAINT.dirty : state === "dirty" || (state === "clean" && k % 3) ? PAINT.quiet : pane)));
     }
     if (changed) {
       for (const part of ["plates", "roofs", "windows"]) {
@@ -250,7 +252,7 @@ export class CityStage extends Viewer {
     }
   }
 
-  /** Turn the wheels: red and closed, blue and open, or grey for a backup pipe that waits. */
+  /** Turn the wheels: red and closed, blue and open, or green for a backup pipe that waits. */
   setValves({ red = [], open = [] }) {
     const shut = new Set(red.map((v) => `${v.pipe} ${v.at}`));
     const used = new Set(open);
@@ -454,7 +456,8 @@ export class CityStage extends Viewer {
     const [a, b] = [this.places.get(from), this.places.get(to)];
     if (a && b && a !== b && !this.still) {
       const [start, end] = [a, b].map((h) => new THREE.Vector3(h.x, h.top + 0.7, h.z));
-      arc(start, end, this.town, this.arcs, 0.09);
+      // Over the many streets, and from far away, only a dark and thick arc can be seen.
+      arc(start, end, this.town, this.arcs, { thick: 0.09 * Math.max(1, this.cam.dist / 70), line: [0.01, 0.09, 0.12], strong: 0.85 });
     }
   }
 
@@ -494,18 +497,19 @@ export class CityStage extends Viewer {
     if (kind === "above") {
       return { points: this.hull, yaw: 0, pitch: 72 };
     }
-    return { points: this.hull, yaw: narrow ? 60 : -7, pitch: narrow ? 46 : 45 };
+    return { points: this.hull, yaw: narrow ? 60 : -7, pitch: narrow ? 46 : 55 };
   }
 
   look(name, seconds = 1.7) {
-    this.near = 1;
+    if (this.plan) {
+      this.far = this.fit(this.aim("whole")).dist;
+    }
     super.look(name, seconds);
   }
 
   /** Come nearer or go away again. */
   zoom(by) {
-    const whole = this.fit(this.aim("whole")).dist;
-    const dist = Math.max(16, Math.min(whole * 1.05, this.cam.dist / by));
+    const dist = Math.max(16, Math.min(this.far * 1.05, this.cam.dist / by));
     gsap.killTweensOf(this.cam);
     gsap.to(this.cam, { dist, duration: this.still ? 0 : 0.45, ease: "power2.out", onUpdate: () => this.stir() });
     this.stir();
@@ -633,6 +637,10 @@ export class CityStage extends Viewer {
     for (const mesh of this.bands.values()) {
       mesh.material.uniforms.uTime.value = this.still ? 0.3 : time;
     }
+    // Close to a street the clouds would only be in the way, so they rise and go.
+    const near = smooth(0.62, 0.92, this.cam.dist / this.far);
+    this.sky3.group.visible = near > 0.01;
+    this.sky3.group.position.set(0, (1 - near) * 40, 13 - (1 - near) * 60);
     this.sky3.drift(time);
     this.plant.turn(time);
     this.moveStreet();

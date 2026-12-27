@@ -363,6 +363,8 @@ function openPlan(built = now.built) {
 /** What the page's assistant may read and do, and what it hears of its calls to the buildings' assistants. */
 class Page {
   ledger = new Ledger($("ledger"));
+  /** The 3D city or its drawing, for the checks in the browser. */
+  get stage() { return stage; }
 
   /** The city, the loop, and what is on screen, in finished words. */
   async readCity() {

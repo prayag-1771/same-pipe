@@ -645,7 +645,7 @@ export function clouds(plan) {
     mesh.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = drops.instanceMatrix.needsUpdate = lines.instanceMatrix.needsUpdate = true;
   };
   drift(0);
-  return { group, drift };
+  return { group, shade, drift };
 }
 
 // ---- the place where contamination enters ------------------------------------------------
