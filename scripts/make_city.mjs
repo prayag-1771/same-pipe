@@ -135,6 +135,9 @@ streets.push(...bridges);
 for (const s of streets) {
   s.way = between(0.75, 1.35);
 }
+/** The street of the one backup pipe between the eight buildings. */
+const [greenpark, gulmohar] = ["greenpark", "gulmohar"].map((id) => places.find((p) => p.id === id));
+streets.push({ a: greenpark, b: gulmohar, metres: apart(greenpark, gulmohar), way: 1 });
 
 // ---- water pipes ------------------------------------------------------------------------------------
 
