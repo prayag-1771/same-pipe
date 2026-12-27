@@ -15,11 +15,11 @@ const LOOKS = 4;
 export const LONGEST = 12;
 
 /** What really happens in the city. Only the answers it gives may be used to find the leaks. */
-function madeUp(net, leaks, { random, answers, takesPart, washes }) {
+function madeUp(net, leaks, { random, answers, takesPart, washes, own }) {
   const joined = new Set(net.places.filter(() => random() < takesPart).map((p) => p.id));
   const spot = new Map(leaks.map((id) => [id, 0.12 + random() * 0.76]));
   const fixed = new Set();
-  const inTank = new Set(); // Buildings whose own tank stays dirty until somebody washes it.
+  const inTank = new Set(own); // Buildings whose own tank stays dirty until somebody washes it.
   let bad = new Set();
   return {
     spot, fixed, inTank, joined, get bad() { return bad; },
@@ -54,12 +54,12 @@ const count = (said, of) => Object.values(said).reduce((n, s) => n + of(s), 0);
 
 /**
  * Run the loop on a city. `leaks` are the pipes that really leak; `real` is how the pipes really run,
- * where that differs from the map `net`. Returns {steps, days, wrong, leaks, found, closed}: `steps`
+ * where that differs from the map `net`, and `own` the buildings whose own tank is dirty to begin with. Returns {steps, days, wrong, leaks, found, closed}: `steps`
  * is everything that happens, in order, for the page to show.
  */
-export function rescue(net, leaks, { seed = 1, answers = 4, takesPart = 1, washes = 1, real = net, now = {}, most = LONGEST } = {}) {
+export function rescue(net, leaks, { seed = 1, answers = 4, takesPart = 1, washes = 1, own = [], real = net, now = {}, most = LONGEST } = {}) {
   const random = seeded(seed * 7919 + 101);
-  const city = madeUp(real, leaks, { random, answers, takesPart, washes });
+  const city = madeUp(real, leaks, { random, answers, takesPart, washes, own });
   const steps = [];
   const wrong = [];
   let found = [];

@@ -1,0 +1,305 @@
+// Turns what rescue() did into pictures with a few words: one frame for each thing that happens, with what the map
+// shows, where to look, and what the box at the side says. Every number comes from the calculation. Nothing here
+// draws, so the 3D city, the flat drawing and the tests all use the same frames.
+import { supply } from "../../core/backup.js";
+import { causesOf } from "../../core/causes.js";
+import { FASTEST, LEAST_PRESSURE, THIS_YEAR } from "../../core/pressure.js";
+import { flowIn } from "./flow.js";
+
+export const LINE = { found: 0xcf3a2b, way: 0x1f7a5c, refused: 0x7a5a3c, share: 0x2f7fb0, plan: 0x0f8a8a, risk: 0xb8621b };
+/** The words over the table of each kind of frame. */
+const HEAD = { found: "Chance that sewage gets in here", tap: "Street taps", ways: "Backup pipes tried", repair: "Tests along the closed pipe", closed: "Homes that got dirty water" };
+
+export const one = (n) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "");
+export const whole = (n) => Math.round(n).toLocaleString("en-IN");
+export const many = (n, word, more = `${word}s`) => `${whole(n)} ${n === 1 ? word : more}`;
+const percent = (x) => Math.min(99, Math.round(x * 100));
+const sum = (list, of) => list.reduce((n, x) => n + of(x), 0);
+const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** Names for places, tanks and pipes. `net` is ready(city). */
+export function namesIn(net) {
+  const place = (id) => net.at.get(id)?.name ?? id;
+  const both = (id, join) => { const p = net.all.get(id); return `${place(p.a)} ${join} ${place(p.b)}`; };
+  return { place, pipe: (id) => both(id, "to"), between: (id) => `between ${both(id, "and")}` };
+}
+
+/** Why a way round is not taken, or what speaks for it, in one short sentence. */
+export function verdict(net, way) {
+  const { place, pipe } = namesIn(net);
+  const [p] = way.problems;
+  if (!p) {
+    return `Works${way.later ? ", but only at an hour when the others have had their water" : ""}: ${one(way.lowest.metres)} m of pressure at the weakest tap`;
+  }
+  return {
+    weak: () => (p.metres < 0.5 ? `Too weak: no water would come out at ${place(p.place)}` : `Too weak: ${one(p.metres)} m of pressure at ${place(p.place)}, ${LEAST_PRESSURE} m needed`),
+    strong: () => `Too strong for an old pipe: ${pipe(p.pipe)} can take ${one(p.takes)} m and would get ${one(p.metres)} m`,
+    fast: () => `Too thin: water would rush at ${one(p.speed)} m a second and stir up rust, ${FASTEST} at most`,
+    tank: () => `Too little water: ${place(p.tank)} would be ${whole(p.short)} litres short`,
+    joined: () => "It would join two tanks",
+    dry: () => "It does not reach everyone",
+  }[p.what]();
+}
+
+/** For every backup pipe a way round uses: the places the water passes, from the tank to the farthest building it now feeds. */
+export function wayLines(way, places) {
+  const { fed } = way.now;
+  const last = new Map();
+  for (const id of places.filter((p) => fed.has(p))) {
+    let at = id;
+    while (fed.has(at) && !way.open.includes(fed.get(at).pipe)) {
+      at = fed.get(at).from;
+    }
+    const link = fed.get(at)?.pipe;
+    if (link && fed.get(id).metres > (fed.get(last.get(link))?.metres ?? -1)) {
+      last.set(link, id);
+    }
+  }
+  return [...last.values()].map((id) => {
+    const line = [];
+    for (let at = id; at; at = fed.get(at)?.from) {
+      line.unshift(at);
+    }
+    return line;
+  });
+}
+
+/** What happens under the street the night before, close up: {title, text} for each picture. */
+const night = (p, { rain }) => {
+  const age = THIS_YEAR - p.year;
+  const hole = [age > 20 ? `The pipe is ${age} years old and has a crack.` : "The pipe has a crack.", p.joined && "Somebody drilled an illegal connection into it.", p.dug && "The road was dug up here this year."].filter(Boolean).join(" ");
+  return {
+    side: ["The sewer lies beside the water pipe", `They are only ${one(p.gap)} m apart here. The sewer runs down to the treatment plant.${rain ? " Heavy rain is filling it." : ""}`],
+    soil: [rain ? "The sewer overflows into the soil" : "The sewer leaks into the soil", `Dirty water stands around the drinking water pipe. ${hole}`],
+    empty: ["The water supply is off", "Water comes for two hours a day. The rest of the time the pipe is empty, and it sucks the dirty water in."],
+    carry: ["In the morning clean water pushes it on", "Every home after the crack gets dirty water. It left the tank clean, so a sensor at the tank shows nothing wrong."],
+  };
+};
+
+/** What homes said, as the map shows it: the state of the building and the part of its homes that say "dirty". One home alone does not colour a building. */
+const lookOf = ({ dirty = 0, clean = 0 } = {}) => (dirty + clean ? { state: dirty <= clean ? "clean" : dirty > 1 ? "dirty" : "wait", share: dirty / (dirty + clean) } : { state: "wait", share: 0 });
+
+export const quietHomes = (net, state = "wait") => new Map(net.places.map((p) => [p.id, { state, share: 0 }]));
+
+/**
+ * The frames of one run. `run` is what rescue(net, leaks) returned, `now` what goes on in the city (rain, hours).
+ * A frame is {id, day, kind, title, text: [sentences], rows: [[name, value]], head, table: [[name, value, chosen?]], look, seconds, fresh, asks, view}:
+ * `fresh` means the water runs in anew, `asks` which websites ask each other. `view` is what CityStage.show() takes.
+ */
+export function framesOf(net, run, { now = {}, start = true } = {}) {
+  const { place, pipe, between } = namesIn(net);
+  const homesIn = (ids) => sum(ids, (id) => net.at.get(id).homes);
+  const ends = (id) => [net.all.get(id).a, net.all.get(id).b];
+  /** The one of these places that lies most in the middle of them. */
+  const centre = (ids) => {
+    const [x, y] = ["x", "y"].map((k) => sum(ids, (id) => net.at.get(id)[k]) / ids.length);
+    return ids.reduce((a, b) => (Math.hypot(net.at.get(b).x - x, net.at.get(b).y - y) < Math.hypot(net.at.get(a).x - x, net.at.get(a).y - y) ? b : a));
+  };
+  const flows = new Map();
+  const flowOf = (state, leaks) => {
+    const key = JSON.stringify([state.shut, state.open, leaks]);
+    if (!flows.has(key)) {
+      flows.set(key, flowIn(net, state, leaks));
+    }
+    return flows.get(key);
+  };
+  const frames = [];
+  let state = { shut: [], open: [] };
+  let leaks = [...run.leaks];
+  let homes = quietHomes(net);
+  let red = new Map(); // Valves that were closed, for each pipe that was cut off.
+  const behind = new Map(); // The places behind it, which its valves leave dry.
+  let trucks = [];
+  let before = null;
+  let found = 0;
+  const add = ({ view = {}, ...frame }) => {
+    const now2 = { state, leaks, ...view };
+    frames.push({
+      id: `${frame.day}-${frame.kind}-${frames.length}`, rows: [], table: [], head: HEAD[frame.kind] ?? "", look: "whole", seconds: 8, fresh: false, asks: [], ...frame,
+      view: { flow: flowOf(now2.state, now2.leaks), homes, red: [...red.values()].flat(), open: now2.state.open, bands: [], marks: [], rain: 0, off: false, street: null, trucks, ...view },
+    });
+  };
+  const strip = (id, strong) => ({ key: `s ${id}`, look: "strip", colour: LINE.found, strong, wide: 3.1, nodes: ends(id) });
+
+  if (start && leaks.length) {
+    const [first] = leaks;
+    const words = night(net.all.get(first), now);
+    const rain = now.rain ? 1 : 0;
+    const names = [{ key: "water", kind: "tag", text: "Drinking water", on: { water: first, share: 0.3 } }, { key: "sewer", kind: "tag", text: "Sewer", on: { sewer: first, share: 0.68 } }];
+    const close = (kind, view, more = {}) => add({ day: 0, kind, title: words[kind][0], text: [words[kind][1]], look: `street:${first}`, seconds: 7, pipe: first, causes: causesOf(net.all.get(first), now), ...more, view: { leaks: [], ...view } });
+    close("side", { rain: rain * 0.7, street: { pipe: first, wet: 0 }, marks: names });
+    close("soil", { rain, street: { pipe: first, wet: 1 }, marks: names });
+    close("empty", { rain: rain * 0.6, off: true, street: { pipe: first, wet: 1, suck: true }, marks: [{ key: "crack", kind: "leak", text: "Sucked in here", on: { water: first } }] });
+    close("carry", { leaks, street: { pipe: first, wet: 0.35 }, marks: [{ key: "crack", kind: "leak", text: "Dirty from here on", on: { water: first } }] }, { fresh: true });
+  }
+
+  for (const [i, step] of run.steps.entries()) {
+    const { day, kind } = step;
+    if (kind === "morning") {
+      const looks = new Map(net.places.map((p) => [p.id, step.truth.dry.has(p.id) ? { state: "dry", share: 0 } : lookOf(step.said[p.id])]));
+      const dirty = [...looks].filter(([, l]) => l.state === "dirty").map(([id]) => id);
+      const again = (before ?? []).filter((id) => looks.get(id).state === "clean");
+      const next = run.steps.slice(i + 1).find((s) => s.kind !== "tap" || s.day !== day);
+      const does = next?.day === day ? next.kind : "wait";
+      homes = looks;
+      state = step.state;
+      const turned = again.length ? `${many(again.length, "building")} that had dirty water ${again.length === 1 ? "is" : "are"} clean again.` : "";
+      const earlier = does === "reopen" ? dirty.filter((id) => !behind.get(next.pipe).includes(id)).length : 0;
+      const read = {
+        reopen: earlier ? `${turned} But ${many(earlier, "building")} before the closed valves ${earlier === 1 ? "is" : "are"} still dirty. So the sewage gets in earlier: it was the wrong pipe.` : "Behind the closed valves nothing has changed. So it was the wrong pipe.",
+        found: found ? `${turned} ${many(dirty.length, "building")} further on ${dirty.length === 1 ? "is" : "are"} still dirty.` : `${many(dirty.length, "building")} ${dirty.length === 1 ? "says" : "say"} the water is dirty.`,
+        tank: `${turned} ${many(dirty.length, "building")} ${dirty.length === 1 ? "is" : "are"} still dirty.`,
+        repair: `${turned} So the right pipe${red.size > 1 ? "s were" : " was"} closed.`,
+        closed: "All valves stand as they did before, and the homes say that their water is clean.",
+        nothing: "Everyone says clean again.",
+        wait: [turned, dirty.length ? `${many(dirty.length, "building")} still ${dirty.length === 1 ? "says" : "say"} dirty, but that is not enough to be sure. No valve moves; the homes are asked again tomorrow.` : step.repaired ? "All valves are open again. The homes are asked once more tomorrow." : "The homes are asked once more tomorrow."].filter(Boolean).join(" "),
+      }[does];
+      const marks = [
+        ...(dirty.length ? [{ key: "still", kind: "leak", text: `${day === 1 ? "Dirty" : "Still dirty"}: ${many(dirty.length, "building")}`, on: { place: centre(dirty) } }] : []),
+        ...(again.length ? [{ key: "again", kind: "good", text: `Clean again: ${many(again.length, "building")}`, on: { place: centre(again) } }] : []),
+        ...(step.truth.dry.size ? [{ key: "dry", kind: "care", text: `No water: ${many(step.truth.dry.size, "building")}`, on: { place: centre([...step.truth.dry]) } }] : []),
+      ];
+      add({
+        day, kind, fresh: true, seconds: 9, reads: does,
+        title: day === 1 ? "The homes say how their water looks" : step.repaired ? "After the repair the homes are asked again" : "The next morning the homes are asked again",
+        text: day === 1 ? [`${whole(step.homes)} homes answered, ${whole(step.dirty)} say it is dirty. Nobody knows yet which street it comes from.`, "Each building's website asks the websites near it."] : [read.trim()],
+        rows: [["Buildings with dirty water", whole(dirty.length)], ...(step.truth.dry.size ? [["Buildings without water", whole(step.truth.dry.size)]] : [])],
+        asks: dirty.slice(0, 7).flatMap((id) => net.beside.get(id).map((p) => [id, p.a === id ? p.b : p.a])).filter(([, to]) => !net.isTank.has(to)).slice(0, 14),
+        view: { marks },
+      });
+      before = dirty;
+    } else if (kind === "tap") {
+      // Several looks on one morning are one picture.
+      const last = frames.at(-1);
+      const row = [place(step.place), step.tap, step.tap === "dirty"];
+      const mark = { key: `tap ${step.place}`, kind: step.tap === "dirty" ? "leak" : "good", text: `Street tap: ${step.tap}`, on: { place: step.place } };
+      if (last.kind === "tap" && last.day === day) {
+        last.table.push(row);
+        last.view.marks.push(mark);
+        last.places.push(step.place);
+        Object.assign(last, { look: `round:${last.places.join(",")}`, title: `Someone looks at ${last.places.length} street taps` });
+      } else {
+        add({ day, kind, places: [step.place], title: `Someone looks at the street tap at ${place(step.place)}`, look: `place:${step.place}`, seconds: 6, text: ["Before a valve moves, the answers are checked at the taps that say the most."], table: [row], view: { marks: [mark], bands: [strip(step.pipe, 0.3)] } });
+      }
+    } else if (kind === "found") {
+      const others = step.view.filter(([id]) => id !== step.pipe).slice(0, 3);
+      const { a, b } = net.all.get(step.pipe);
+      add({
+        day, kind, pipe: step.pipe, title: found ? "There is a second leak, further on" : "The answers show where it gets in", look: `round:${[step.pipe, ...others.map(([id]) => id)].join(",")}`,
+        text: [found ? `With the first pipe closed, the buildings before ${place(b)} are clean. So more dirty water gets in ${between(step.pipe)}.`
+          : `${net.isTank.has(a) ? `The water leaves ${place(a)} clean, and all homes after this pipe have it dirty` : "The homes before this pipe have clean water, the homes after it dirty water"}. So it gets in ${between(step.pipe)}.`],
+        table: [[pipe(step.pipe), `${percent(step.sure)}%`, true], ...others.map(([id, chance]) => [pipe(id), `${Math.max(1, percent(chance))}%`])],
+        view: { marks: [{ key: "found", kind: "leak", text: `Gets in here, ${percent(step.sure)}% sure`, on: { pipe: step.pipe } }], bands: [strip(step.pipe, 0.95), ...others.map(([id]) => strip(id, 0.3))] },
+      });
+      found += 1;
+    } else if (kind === "close") {
+      const { piece } = step;
+      behind.set(step.pipe, [...new Set([...piece.places, ...step.groups.flatMap((g) => g.places)])]);
+      red.set(step.pipe, piece.valves);
+      state = { shut: [...new Set([...state.shut, ...piece.shut])], open: state.open };
+      const { fed } = supply(net, state);
+      homes = new Map([...homes].map(([id, look]) => [id, fed.has(id) ? look : { state: "dry", share: 0 }]));
+      const missing = piece.places.length ? `A valve is missing here, so the next one along is closed too. ${listed(piece.places.map(place))} ${piece.places.length === 1 ? "has" : "have"} no water until the repair.` : "";
+      add({
+        day, kind, pipe: step.pipe, title: "The valves before and after it close by themselves", look: `pipe:${step.pipe}`,
+        text: [`${piece.pipes.length === 1 ? "Only this pipe is" : `Only these ${piece.pipes.length} pipes are`} shut, not the tanks of the buildings. Nobody has to approve it: tomorrow's answers show whether it was right.`, missing].filter(Boolean),
+        rows: [["Closed", `${whole(sum(piece.pipes, (id) => net.all.get(id).metres))} m of pipe`], ["Homes behind it, dry for now", whole(homesIn(behind.get(step.pipe)))]],
+        view: { marks: piece.valves.map((v, k) => ({ key: `v${k}`, kind: "leak", text: "Valve closed", on: { valve: v.pipe, at: v.at } })) },
+      });
+    } else if (kind === "ways") {
+      const { best, tried } = step;
+      const refused = tried.filter((w) => !w.ok && w.open.join() !== best?.open.join());
+      const marks = refused.map((w) => ({ key: `r ${w.open[0]}`, kind: "refused", text: verdict(net, w).split(":")[0], on: { pipe: w.open[0] } }));
+      const bands = refused.map((w) => ({ key: `r ${w.open[0]}`, look: "dashes", colour: LINE.refused, strong: 0.95, wide: 1.1, nodes: ends(w.open[0]) }));
+      const near = `round:${[...step.places.slice(0, 14), ...tried.slice(0, 5).flatMap((w) => w.open), ...(best?.open ?? [])].join(",")}`;
+      const table = [...refused.slice(0, 5).map((w) => [w.open.map(pipe).join(" and "), verdict(net, w), false]), ...(best ? [[best.open.map(pipe).join(" and "), verdict(net, best), true]] : [])];
+      if (best) {
+        state = best.state;
+        red.set(step.pipe, [...red.get(step.pipe), ...best.shut.flatMap((id) => ends(id).map((at) => ({ pipe: id, at })))]);
+        homes = new Map(homes);
+        step.places.forEach((id) => homes.set(id, { state: "wait", share: 0 }));
+        add({
+          day, kind, pipe: step.pipe, title: "Clean water comes another way", look: near, seconds: 11, fresh: true, table,
+          text: [`${many(step.homes, "home")} get water through ${best.open.length > 1 ? "two backup pipes" : "a backup pipe"}. The shortest way that passes all checks is taken. It washes the pipes for ${best.wash} minutes first.`],
+          rows: [["Way from the tank", `${whole(best.metres)} m`], ["Pressure at the weakest tap", `${one(best.lowest.metres)} m, ${LEAST_PRESSURE} m needed`], ...(best.highest.pipe ? [["Highest pressure at night", `${one(best.highest.metres)} m, that pipe takes ${one(best.highest.takes)} m`]] : [])],
+          view: { marks: [{ key: "way", kind: "good", text: best.later ? "This way, at an hour of its own" : "Water comes this way", on: { pipe: best.open[0] } }, ...marks], bands: [...bands, ...wayLines(best, step.places).map((nodes) => ({ key: `w ${nodes.join()}`, look: "arrows", colour: LINE.way, wide: 1.5, y: 0.2, nodes }))] },
+        });
+      } else {
+        add({ day, kind, pipe: step.pipe, title: tried.length ? "No backup pipe works here" : "There is no backup pipe here", look: near, table, text: [`So ${many(step.homes, "home")} cannot get water by another pipe.`], view: { marks, bands } });
+      }
+    } else if (kind === "share") {
+      const { gives, tanker } = step;
+      const givers = [...new Set(gives.map((g) => g.from))];
+      trucks = tanker.places;
+      add({
+        day, kind, title: gives.length ? "Clean buildings nearby share their water" : "A tanker brings water", look: `round:${[...new Set([...step.places, ...givers])].slice(0, 16).join(",")}`, seconds: 9,
+        text: [gives.length ? `${many(givers.length, "building")} with clean water ${givers.length === 1 ? "gives" : "give"} ${many(sum(gives, (g) => g.homes), "home")} water for drinking and cooking, at most ${whole(Math.max(...gives.map((g) => g.metres)))} m away.` : "", tanker.homes ? `A tanker brings ${whole(tanker.litres)} litres for ${gives.length ? "the other " : ""}${many(tanker.homes, "home")}.` : ""].filter(Boolean),
+        view: {
+          marks: [...givers.slice(0, 5).map((id) => ({ key: `g ${id}`, kind: "good", text: `${place(id)} shares`, on: { place: id } })), ...tanker.places.slice(0, 4).map((id) => ({ key: `t ${id}`, kind: "tag", text: "Tanker", on: { place: id } }))],
+          bands: gives.slice(0, 16).map((g) => ({ key: `g ${g.from} ${g.to}`, look: "dots", colour: LINE.share, strong: 0.95, wide: 0.7, y: 0.22, walk: [g.from, g.to] })),
+        },
+      });
+    } else if (kind === "reopen") {
+      red.delete(step.pipe);
+      state = step.state;
+      trucks = [];
+      found = Math.max(0, found - 1);
+      const { fed } = supply(net, state);
+      homes = new Map([...homes].map(([id, look]) => [id, look.state === "dry" && fed.has(id) ? { state: "wait", share: 0 } : look]));
+      add({ day, kind, pipe: step.pipe, title: "The wrong pipe opens again", look: `pipe:${step.pipe}`, text: [`The pipe ${between(step.pipe)} is fine. The search goes on with what this day has shown.`], view: { marks: [{ key: "again", kind: "good", text: "Open again", on: { pipe: step.pipe } }] } });
+    } else if (kind === "tank") {
+      add({
+        day, kind, title: step.places.length === 1 ? `${place(step.places[0])} has to wash its own tank` : `${many(step.places.length, "building")} have to wash their own tanks`, look: step.places.length > 1 ? `round:${step.places.join(",")}` : `place:${step.places[0]}`,
+        text: [`The neighbours on the same pipe have clean water. So the dirt sits in the building's own tank, not in the pipe. ${step.places.length === 1 ? "The building's website tells" : "The buildings' websites tell"} the caretaker.`],
+        view: { marks: step.places.map((id) => ({ key: `t ${id}`, kind: "care", text: "Own tank", on: { place: id } })) },
+      });
+    } else if (kind === "repair") {
+      for (const job of step.jobs) {
+        const name = place(net.all.get(job.pipe).a);
+        const dig = `${whole(job.to - job.from)} m`;
+        add({
+          day, kind, pipe: job.pipe, seconds: 10, look: `pipe:${job.pipe}`,
+          title: job.real ? `Dig up ${dig}, not ${whole(job.metres)}` : "The worker finds nothing broken here",
+          text: job.real ? [`The worker tests the water in the middle of the closed pipe. Dirty there: the leak lies before that spot. Clean: after it. Every test halves the rest, until ${dig} are left.`] : [`The pipe ${between(job.pipe)} is whole. It is opened again, and the homes are asked again tomorrow.`],
+          table: job.tests.map((t, k) => [`Test ${k + 1}, ${whole(t.at)} m from ${name}`, t.dirty ? "dirty, so before it" : "clean, so after it"]),
+          view: job.real ? {
+            marks: [{ key: "dig", kind: "leak", text: "Dig here", on: { pipe: job.pipe, share: (job.from + job.to) / 2 / job.metres } }, ...job.tests.map((t, k) => ({ key: `n${k}`, kind: t.dirty ? "care" : "good", text: `${k + 1}`, on: { pipe: job.pipe, share: t.at / job.metres, high: 0.2 } }))],
+            bands: [{ key: `d ${job.pipe}`, look: "strip", colour: LINE.found, wide: 3.1, pipe: job.pipe, part: [job.from / job.metres, job.to / job.metres] }],
+          } : {},
+        });
+      }
+      state = step.state;
+      leaks = leaks.filter((id) => !step.jobs.some((j) => j.pipe === id));
+      red = new Map();
+      trucks = [];
+      found = 0;
+    } else {
+      add({
+        day, kind, seconds: 12, title: kind === "closed" ? "Everyone says clean, so the case is closed" : "No street pipe leaks",
+        text: [kind === "closed" ? "The homes close it, not the department: behind every repaired pipe they have said that their water is clean." : "Only single buildings had dirty water, from their own tanks. No valve had to move."],
+        table: kind === "closed" ? run.steps.filter((s) => s.kind === "morning").map((m) => [`Day ${m.day}`, whole(homesIn([...m.truth.dirty]))]) : [],
+      });
+    }
+  }
+  return frames;
+}
+
+/**
+ * Cases to look at. Leaks and answers are drawn from a seed, so each plays the same way every time; tests/play.test.mjs
+ * checks that they still show what their names say.
+ */
+export const CASES = [
+  { id: "rain", name: "Heavy rain, two leaks", leaks: ["bazar>chitrakoot-heights", "sadbhav-society>ekta-apartments"], seed: 62, rain: true },
+  { id: "none", name: "No backup pipe", leaks: ["vrindavan-society>sadbhav-society"], seed: 28 },
+  { id: "wrong", name: "A wrong valve closes", leaks: ["clock-tower-flats>pragati-heights"], seed: 155, rain: true },
+  { id: "tank", name: "Only one building's tank", leaks: [], own: ["greenpark"], seed: 100 },
+];
+
+/** The city on a normal day, before anything happens. */
+export const calmView = (net) => ({ flow: flowIn(net, { shut: [], open: [] }, []), homes: quietHomes(net, "clean"), red: [], open: [], bands: [], marks: [], rain: 0, off: false, street: null, trucks: [] });
+
+/** The new pipes, for the map: dotted, with their length. `list` is city.better or the first few of it. */
+export const plannedPipes = (list) => ({
+  bands: list.map((p) => ({ key: `n ${p.id}`, look: "dots", colour: LINE.plan, wide: 1.3, y: 0.2, nodes: [p.a, p.b] })),
+  marks: list.map((p) => ({ key: `n ${p.id}`, kind: "good", text: `${whole(p.metres)} m`, on: { between: [p.a, p.b] } })),
+});

@@ -59,9 +59,9 @@ test("every sewer runs downhill, and from every place to the treatment plant", (
 
 test("every street with a water pipe has a sewer beside it", () => {
   const beside = new Set(city.sewers.filter((s) => s.to).flatMap((s) => [`${s.from} ${s.to}`, `${s.to} ${s.from}`]));
-  const tanks = new Set(city.tanks.map((t) => t.id));
-  const without = city.pipes.filter((p) => !tanks.has(p.a) && !beside.has(`${p.a} ${p.b}`)).map((p) => p.id);
+  const without = [...city.pipes, ...city.links].filter((p) => !beside.has(`${p.a} ${p.b}`)).map((p) => p.id);
   assert.deepEqual(without, []);
+  assert.equal(beside.size, city.sewers.filter((s) => s.to).length * 2, "two sewers in one street");
 });
 
 // ---- pressure ----------------------------------------------------------------------------------

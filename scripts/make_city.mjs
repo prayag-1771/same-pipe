@@ -324,6 +324,11 @@ for (const n of [...drains.keys()].sort((a, b) => steps(b) - steps(a))) {
 }
 /** Depth: a sewer starts 1.5 m below the street and falls at least 1 m in 300 m. */
 const bottom = new Map();
+// A tank's street has a sewer as well. It starts 1.2 m deep at the tank's corner and falls to the first place.
+const byTank = [...water, ...links].map((p) => [byName[p.a], byName[p.b]]).filter(([a, b]) => a.staging || b.staging).map(([a, b]) => (a.staging ? [a, b] : [b, a]));
+for (const [tank, place] of byTank) {
+  bottom.set(place, Math.min(bottom.get(place) ?? Infinity, tank.ground - 1.2 - apart(tank, place) / 300));
+}
 for (const n of [...drains.keys()].sort((a, b) => steps(b) - steps(a))) {
   const own = Math.min(bottom.get(n) ?? Infinity, n.ground - 1.5);
   bottom.set(n, own);
@@ -346,9 +351,10 @@ for (const p of places) {
 const has = new Set(sewers.filter((s) => s.to).flatMap((s) => [`${s.from} ${s.to}`, `${s.to} ${s.from}`]));
 for (const p of [...water, ...links]) {
   const [a, b] = [byName[p.a], byName[p.b]];
-  if (!has.has(`${a.id} ${b.id}`) && !a.staging && !b.staging && north(a) === north(b)) {
-    const [high, low] = a.ground >= b.ground ? [a, b] : [b, a];
+  if (!has.has(`${a.id} ${b.id}`) && north(a) === north(b)) {
+    const [high, low] = a.staging || (!b.staging && a.ground >= b.ground) ? [a, b] : [b, a]; // From a tank's corner always away.
     const top = Math.max(high.ground - 1.5, bottom.get(low) + 0.2 + apart(a, b) / 300);
+    [`${a.id} ${b.id}`, `${b.id} ${a.id}`].forEach((k) => has.add(k));
     sewers.push({ from: high.id, to: low.id, line: [spot(high), spot(low)], zone: drains.get(low).zone, mm: 200, falls: [round(Math.min(top, high.ground - 0.8), 2), round(bottom.get(low), 2)], short: true });
   }
 }
