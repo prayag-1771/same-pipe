@@ -3,7 +3,7 @@
 // the page, the assistant included, never gets a turn.
 
 /** True when the browser has a real graphics card to draw with. */
-function fast() {
+export function fast() {
   const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
   return Boolean(gl);

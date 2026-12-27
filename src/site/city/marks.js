@@ -3,6 +3,11 @@
 import { Plates } from "../town/plates.js";
 
 export class Marks extends Plates {
+  constructor(picture, onPick) {
+    super(picture, onPick);
+    this.leaves = ["building", "note"];
+  }
+
   /** `list` is [{key, kind, text, at, level}], the most important first: those keep their place when two would meet. */
   put(list) {
     const wanted = new Set(list.map((m) => m.key));

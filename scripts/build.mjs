@@ -13,6 +13,7 @@ import { GUIDE, guideManifest, guideSource, manifest, networkSource, rulesFrom }
 import { WORDS } from "../src/site/words.js";
 import { notesFile, waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
+import { caseParts } from "./case.mjs";
 import { frontParts } from "./front.mjs";
 import { localAddress } from "./ports.mjs";
 
@@ -104,12 +105,12 @@ async function assistantSection(building, live = false) {
     .replace("\n</section>", () => `${privacy}\n</section>`);
 }
 
-/** The page's own code, joined into one file, with the 3D town in a file that loads later. */
-async function pageCode(entry) {
-  const out = path.join(OUT, ".code", path.basename(entry, ".js"));
+/** The page's own code, joined into one file, with the 3D model in a file that loads later. */
+async function pageCode(...entries) {
+  const out = path.join(OUT, ".code", path.basename(entries[0], ".js"));
   await rm(out, { recursive: true, force: true });
   await bundle({
-    entryPoints: [path.join(ROOT, entry)], outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true,
+    entryPoints: entries.map((entry) => path.join(ROOT, entry)), outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true,
     legalComments: "eof", external: ["./town.js"], chunkNames: "chunks/[name]-[hash]", logLevel: "warning",
   });
   return out;
@@ -319,27 +320,36 @@ function hostSettings(network) {
 }
 
 const appCode = await pageCode("src/site/app.js");
-/** The page that tells the story, links to the eight buildings, and has an assistant that can ask them. */
+/** A page's template with its open places filled. A filled part can itself have one, so this goes round twice. */
+async function filled(file, parts) {
+  let page = (await readFile(path.join(ROOT, "src/site", file), "utf8")).replaceAll("\r\n", "\n");
+  for (const [name, text] of [...Object.entries(parts), ...Object.entries(parts)]) {
+    page = page.replaceAll(`{{${name}}}`, () => text);
+  }
+  return page;
+}
+
+/** The page with the big city, the five-day case of the eight buildings, and an assistant that can ask them. */
 async function buildFront() {
   const out = path.join(OUT, "front");
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  await cp(await pageCode("src/site/front.js"), out, { recursive: true });
+  await cp(await pageCode("src/site/front.js", "src/site/case.js"), out, { recursive: true });
+  await mkdir(path.join(out, "case"), { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/site/front-actions.js"), path.join(out, "site-actions.js"));
   await bundle({ entryPoints: [path.join(ROOT, "src/site/front-bridge.js")], outfile: path.join(out, "bridge/bridge-actions.js"), bundle: true, format: "esm", target: "es2022", minify: true, logLevel: "warning" });
   await fonts(out);
   await cp(path.join(ROOT, "src/site/preview.jpg"), path.join(out, "preview.jpg"));
-  let page = (await readFile(path.join(ROOT, "src/site/front.html"), "utf8")).replace("{{assistantFiles}}", `${early(GUIDE)}\n  ${await assistantFiles(out, "./front.js")}`);
-  // The run's own HTML has a link in it, so the addresses are filled in last.
-  for (const [name, text] of Object.entries(await frontParts(address))) {
-    page = page.replaceAll(`{{${name}}}`, () => text);
-  }
+  const [front, story] = await Promise.all([
+    filled("front.html", { ...await frontParts(address), assistantFiles: `${early(GUIDE)}\n  ${await assistantFiles(out, "./front.js")}` }), filled("case.html", await caseParts(address)),
+  ]);
   await Promise.all([
-    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "front.css"), kitStyles, ...await styles("assistant.css")].join("\n")), writeFile(path.join(out, "favicon.svg"), ICON),
+    writeFile(path.join(out, "index.html"), front), writeFile(path.join(out, "case/index.html"), story), writeFile(path.join(out, "favicon.svg"), ICON),
+    writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "front.css", "city.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
     writeFile(path.join(out, "site.js"), await mountScript({
       page: "front.js",
-      greeting: "Ask how the contamination was found, how well this works, or what one of the eight buildings reports today. I can ask a building's own assistant for you. हिन्दी में भी पूछ सकते हैं।",
+      greeting: "Ask how a leaking pipe is found and closed, how the clean water comes round it, or what one of the eight buildings reports today. I can break a pipe for you, or ask a building's own assistant. हिन्दी में भी पूछ सकते हैं।",
     })),
   ]);
   await Promise.all([buildNewcomer(), buildForm()]);

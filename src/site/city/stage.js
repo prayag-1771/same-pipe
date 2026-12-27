@@ -12,6 +12,7 @@ import { Marks } from "./marks.js";
 import { bridges, buildings, cityGround, cityTrees, corners, smallHouses, streetValves, treatment } from "./model.js";
 import { band, bandMaterial, rainfall, sewerMaterial } from "./paint.js";
 import { SEWER_Y, SIDE, WATER_Y } from "./plan.js";
+import { along, lineOf, spotOn } from "./spots.js";
 
 /** Where the front of the water stands before it starts, and for water that has been there all along. */
 const BEHIND = -8;
@@ -33,7 +34,6 @@ const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const middle = (a, b) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
 const reversed = (list) => [...list].reverse();
 
 export class CityStage extends Viewer {
@@ -146,8 +146,8 @@ export class CityStage extends Viewer {
 
   /**
    * view: {flow: flowIn(), homes: Map(place -> {state, share}), red: [{pipe, at}] the valves that were closed, open: [backup pipes in use],
-   * bands: [{key, look, colour, strong, wide, y, nodes | points}], marks: [{key, kind, text, level, on}], rain: 0 to 1, off: whether
-   * the supply is off, street: {pipe, wet, suck} | null, trucks: [places]}.
+   * bands: [{key, look, colour, strong, wide, y, and a line for lineOf()}], marks: [{key, kind, text, level, on: a spot for spotOn()}],
+   * rain: 0 to 1, off: whether the supply is off, street: {pipe, wet, suck} | null, trucks: [places]}.
    */
   show(view) {
     const first = !this.view;
@@ -156,8 +156,11 @@ export class CityStage extends Viewer {
     this.setBands(view.bands ?? []);
     this.setStreet(view.street ?? null);
     this.setTrucks(view.trucks ?? []);
-    if (view.flow !== this.flow) {
-      this.fill(view.flow);
+    const off = Boolean(view.off);
+    if (view.flow !== this.flow || off !== this.off) {
+      // While the supply is off the pipes are empty, so what comes next finds no water in them.
+      this.fill(view.flow, off || this.off ? null : this.flow);
+      this.off = off;
     }
     for (const h of this.places.values()) {
       h.want = view.homes?.get(h.id) ?? { state: "wait", share: 0 };
@@ -180,8 +183,8 @@ export class CityStage extends Viewer {
   }
 
   /** Put the water of this step into the pipes. What stood there before stays until the new water arrives. */
-  fill(flow) {
-    const { plan, flow: before } = this;
+  fill(flow, before) {
+    const { plan } = this;
     const runs = [];
     const lay = (points, now, old, more) => {
       const same = Boolean(before) && JSON.stringify(now) === JSON.stringify(old);
@@ -294,7 +297,7 @@ export class CityStage extends Viewer {
         this.bands.get(b.key).material.uniforms.uStrong.value = b.strong ?? 1;
         continue;
       }
-      const { shape, long } = band(b.points ?? b.nodes.map((id) => this.plan.node.get(id)), b.wide ?? 1.5, b.y ?? 0.16);
+      const { shape, long } = band(lineOf(this.plan, b), b.wide ?? 1.5, b.y ?? 0.16);
       const mesh = new THREE.Mesh(shape, bandMaterial({ look: b.look, colour: b.colour, strong: b.strong }));
       mesh.renderOrder = 2;
       this.over.add(mesh);
@@ -313,7 +316,7 @@ export class CityStage extends Viewer {
       return;
     }
     this.opened = street?.pipe;
-    this.stepAside(street ? middle(this.pipe.get(street.pipe).from, this.pipe.get(street.pipe).to) : null);
+    this.stepAside(street ? along(this.pipe.get(street.pipe).from, this.pipe.get(street.pipe).to) : null);
     this.below.traverse((n) => { n.geometry?.dispose(); });
     this.below.clear();
     this.mud = null;
@@ -323,8 +326,8 @@ export class CityStage extends Viewer {
       return;
     }
     const p = this.pipe.get(street.pipe);
-    const line = middle(p.points[1], p.points[2]);
-    const spot = middle(p.from, p.to);
+    const line = along(p.points[1], p.points[2]);
+    const spot = along(p.from, p.to);
     const heading = Math.atan2(p.to.z - p.from.z, p.to.x - p.from.x);
     this.spot = { ...spot, line, heading, away: Math.atan2(spot.x - line.x, spot.z - line.z) };
     this.below.add(this.earth.pit(spot, PIT));
@@ -470,7 +473,7 @@ export class CityStage extends Viewer {
     const narrow = free.w < 520;
     if (kind === "street" && this.pipe.has(what)) {
       const p = this.pipe.get(what);
-      const [line, spot] = [middle(p.points[1], p.points[2]), middle(p.from, p.to)];
+      const [line, spot] = [along(p.points[1], p.points[2]), along(p.from, p.to)];
       const away = THREE.MathUtils.radToDeg(Math.atan2(spot.x - line.x, spot.z - line.z));
       const r = narrow ? 2.6 : 3.4;
       return { points: [-r, r].flatMap((x) => [-1.4, 1.2].flatMap((y) => [-r * 0.8, r * 0.8].map((z) => new THREE.Vector3(spot.x + x, y, spot.z + z)))), yaw: Math.max(-62, Math.min(62, away)), pitch: 44 };
@@ -584,26 +587,17 @@ export class CityStage extends Viewer {
 
   // ---- labels -----------------------------------------------------------------------------------------
 
-  /** Where a label points: {place}, {pipe}, {tank}, {plant} or a spot of the model. */
+  /** Where a label points, as spotOn() says, but on top of what it names. */
   spotOf(on) {
     if (on.place) {
       const h = this.places.get(on.place);
       return h && { x: h.x, y: h.top + 0.6, z: h.z };
     }
-    if (on.pipe) {
-      const p = this.pipe.get(on.pipe);
-      const t = on.share ?? 0.5;
-      return p && { x: p.from.x + (p.to.x - p.from.x) * t, y: on.high ?? 0.5, z: p.from.z + (p.to.z - p.from.z) * t };
-    }
-    if (on.valve) {
-      const w = this.wheels.find((v) => v.pipe === on.valve && (v.end ? this.pipe.get(v.pipe).b : this.pipe.get(v.pipe).a) === on.at);
-      return w && { x: w.x, y: 0.5, z: w.z };
-    }
     if (on.tank) {
       const t = this.towers.get(on.tank);
       return t && { x: t.x, y: t.top + 0.2, z: t.z };
     }
-    return on.plant ? this.plant.top : on;
+    return on.plant ? this.plant.top : spotOn(this.plan, on);
   }
 
   writeMarks() {

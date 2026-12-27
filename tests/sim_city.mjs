@@ -2,7 +2,8 @@
 // "Only asking" collects answers for three mornings and leaves the valves alone. "The loop" closes the
 // pipe it finds, asks again the next morning, and goes on until the homes say their water is clean.
 //
-// Usage: node tests/sim_city.mjs [cases for each line, 100] [line number, all]
+// Usage: node tests/sim_city.mjs [cases for each line, 100] [line number, all] [--json]
+// scripts/test_city.mjs runs all lines side by side and keeps the result for the front page.
 import { readFileSync } from "node:fs";
 import { ready, pieceOf } from "../src/core/backup.js";
 import { reaches, suspects, worstPiece } from "../src/core/isolate.js";
@@ -12,10 +13,10 @@ import { drawLeak } from "../src/core/causes.js";
 
 const net = ready(JSON.parse(readFileSync(new URL("../src/city/city.json", import.meta.url), "utf8")));
 const cases = Number(process.argv[2] ?? 100);
-const LINES = [
-  ["1 leak, 4 homes a building answer", 1, {}],
-  ["2 leaks, 4 homes a building answer", 2, {}],
-  ["2 leaks, 2 homes answer", 2, { answers: 2 }],
+export const LINES = [
+  ["1 leak, 4 homes in each building answer", 1, {}],
+  ["2 leaks, 4 homes in each building answer", 2, {}],
+  ["2 leaks, 2 homes in each building answer", 2, { answers: 2 }],
   ["2 leaks, half the buildings take part", 2, { takesPart: 0.5 }],
   ["2 leaks, 3 washings in 10 fail", 2, { washes: 0.7 }],
   ["2 leaks, map wrong for 1 place in 12", 2, { wrongMap: 1 / 12 }],
@@ -64,7 +65,7 @@ function onlyAsking(real, leaks, { seed, answers = 4, takesPart = 1, now = {} })
 }
 
 const percent = (n) => `${Math.round((100 * n) / cases)}%`.padStart(5);
-const pick = process.argv[3] === undefined ? LINES : [LINES[Number(process.argv[3])]];
+const pick = !Number.isInteger(Number(process.argv[3] ?? NaN)) ? LINES : [LINES[Number(process.argv[3])]];
 for (const [name, leaksAtOnce, { wrongMap = 0, ...given }] of pick) {
   const random = seeded(4242);
   const sum = { asking: 0, good: 0, unseen: 0, wrong: 0, days: 0, looks: 0 };
@@ -85,6 +86,10 @@ for (const [name, leaksAtOnce, { wrongMap = 0, ...given }] of pick) {
     sum.looks += run.steps.filter((s) => s.kind === "tap").length;
     sum.wrong += run.wrong.length > 0;
     sum.days += run.days;
+  }
+  if (process.argv.includes("--json")) {
+    console.log(JSON.stringify({ name, ...Object.fromEntries(Object.entries(sum).map(([key, n]) => [key, n / cases])) }));
+    continue;
   }
   console.log(`${name.padEnd(40)} only asking ${percent(sum.asking)}   the loop ${percent(sum.good)}   nobody could tell ${percent(sum.unseen)}   a wrong pipe closed on the way ${percent(sum.wrong)}   mornings ${(sum.days / cases).toFixed(1)}   taps looked at ${(sum.looks / cases).toFixed(1)}`);
 }

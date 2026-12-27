@@ -33,6 +33,7 @@ export class Plates {
     this.corner = picture.parentElement.querySelector("[data-keep-clear]");
     this.room = picture.parentElement.querySelector("[data-label-room]");
     this.all = new Map();
+    this.leaves = ["building"]; // Kinds of label that go away when what they name is out of the picture.
   }
 
   /** One label for each building and each mark. The first keep their place when two would meet. */
@@ -113,7 +114,7 @@ export class Plates {
           x = inside(spot.x, y, p.size);
         }
         const outside = this.room ? spot.x < left || spot.x > left + across || spot.y < top - 40 || spot.y > top + down || y < top + p.size.h : corner && (spot.x < 0 || spot.x > wide || spot.y > high || y < p.size.h);
-        if (p.kind === "building" && (spot.y - y > most || outside)) {
+        if (this.leaves.includes(p.kind) && (spot.y - y > most || outside)) {
           show = false;
         } else if (p.size.w) {
           taken.push({ x, y, w: p.size.w, h: p.size.h });

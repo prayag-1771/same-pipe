@@ -1,46 +1,49 @@
-// What the front page's assistant can do here: read the case and the tests as the page shows
-// them, and turn the page to a part of the case. It counts no taps and sends nothing.
+// What the front page's assistant can do here: read what the city shows, read the case of the eight buildings and the
+// tests, play an example, and break a pipe in the model. It counts no taps and sends nothing.
 import { App } from "./front.js";
 
-const PIPES = ["shanti", "vidyalaya", "palm", "gulmohar", "greenpark", "lakeview", "saikrupa", "ashirwad"];
-const STEPS = ["start", "one", "asking", "found", "circle", "stop", "closed"];
+const PARTS = ["start", "rain", "none", "wrong", "tank", "causes", "new_pipes"];
 
 export function registerActions(actions) {
   actions.register({
+    name: "read_city",
+    description: "Read the model city on this page: what is on screen now, the steps of the loop that finds a leaking pipe and closes it, what the homes' answers mean after a valve closed, what is checked before water comes by a backup pipe, and the cheapest new pipes. Changes nothing. Call it for any question about the city, the valves, the backup pipes or how it works.",
+    effect: "read",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    execute: () => App.page.readCity(),
+  });
+  actions.register({
     name: "read_case",
-    description: "Read the replayed case on one day: where contamination enters the pipe and how sure that is, what the neighbours' assistants said, what each of the eight buildings reports, which buildings must not drink, what the water department says, and whether the case is open. All numbers come from this page's code. Changes nothing. Call it for any question about the case, and again in each turn that needs it.",
+    description: "Read the five-day case of the eight buildings that have their own websites, on one day: where contamination enters the pipe and how sure that is, what the neighbours' assistants said, what each building reports, which buildings must not drink, and what the water department says. Changes nothing. Call it for any question about one of these buildings.",
     effect: "read",
     inputSchema: { type: "object", additionalProperties: false, properties: { day: { type: "integer", minimum: 1, maximum: 5, description: "Replay day from 1 to 5. Leave it out for day 3, when the answers join up." } } },
     execute: (args) => App.page.readCase(args.day),
   });
   actions.register({
     name: "read_evidence",
-    description: "Read the page's test results on simulated towns, compared with warning everyone within 250 metres, what the calculation assumes, and what has not been tested. Changes nothing. Call it when someone asks how it works, how well it works, or what its limits are.",
+    description: "Read the page's test results on simulated leaks and what the method cannot do. Changes nothing. Call it when someone asks how well it works or what its limits are.",
     effect: "read",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     execute: () => App.page.readEvidence(),
   });
   actions.register({
     name: "show_step",
-    description: "Turn the live town on this page to one part of the case, only when the visitor asks to see it. Returns the words shown beside it.",
+    description: "Play one example in the model city, or open one part of it, only when the visitor asks to see it. Returns the steps or the words shown.",
     effect: "write",
     inputSchema: {
-      type: "object", additionalProperties: false, required: ["step"],
-      properties: { step: { type: "string", enum: STEPS, description: "start: overview. one: the first reports, day 1. asking: the sites ask each other. found: the entry point. circle: compared with a 250 metre radius. stop: the next morning, when the warned buildings have closed their tank valves. closed: residents close the case, day 5." } },
+      type: "object", additionalProperties: false, required: ["part"],
+      properties: { part: { type: "string", enum: PARTS, description: "start: the calm city. rain: heavy rain, two leaks. none: no backup pipe works, neighbours share water. wrong: a wrong valve closes and opens again. tank: only one building's own tank is dirty. causes: what makes a pipe leak. new_pipes: the cheapest new backup pipes." } },
     },
-    execute: (args) => App.page.showPart(args.step),
+    execute: (args) => App.page.show(args.part),
   });
   actions.register({
     name: "break_a_pipe",
-    description: "Run a blind test in the live town: break the pipe just before one building, let random homes answer, and see whether the websites find the place without being told. Only when the visitor asks to test it, try it or break a pipe. Returns what broke and what the websites said.",
+    description: "Break the pipe just before one building in the model city and play what happens: how it is found, which valves close, how clean water comes round, and what the homes say next morning. Only when the visitor asks to break a pipe, test it or try it. Returns every step and whether the right pipe was found.",
     effect: "write",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["building"],
-      properties: {
-        building: { type: "string", enum: PIPES, description: "The pipe just before this building breaks. vidyalaya is Saraswati School, palm is Palm Grove, shanti is Shanti Kunj, saikrupa is Sai Krupa Society." },
-        homes: { type: "integer", enum: [2, 4, 6], description: "About how many homes answer in each building. Leave it out for 4." },
-      },
+      properties: { building: { type: "string", maxLength: 60, description: "The building's name as the visitor says it, such as Mogra Lane or Lakeview Towers." }, rain: { type: "boolean", description: "True if it should happen after heavy rain." } },
     },
-    execute: (args) => App.page.breakPipe(args.building, args.homes),
+    execute: (args) => App.page.breakPipe(args.building, args.rain),
   });
 }

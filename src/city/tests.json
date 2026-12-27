@@ -1,0 +1,77 @@
+{
+ "cases": 240,
+ "lines": [
+  {
+   "name": "1 leak, 4 homes in each building answer",
+   "asking": 0.9916666666666667,
+   "good": 1,
+   "unseen": 0,
+   "wrong": 0.020833333333333332,
+   "days": 3.8958333333333335,
+   "looks": 2.1791666666666667
+  },
+  {
+   "name": "2 leaks, 4 homes in each building answer",
+   "asking": 0.8583333333333333,
+   "good": 0.9958333333333333,
+   "unseen": 0,
+   "wrong": 0.004166666666666667,
+   "days": 4.591666666666667,
+   "looks": 3.375
+  },
+  {
+   "name": "2 leaks, 2 homes in each building answer",
+   "asking": 0.7833333333333333,
+   "good": 0.95,
+   "unseen": 0,
+   "wrong": 0.016666666666666666,
+   "days": 7.195833333333334,
+   "looks": 6.275
+  },
+  {
+   "name": "2 leaks, half the buildings take part",
+   "asking": 0.22083333333333333,
+   "good": 0.55,
+   "unseen": 0.44583333333333336,
+   "wrong": 0.020833333333333332,
+   "days": 4.616666666666666,
+   "looks": 4.104166666666667
+  },
+  {
+   "name": "2 leaks, 3 washings in 10 fail",
+   "asking": 0.8583333333333333,
+   "good": 0.9958333333333333,
+   "unseen": 0,
+   "wrong": 0.05416666666666667,
+   "days": 4.741666666666666,
+   "looks": 3.9166666666666665
+  },
+  {
+   "name": "2 leaks, map wrong for 1 place in 12",
+   "asking": 0.7416666666666667,
+   "good": 0.8625,
+   "unseen": 0,
+   "wrong": 0.275,
+   "days": 5.1375,
+   "looks": 3.95
+  },
+  {
+   "name": "2 leaks, everything above at once",
+   "asking": 0.15833333333333333,
+   "good": 0.5333333333333333,
+   "unseen": 0.37916666666666665,
+   "wrong": 0.18333333333333332,
+   "days": 7.383333333333334,
+   "looks": 8.6875
+  },
+  {
+   "name": "3 leaks after heavy rain",
+   "asking": 0.6833333333333333,
+   "good": 1,
+   "unseen": 0,
+   "wrong": 0.03333333333333333,
+   "days": 5.1625,
+   "looks": 4.879166666666666
+  }
+ ]
+}

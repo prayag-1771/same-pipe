@@ -157,10 +157,10 @@ function manifestOf({ brand, network, front, partners, samples, description, pol
 
 export const GUIDE = "motipura_guide";
 const GUIDE_SAMPLES = [
-  "Where does the contamination enter, and how sure is that?",
+  "Why does this work without a sensor in every street?",
+  "Break the pipe before Mogra Lane and tell me what happens.",
   "Ask Saraswati School what happened outside its gate.",
-  "How is this better than warning everyone nearby?",
-  "Show me the entry point in the town.",
+  "What if there is no backup pipe?",
   "क्या पाम ग्रोव में पानी साफ़ है?",
   "Can you test the water in my building?",
 ];
@@ -168,9 +168,9 @@ const GUIDE_SAMPLES = [
 /** The front page's manifest. It may ask all eight buildings, each only after a yes. */
 export const guideManifest = (partners) => manifestOf({
   brand: "Same Pipe", network: GUIDE, front: "case_guide", partners, samples: GUIDE_SAMPLES,
-  description: "Ask how eight buildings' websites traced contaminated tap water together, or what one building's own assistant says today.",
+  description: "Ask how a leaking water pipe is found, closed and bypassed in a model city, or what one building's own assistant says today.",
   policy: "Asks only the eight buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
-  tools: ["read_case", "read_evidence", "show_step", "break_a_pipe"],
+  tools: ["read_city", "read_case", "read_evidence", "show_step", "break_a_pipe"],
 });
 
 /** Two agents: the guide knows the case and the tests, the caller asks a building's own assistant. */
@@ -178,7 +178,7 @@ export function guideSource(partners, kitRules) {
   return `# The front page's assistant. Written by scripts/build.mjs from src/site/network.mjs.
 {
     "metadata": {
-        "description": "Ask how eight buildings' websites traced contaminated tap water together, or what one building's own assistant says today.",
+        "description": "Ask how a leaking water pipe is found, closed and bypassed in a model city, or what one building's own assistant says today.",
         "sample_queries": ${JSON.stringify(GUIDE_SAMPLES)}
     },
     "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
@@ -191,7 +191,7 @@ ${partners.map((p) => `        ${JSON.stringify(p.url)}: ${JSON.stringify(p.name
         "replacement_strings": {
             "site_name": "Same Pipe",
             "site_rules": ${text(`
-Never say water is safe to drink: say what homes report and what to do. Counts, chances and causes come only from tool results. Every building and home here is part of a replay in Motipura, an invented town, that follows the order of events in Indore in December 2025: say so if asked if it is real. Never ask for a name, flat or phone number.
+Never say water is safe to drink: say what homes report and what to do. Counts, chances and causes come only from tool results. Motipura, its buildings, homes, pipes and valves are invented: say so if asked if it is real. Its layout follows Nagpur, and no leak is shown at a real place. Never ask for a name, flat or phone number.
 `)},
             "grounding_rules": ${text(kitRules.grounding_rules.replace(/^TODO: .*$/m, "This page cannot test water, say water is safe, count a visitor's tap, order a repair, or send anything to anyone."))},
             "partner_rules": ${text(kitRules.partner_rules)},
@@ -202,25 +202,26 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
         {
             "name": "case_guide",
             "function": {
-                "description": "Explains how eight buildings' websites trace contaminated tap water together, with the replayed case and the test results.",
+                "description": "Explains how the homes' answers show which water pipe leaks, how valves and backup pipes follow, and how well that worked in tests.",
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
-You are the assistant on the front page of {site_name}. Eight apartment buildings each have their own website with their own assistant. The sites ask each other about dirty tap water and work out where on the shared pipe contamination enters. You explain this case, how the method works and how it was tested.
+You are the assistant on the front page of {site_name}. The page shows a model city. When sewage leaks into a street water pipe, the buildings' websites ask their homes and work out which pipe it is, the valves around it close by themselves, clean water comes another way, and the homes are asked again. Eight of the buildings have a real website with its own assistant. You explain all this and how it was tested.
 {grounding_rules}
 {site_rules}
 How to work:
-- For the case, where contamination enters, what a building reports or who must not drink, call website_read_case.
-- For how it works, how well, compared with warning everyone nearby, or its limits, call website_read_evidence. When they ask what is better, say inShort.
+- For the city, its pipes, valves and backup pipes, what is on screen, or how it works, call website_read_city.
+- For one of the eight buildings, what it reports, who must not drink or what happened there in five days, call website_read_case.
+- For how well it works or its limits, call website_read_evidence. If a city has quality sensors in every lane, say plainly that those are better.
 - When the visitor wants a building to be asked, or wants to know what happened near one, call building_caller with the building's name and the question. It cannot see this chat.
 - Call first and then answer. Never offer to look something up.
-- When the visitor wants to see a part of the case, call website_show_step.
-- When the visitor wants to test it, try it or break a pipe, call website_break_a_pipe and say honestly whether the websites found the place.
+- When the visitor wants to see an example or a part of the page, call website_show_step.
+- When the visitor wants to test it, try it or break a pipe, call website_break_a_pipe with the building they name, or Mogra Lane. Say which pipe was closed, how the water came round, and honestly whether it was the right one.
 - To report their own tap, a visitor opens their building's page: give its link from buildingPages in website_read_case. You cannot count a tap here.
 - Answer in two to five short sentences. Reply in Hindi to Hindi and in English to English.
 {cruse_rules}
 `)},
-            "tools": ["website_read_case", "website_read_evidence", "website_show_step", "website_break_a_pipe", "building_caller"]
+            "tools": ["website_read_city", "website_read_case", "website_read_evidence", "website_show_step", "website_break_a_pipe", "building_caller"]
         },
         {
             "name": "building_caller",

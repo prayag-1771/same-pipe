@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Same Pipe: buildings' websites that trace contaminated tap water together</title>
-  <meta name="description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
+  <title>Same Pipe: find the leaking water pipe, close it, send clean water round it</title>
+  <meta name="description" content="When sewage leaks into a street water pipe, buildings' websites find the pipe from their homes' answers. The valves around it close, clean water comes another way, and the homes are asked again.">
   <meta name="theme-color" content="#d2dfcf">
-  <meta property="og:title" content="Same Pipe: buildings' websites that trace contaminated tap water together">
-  <meta property="og:description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
+  <meta property="og:title" content="Same Pipe: find the leaking water pipe, close it, send clean water round it">
+  <meta property="og:description" content="When sewage leaks into a street water pipe, buildings' websites find the pipe from their homes' answers. The valves around it close, clean water comes another way, and the homes are asked again.">
   <meta property="og:image" content="{{preview}}">
   <meta property="og:url" content="{{address}}">
   <meta name="twitter:card" content="summary_large_image">
@@ -20,129 +20,157 @@
   {{assistantFiles}}
 </head>
 <body class="front">
-  <a class="skip" href="#buildings">Skip to the eight buildings</a>
+  <a class="skip" href="#problem">Skip the city model</a>
   <main>
-    <section class="map-page" id="town" aria-label="The water of Motipura, building by building">
+    <section class="map-page city" id="city" aria-label="The water pipes of Motipura, a city model">
       <div class="stage" id="stage">
         <div class="town-window"></div>
         <div data-label-room></div>
       </div>
       <header class="find box">
-        <h1 class="nameplate"><a href="#start">Same Pipe</a></h1>
+        <h1 class="nameplate"><a href="./">Same Pipe</a></h1>
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-        <label class="visually-hidden" for="building">Find your building</label>
-        <select id="building">{{options}}</select>
+        <label class="visually-hidden" for="building">Find a building</label>
+        <select id="building"><option value="">Find a building</option>{{options}}</select>
       </header>
-      <ul class="chips" aria-label="Advice in the eight buildings"><li class="strong">Do not drink, <b id="n-strong">{{nStrong}}</b></li><li class="careful">Boil, <b id="n-careful">{{nCareful}}</b></li><li class="none">No problem, <b id="n-none">{{nNone}}</b></li></ul>
+      <ul class="chips" aria-label="Homes now"><li class="dirty">Dirty water, <b id="n-dirty">0</b> homes</li><li class="dry">No water, <b id="n-dry">0</b></li><li class="clean">Clean, <b id="n-clean">{{homes}}</b></li></ul>
       <div class="panels box">
-        <div class="story-bar"><p id="story-at"></p><button type="button" id="story-back" aria-label="Step back">Back</button><button type="button" id="story-next">Next</button><button type="button" id="story-close">Close</button></div>
-        <section class="panel" id="start" data-day="3" data-look="whole" aria-labelledby="line" aria-live="polite">
-          <h2 id="line">{{cardName}}</h2>
-          <p class="where">Day <span id="card-day">3</span> in Motipura, an invented town</p>
-          <p class="state" id="card-says" data-level="{{cardLevel}}">{{cardSays}}</p>
-          <p id="card-why">{{cardWhy}}</p>
-          <p id="card-advice">{{cardAdvice}}</p>
-          <dl>
-            <div><dt>Answers</dt><dd id="card-answers">{{cardAnswers}}</dd></div>
-            <div><dt>Water arrives</dt><dd id="card-arrives">{{cardArrives}}</dd></div>
-            <div><dt>Dirt enters</dt><dd id="card-enters">{{cardEnters}}</dd></div>
-            <div id="card-sure-row"><dt>How sure</dt><dd id="card-sure">{{cardSure}}</dd></div>
-          </dl>
-          <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}#warn">Warn this building's homes</a><a class="button" id="go-letter" href="{{gulmohar}}#letter">Letter to the water office</a></div>
+        <div class="story-bar"><p id="step-at"></p><button type="button" id="step-back">Back</button><button type="button" id="step-next">Next</button><button type="button" id="step-close">Close</button></div>
+        <section class="panel on" id="start">
+          <h2>Find the leaking pipe, close it, send clean water round it</h2>
+          <p>Many street water pipes have no sensors. When sewage leaks into one, nobody knows which street it is, and families can go weeks without safe tap water.</p>
+          <p>In this city the buildings’ websites ask their homes, and the valves act on the answers.</p>
+          <div class="act"><button type="button" class="button solid" data-case="rain">Play: heavy rain, two leaks</button></div>
+          <ul class="cases">{{cases}}<li><button type="button" data-open="causes">What makes a pipe leak</button></li><li><button type="button" data-open="plan">Cheapest new backup pipes</button></li></ul>
+          <p class="fine">Or press any pipe on the map to break it. Motipura is an invented city with {{homes}} homes. Its pipes and valves are simulated.</p>
         </section>
-        <section class="panel" id="one" data-day="1" data-look="home">
-          <h2>Day 1: one home reports brown water</h2>
-          <p>At Gulmohar Residency it looks like a fault in the building's own tank. By day 2 it is four homes in two buildings, and each building still sees only its own.</p>
-          {{growth}}
-        </section>
-        <section class="panel" id="asking" data-day="3" data-look="asking" data-ask="all">
-          <h2>Each site asks the sites next to it</h2>
-          <p>Every building publishes its own counts at its own address: how many homes report dirty or clean water, and the minute the morning supply arrives. No names and no flat numbers.</p>
-          <p>There is no central list and no central server. Each site knows a few neighbours, and the question passes from site to site.</p>
-          <pre class="exchange">{{exchange}}</pre>
-        </section>
-        <section class="panel" id="found" data-day="3" data-look="leak">
-          <h2>The answers locate the entry point</h2>
-          <p>Water reaches the buildings nearest the tank first, so supply times show who is likely to feed whom. Where it is clean above and dirty below, contamination enters in between.</p>
-          <p>Two pipes still fit. So the agents ask the two neighbours beside them. The school's agent knows that the road was dug up outside Gate 2 and that the crew hit the drain. That counts as evidence.</p>
-          {{roads}}
-        </section>
-        <section class="panel" id="circle" data-day="3" data-look="above" data-circle>
-          <h2>A radius warns the wrong buildings</h2>
-          <p>A simple response is to warn everyone within a set radius. Here, 250 metres covers {{wrong}} with clean water, and misses {{missed}}, further down the same pipe.</p>
-          {{warned}}
-        </section>
-        <section class="panel" id="stop" data-day="3" data-look="whole" data-morning>
-          <h2>The next morning, the valves are closed in time</h2>
-          <p>Water reaches one building after the other, so there is time. Each site on the dirty stretch tells its caretaker the evening before: close the tank valve before the water comes.</p>
-          <div class="pair" role="group" aria-label="Valves of the tanks"><button type="button" data-valves="shut" aria-pressed="true">Valves closed</button><button type="button" data-valves="open" aria-pressed="false">Valves left open</button></div>
-          {{tanks}}
-          <p class="state" id="tanks-say" data-level="none" aria-live="polite">{{tanksSay}}</p>
-          <button type="button" class="button" id="morning-again">Run this morning again</button>
-        </section>
-        <section class="panel" id="closed" data-day="5" data-look="whole">
-          <h2>Residents close the case</h2>
-          <p>On day 4 the department reports the fault as fixed. Three homes at Gulmohar still see dirty water, so the case stays open.</p>
-          <p>On day 5 the cracked pipe is replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble as well, but its neighbours are clean, so its site points at its own roof tank.</p>
-          {{closing}}
-        </section>
-        <section class="panel" id="test" aria-labelledby="test-title">
-          <div class="test-head"><h2 id="test-title">Break a pipe yourself</h2><button type="button" id="test-close">Close</button></div>
-          <p>Choose a building here or on the map, and the pipe just before it breaks. The websites are not told. They see only what random homes answer, and some homes answer wrongly.</p>
-          <label for="broken">Dirty water enters just before</label>
-          <select id="broken">{{pipes}}</select>
-          <fieldset class="amount"><legend>Homes that answer in each building</legend><label><input type="radio" name="answers" value="2"> about 2</label><label><input type="radio" name="answers" value="4" checked> about 4</label><label><input type="radio" name="answers" value="6"> about 6</label></fieldset>
-          <button type="button" class="button solid" id="break">Break this pipe</button>
-          <div id="test-result" aria-live="polite" hidden>
-            <p class="state" id="test-says"></p>
-            <dl id="test-facts"></dl>
-            <button type="button" class="button" id="test-valves">Next morning: close the warned buildings' valves</button>
-            <button type="button" class="button" id="hundred">Do it 100 times</button>
-            <table class="facts" id="hundred-table" hidden></table>
+        <section class="panel" id="run" aria-live="polite">
+          <p class="where" id="run-day"></p>
+          <h2 id="run-title"></h2>
+          <div id="run-text"></div>
+          <ul class="tags" id="run-causes" hidden></ul>
+          <dl id="run-rows"></dl>
+          <table class="steps" id="run-table"></table>
+          <div class="act" id="run-end" hidden>
+            <button type="button" class="button solid" id="hundred">Do it 100 times</button>
+            <div id="hundred-box" hidden aria-live="polite"><p class="state" id="hundred-says"></p><dl id="hundred-rows"></dl></div>
+            <button type="button" class="button" data-chance>Let another pipe leak, by chance</button>
           </div>
-          <p class="fine">Homes answer at random, at the rates the method assumes: 85% notice dirty water, and 10% call clean water dirty.</p>
+        </section>
+        <section class="panel" id="place">
+          <p class="where" id="place-kind"></p>
+          <h2 id="place-name"></h2>
+          <dl id="place-rows"></dl>
+          <div class="act"><button type="button" class="button solid" id="place-break">Break the pipe before it</button><a class="button" id="place-site" hidden>Open its website</a><button type="button" class="button" data-resume hidden>Back to the case</button></div>
+        </section>
+        <section class="panel" id="pipe">
+          <p class="where" id="pipe-kind"></p>
+          <h2 id="pipe-name"></h2>
+          <dl id="pipe-rows"></dl>
+          <ul class="tags" id="pipe-causes"></ul>
+          <p class="state" id="pipe-first" data-level="careful" hidden></p>
+          <div class="act"><button type="button" class="button solid" id="pipe-break">Break this pipe</button><button type="button" class="button" id="pipe-both">Break it together with a second one</button><button type="button" class="button" id="pipe-under" aria-pressed="false">Look under the street</button><button type="button" class="button" data-resume hidden>Back to the case</button></div>
+        </section>
+        <section class="panel" id="causes">
+          <h2>What makes a pipe leak</h2>
+          <p>Three things have to meet: sewage in the soil, a hole in the pipe, and a pipe that stands empty, so that it sucks instead of pushing.</p>
+          <div class="switches" role="group" aria-label="What goes on in the city">
+            <label><input type="checkbox" id="rain"><span><b>Heavy rain</b>The sewers fill until they overflow.</span></label>
+            <label><input type="checkbox" id="hours" checked><span><b>Water for only two hours a day</b>The rest of the day the pipes stand empty.</span></label>
+          </div>
+          <p class="over">Show on the map</p>
+          <div class="marks" role="group" aria-label="Show on the map">{{marks}}</div>
+          <p class="over" id="risk-over">Likeliest to leak now</p>
+          <ol class="risks" id="risks"></ol>
+          <div class="act"><button type="button" class="button solid" data-chance>Let it leak, by chance</button></div>
+          <p class="fine">The weights are assumptions to compare pipes with each other. An engineer who knows a city can change them.</p>
+        </section>
+        <section class="panel" id="plan">
+          <h2>Cheapest new backup pipes</h2>
+          <p>So that any one pipe can be closed and every home still gets water. Today that works for {{closable}} of {{pipes}} pipes.</p>
+          <label class="over" for="built">New pipes built: <b id="built-now">0</b> of {{better}}</label>
+          <input type="range" id="built" min="0" max="{{better}}" value="0">
+          <p class="state" id="plan-says"></p>
+          <dl id="plan-rows"></dl>
+          <div class="price"><label for="price">Price of one metre, laid (₹)</label><input type="number" id="price" min="0" step="100" inputmode="numeric" placeholder="your city's price"></div>
+          <ol class="new-pipes" id="new-pipes"></ol>
+          <p class="fine">In the order to build them: most homes helped for the money first. Each was tried with real pressure. A thin pipe is suggested only where it is enough.</p>
         </section>
       </div>
-      <div class="days box">
-        <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play the case</span></button>
-        <div id="days" role="group" aria-label="Day of the case">{{days}}</div>
-        <button type="button" class="try" data-open-test>Break a pipe yourself</button>
-        <p class="clock-now"><b id="clock">06:00</b> water on</p>
+      <div class="days box" id="bar">
+        <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play an example</span></button>
+        <div id="days" role="group" aria-label="Day of the case"></div>
+        <div class="view" role="group" aria-label="View"><button type="button" data-zoom="1.4" aria-label="Closer">+</button><button type="button" data-zoom="0.7" aria-label="Farther">−</button><button type="button" id="view-whole">Whole city</button></div>
       </div>
-      <p class="legend"><span>One window, one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span></p>
-      <nav class="more box" aria-label="More"><button type="button" class="try" data-open-test>Break a pipe yourself</button><a href="#method">How it works</a><a href="#assistant">Ask<span class="roomy">&nbsp;the agents</span></a><a href="#evidence">Evidence</a><a href="add/">Add a building</a></nav>
+      <p class="legend"><span class="clean">clean water</span> <span class="dirty">dirty</span> <span class="dry">none</span> <span class="spare">backup pipe</span> <span class="sewer">sewer</span></p>
+      <nav class="more box" aria-label="More"><a href="#method">How it works</a><a href="#evidence">Tests</a><a href="#assistant">Ask</a><a href="#sites">Websites</a></nav>
     </section>
 
-    <section class="sheet split" id="case">
-      <div><h2>Indore, December 2025</h2><p class="big">The state government’s report linked 16 deaths to the water. Residents counted more.</p></div>
+    <section class="sheet split" id="problem">
+      <div><h2>The problem</h2><p class="big">Many street water pipes have no sensors. So when sewage leaks into one, nobody knows which lane it is entering, and families there can go weeks or months without safe tap water.</p></div>
       <div>
-        <p>Raw sewage from a toilet built above a 30-year-old drinking-water main seeped in through a leaking joint. Residents had complained of foul-smelling, discoloured water days before. Testing and emergency chlorination began only after many people were ill.</p>
-        <p>Same Pipe is built for those days between the first complaints and the first test.</p>
-        <p class="fine">Sources: <a href="https://www.outlookindia.com/national/indore-water-crisis-audit-links-contaminated-supply-to-15-deaths">Outlook, 14 January 2026</a> and <a href="https://asianews.network/contaminated-water-deaths-in-indias-indore-rise-to-30-in-unofficial-toll/">The Statesman, 29 January 2026</a>.</p>
+        <ul class="facts-list">
+          <li><b>Janakpuri, Delhi.</b> Six months of black water. Engineers could not pinpoint where the sewage leaks in, and families bought cans even for bathing. <a href="https://theprint.in/ground-reports/black-water-panic-in-delhis-janakpuri-no-one-trusts-their-taps/2931635/">ThePrint, May 2026</a></li>
+          <li><b>154 to 2,152 days</b> passed from the complaint to the new pipe in the files Delhi's auditors checked. <a href="https://cag.gov.in/webroot/uploads/download_audit_report/2025/Delhi_PA-Report-on-3_DJB_English-069c2836793c603.23213132.pdf">Audit report, 2025</a></li>
+          <li><b>Indore.</b> The judicial inquiry linked 22 deaths to the water and called them preventable. <a href="https://m.thewire.in/article/government/indore-water-contamination-deaths-judicial-commission-says-tragedy-was-preventable/amp">The Wire, 2026</a></li>
+          <li><b>26 cities in about a year:</b> at least 5,500 people ill, 34 dead. <a href="https://www.downtoearth.org.in/water/unsafe-water-year-round-over-5500-fell-sick-34-died-due-to-contaminated-tap-water-across-india-in-last-12-months">Down To Earth</a></li>
+        </ul>
       </div>
+    </section>
+
+    <section class="sheet" id="nagpur">
+      <h2>Nagpur, August 2025: the same loop, by hand</h2>
+      <p>Homes in Swawlambi Nagar and Deendayal Nagar had dirty water for ten days. Crews found the place in the end, step by step.</p>
+      <table class="files">
+        <thead><tr><th scope="col">What the crews did</th><th scope="col">What Same Pipe does at that point</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Cut off and cleaned one section of pipe after the other</th><td>Works the pipe out from the homes' answers first, then closes the valve before it and the valve after it</td></tr>
+          <tr><th scope="row">Laid temporary bypasses</th><td>Opens the shortest backup pipe that has enough pressure and is strong enough</td></tr>
+          <tr><th scope="row">Sent tankers</th><td>Clean buildings nearby share water first, tankers bring the rest</td></tr>
+          <tr><th scope="row">Found 6 to 11 metres of affected pipe near a sewage drain, and replaced 43 metres</th><td>Tells the worker where to test next, until about 16 metres are left to dig up</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">Source: <a href="https://www.nagpurtoday.in/restoration-of-clean-water-supply-in-swawlambi-nagar-and-deendayal-nagar/">Nagpur Today, August 2025</a>. The model city borrows Nagpur's layout, not its streets: tanks that each feed their own area, a river from west to east, and sewers that end at one treatment plant in the east. No leak is shown at a real place.</p>
     </section>
 
     <section class="sheet" id="method">
-      <h2>How the entry point is calculated</h2>
-      <p>No building has a map of the pipes. Each page works out the likely ones, and says how sure it is, from three things its neighbours' sites tell it.</p>
-      <div class="maps">{{maps}}</div>
-      <div class="assumed"><div><h3>What the calculation assumes</h3><p>These are assumptions, not measurements. They stand at the top of <a href="https://github.com/prayag-1771/same-pipe/blob/main/src/core/pipe.js">one short file</a>, where an engineer can change them. The language model never calculates: this code does, and the agents pass its result on.</p></div>{{assumed}}</div>
+      <h2>How it works</h2>
+      <div class="two">
+        <div class="board"><h3>What the answers mean, the morning after a valve closed</h3>
+          <table class="facts"><thead><tr><th scope="col">The homes say</th><th scope="col">So</th></tr></thead><tbody>
+            <tr><th scope="row">All clean</th><td>The right pipe is closed. Repair it.</td></tr>
+            <tr><th scope="row">The first ones clean, those further on still dirty</th><td>There is a second leak, further on. Close that pipe too.</td></tr>
+            <tr><th scope="row">Nothing changed, or homes before the closed valves are dirty</th><td>It was the wrong pipe. Open it, close the next likely one.</td></tr>
+            <tr><th scope="row">Only one building dirty, its neighbours clean</th><td>Its own tank. The caretaker washes it.</td></tr>
+          </tbody></table></div>
+        <div class="board"><h3>When clean water may come by a backup pipe</h3>
+          <table class="facts"><thead><tr><th scope="col">Checked for every way</th><th scope="col">Limit</th></tr></thead><tbody>
+            <tr><th scope="row">Pressure at the weakest tap</th><td>7 m or more</td></tr>
+            <tr><th scope="row">Pressure at night in every pipe</th><td>60 m in a new pipe. From 30 years on, a tenth more than it stands today</td></tr>
+            <tr><th scope="row">Speed of the water</th><td>2 m a second, or it stirs up rust</td></tr>
+            <tr><th scope="row">Water in the helping tank</th><td>Enough for everyone for the day</td></tr>
+            <tr><th scope="row">Tanks</th><td>Never joined to each other</td></tr>
+          </tbody></table>
+          <p class="fine">Of the ways that pass, the shortest is taken. The pressures are the same as in EPANET, the free program engineers use.</p></div>
+      </div>
+      <p>No step waits for a button. The next morning's answers check every step, and a wrong one is taken back. A valve moves only when the pipe is at least 90% sure and homes in more than one building, or one look at the street tap, agree.</p>
+      <p><b>And SCADA?</b> With water quality sensors in every lane, a city should use those. Many have them only at the tanks. There SCADA shows that the water leaves the tank clean. Same Pipe shows where it turns dirty after that, without a sensor in every lane.</p>
     </section>
 
-    <section class="sheet" id="run">
-      <h2>One question, four agents, three websites</h2>
-      <p>A resident of Gulmohar Residency asks where the contamination enters. This is the complete record of a real run, made on {{date}} with {{model}}, on {{computer}}. Nothing in it is staged: the times, the requests and the answers are copied from the agents' own event log.</p>
-      {{run}}
+    <section class="sheet" id="evidence">
+      <h2>Tested on this city</h2>
+      <div class="board alone">{{tests}}</div>
+      <p class="fine">Simulated leaks and answers: 85 of 100 homes notice dirty water, and 10 of 100 call clean water dirty. It needs a map of the pipes, and where the map is wrong, wrong valves close more often. Where water comes once a day, one round takes one day. It has not been tried on a real pipe, and only a laboratory can say that water is safe. <a href="https://github.com/prayag-1771/same-pipe/tree/main/tests">All tests are in the repository</a>.</p>
     </section>
 
     <section class="sheet split assistant" id="assistant" aria-labelledby="assistant-heading">
       <div>
-        <h2 id="assistant-heading">Ask about the case, or ask a building</h2>
-        <p>This page has two agents of its own. One knows the case and the tests. The other asks a building’s own assistant, on that building’s website, after you say yes.</p>
+        <h2 id="assistant-heading">Ask about the city, or ask a building</h2>
+        <p>This page has two agents of its own. One knows the city, the method and the tests. The other asks a building’s own assistant, on that building’s website, after you say yes.</p>
         <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The rest of the page works without it.</p>
         <p class="key-note">The key stays in your browser. Everything else on this page works without one.</p>
         <ol id="ledger" class="ledger" aria-live="polite"></ol>
-        <div class="chips"><button type="button" data-ask-chat>Where does the contamination enter, and how sure is that?</button><button type="button" data-ask-chat>Ask Saraswati School what happened outside its gate.</button><button type="button" data-ask-chat>How is this better than warning everyone nearby?</button></div>
+        <div class="chips"><button type="button" data-ask-chat>Why does this work without a sensor in every street?</button><button type="button" data-ask-chat>Break the pipe before Mogra Lane and tell me what happens.</button><button type="button" data-ask-chat>Ask Saraswati School what happened outside its gate.</button></div>
         <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings. An agent of another building is asked only after you agree.</p>
       </div>
       <div id="agent-app">
@@ -155,68 +183,17 @@
       </div>
     </section>
 
-    <section class="sheet" id="evidence">
-      <h2>Tested on simulated towns</h2>
-      <div class="two">
-        <div class="board">
-          <table class="compare">
-            <caption>Who gets warned. 100 towns in each setting, with random pipes and missing answers.</caption>
-            <thead><tr><td></td><th scope="col">Homes with contaminated water that are warned</th><th scope="col">Warnings that go to clean homes</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">250 m radius</th><td class="reading" style="--n: 89.5">88–91%</td><td class="reading bad" style="--n: 57">56–58%</td></tr>
-              <tr><th scope="row">Same Pipe</th><td class="reading" style="--n: 85.5">83–88%</td><td class="reading bad" style="--n: 11">8–14%</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="board">
-          <table class="compare">
-            <caption>How often one pipe can be named with at least 75% certainty. 400 towns of 24 buildings.</caption>
-            <thead><tr><td></td><th scope="col">From the numbers</th><th scope="col">After asking two neighbours' agents</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">4 homes a building answer</th><td class="reading" style="--n: 9">9%</td><td class="reading" style="--n: 32">32%</td></tr>
-              <tr><th scope="row">2 homes a building answer</th><td class="reading" style="--n: 3">3%</td><td class="reading" style="--n: 19">19%</td></tr>
-              <tr><th scope="row">Supply times 3 minutes off</th><td class="reading" style="--n: 8">8%</td><td class="reading" style="--n: 31">31%</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div class="board alone">
-        <table class="compare">
-          <caption>Reading a chlorine strip from a photo. 4,000 drawn photos with yellow light, shade and camera noise. No real strips yet.</caption>
-          <thead><tr><td></td><th scope="col">Read right</th><th scope="col">Asks for another photo</th><th scope="col">Read wrong</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Almost no chlorine, under 0.1 mg/L</th><td class="reading" style="--n: 94">94%</td><td class="reading" style="--n: 5.7">6%</td><td class="reading bad" style="--n: 0.3">0.3%</td></tr>
-            <tr><th scope="row">Enough chlorine, from 0.3 mg/L</th><td class="reading" style="--n: 99.9">99.9%</td><td class="reading" style="--n: 0.1">0.1%</td><td class="reading bad" style="--n: 0">0%</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="fine">When it named a pipe after asking, it was right 76–89% of the time. How often digging causes a leak, or gets noted, is an assumption written at the top of the simulation. All simulations are in <a href="https://github.com/prayag-1771/same-pipe/tree/main/tests">the repository</a>. It has not been tried on a real pipe, and only a laboratory can say that water is safe.</p>
-    </section>
-
-    <section class="sheet" id="publish">
-      <h2>What a building publishes, and what it keeps</h2>
-      <table class="files">
-        <thead><tr><th scope="col">File</th><th scope="col">What is in it</th><th scope="col">Who can use it</th></tr></thead>
-        <tbody>
-          <tr><th scope="row"><a class="reading" href="{{gulmohar}}water.json">water.json</a></th><td>Counts of dirty and clean answers for each day, a chlorine strip's reading, the supply time, the position</td><td>Anyone. Other buildings read it without asking.</td></tr>
-          <tr><th scope="row"><a class="reading" href="{{gulmohar}}agent-manifest.json">agent-manifest.json</a></th><td>The building's agents, the questions they take, and the neighbours they may contact</td><td>Any agent that wants to talk to this building</td></tr>
-          <tr><th scope="row"><a class="reading" href="{{gulmohar}}gulmohar_water.hocon">gulmohar_water.hocon</a></th><td>The agents' full instructions and what each may pass on</td><td>Anyone who wants to check how it works</td></tr>
-          <tr><th scope="row"><span class="reading">notes.json</span></th><td>What happened near the building: digging, a broken drain, a tank cleaning</td><td>Its own agent only. Other buildings must ask, and the resident must allow it.</td></tr>
-          <tr><th scope="row">Names, flats, phone numbers</th><td>Not collected</td><td>Nobody</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="sheet" id="buildings">
-      <h2>Eight buildings, eight websites</h2>
-      <p>Each one answers for itself, at its own address. This is what their sites say on day 3. Every small window is one home.</p>
-      <ul class="town-list">{{rows}}</ul>
-      <div class="ninth"><div><h3>Add your building</h3><p>A short form makes a page for one more building in Motipura, and its neighbours' websites answer it at once. For a real building it hands over the whole website, ready to start.</p></div><a class="button solid" href="add/">Add a building</a></div>
+    <section class="sheet" id="sites">
+      <h2>Real websites, each with its own assistant</h2>
+      <p>Eight buildings in the west of the city, around Tank Road, have a website of their own. They really ask each other, at their own addresses, with no central server.</p>
+      <ul class="site-list">{{sites}}</ul>
+      <div class="ninth"><div><h3>Five days in these eight buildings</h3><p>How the websites asked each other, day by day, with a recorded run of the agents.</p></div><a class="button solid" href="case/">Open the case</a></div>
+      <div class="ninth"><div><h3>Add your building</h3><p>A short form makes a page for one more building. For a real building it hands over the whole website, ready to start.</p></div><a class="button" href="add/">Add a building</a></div>
     </section>
   </main>
 
   <footer class="sheet">
-    <p>Motipura, its buildings and every answer are invented. The websites, their agents and the pipe calculation are real, and run in the visitor's browser. Same Pipe is an independent project and is not run by any water department.</p>
+    <p>Motipura, its buildings, its valves and every answer are invented. The websites, their agents and the calculations are real, and run in the visitor's browser. Same Pipe is an independent project and is not run by any water department.</p>
     <p><a href="https://github.com/prayag-1771/same-pipe">Code, method and tests on GitHub</a></p>
   </footer>
 </body>
