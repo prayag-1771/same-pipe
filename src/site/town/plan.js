@@ -140,12 +140,38 @@ function outline(houses, tank) {
   return hull.filter((p, i) => Math.abs(turns(hull.at(i - 1), p, hull[(i + 1) % hull.length])) > 5);
 }
 
+const joins = (from, to) => (p) => (p.from === from && p.id === to) || (p.from === to && p.id === from);
+/** The pipe between two buildings, whichever way it was laid. */
+export const pipeBetween = ({ pipes, still }, { from, to }) => [...pipes, ...still].find(joins(from, to));
+
+/** The pipe with the place where contamination enters: the one that was closed for it, or the one that feeds
+ *  the first building with dirty water. */
+export function leaking(plan, { place, closed }) {
+  if (place.kind !== "pipe") {
+    return null;
+  }
+  const cut = closed.find((p) => p.to === place.before);
+  return (cut ? pipeBetween(plan, cut) : plan.pipes.find((p) => p.id === place.before)) ?? null;
+}
+
+/** Where the valves of the closed pipes stand: on the pipe, a little way from each end. */
+export function shutValves({ pipes, still }) {
+  return [...pipes, ...still].filter((p) => p.shut).flatMap(({ points }) => {
+    const along = measure(points);
+    const long = along.at(-1);
+    const in2 = Math.min(1.9, long / 4);
+    return [in2, long - in2].map((d) => points[along.findIndex((a) => a >= d)]);
+  });
+}
+
 /**
  * The whole town. `sites` are published facts with x and y in metres; `feeders` says who
- * likely feeds whom. Returns {houses, tank, pipes, block}, all in model units around 0,0.
- * Each pipe is {id, from, points, start}, with `start` the distance the water has come.
+ * likely feeds whom. `closed` are pipes the water department has closed and `links` its backup pipes, as {from, to}.
+ * Returns {houses, tank, pipes, still, block}, all in model units around 0,0.
+ * Each pipe is {id, from, points, start, shut}, with `start` the distance the water has come. No water
+ * runs through the ones in `still`: a closed pipe whose building is fed another way, or a backup pipe that waits.
  */
-export function layTown(sites, feeders) {
+export function layTown(sites, feeders, { closed = [], links = [] } = {}) {
   const first = sites.find((s) => feeders[s.id]?.from === "main") || sites[0];
   const source = { x: first.x - TANK_METRES, y: first.y };
   const xs = [...sites.map((s) => s.x), source.x];
@@ -176,15 +202,17 @@ export function layTown(sites, feeders) {
     const [id] = waiting.splice(next, 1);
     const from = feeders[id]?.from || "main";
     const points = route(from === "main" ? tank.joint : byId[from].joint, byId[id].joint, houses);
-    pipes.push({ id, from, points, start: come[from] });
+    pipes.push({ id, from, points, start: come[from], shut: closed.some((p) => joins(p.from, p.to)({ id, from })) });
     come[id] = come[from] + measure(points).at(-1);
   }
+  const still = [...closed.map((p) => ({ ...p, shut: true })), ...links].filter(({ from, to }) => byId[from] && byId[to] && !pipes.some(joins(from, to)))
+    .map(({ from, to, shut = false }) => ({ id: to, from, points: route(byId[from].joint, byId[to].joint, houses), start: come[from] ?? 0, shut }));
   const block = outline(houses, tank);
   const edge = {
     left: Math.min(...block.map((p) => p.x)), right: Math.max(...block.map((p) => p.x)),
     back: Math.min(...block.map((p) => p.z)), front: Math.max(...block.map((p) => p.z)),
   };
-  return { houses, tank, pipes, block, edge, far: Math.max(1, ...Object.values(come)), pane: PANE };
+  return { houses, tank, pipes, still, block, edge, far: Math.max(1, ...Object.values(come)), pane: PANE };
 }
 
 /** True when a spot is on the block, at least `room` from its edge. */

@@ -151,6 +151,9 @@ export function publicDays(net, sites, { steps, desk, looks }, log = {}) {
   });
 }
 
+/** The backup pipes that run between two of these buildings, for the maps on their pages. They are closed on a normal day. */
+export const backupPipes = (net, sites) => net.links.filter((p) => [p.a, p.b].every((id) => sites.some((s) => s.id === id))).map((p) => ({ from: p.a, to: p.b, metres: p.metres }));
+
 /** The published days straight from the buildings' answers. */
 export const worksDays = (net, sites, lastDay, log = {}) => publicDays(net, sites, worksUpTo(net, sites, lastDay, log), log);
 
@@ -178,6 +181,7 @@ export function checkedWorks(raw, address) {
   };
   return {
     id: raw.id, address, name: text(raw.name, 60) || raw.id, nameHi: text(raw.nameHi, 60), page: webAddress(raw.page || "./", address),
+    backup: some(raw.backup).map(pieceIn).filter((p) => p.from && p.to),
     days: some(raw.days).map((d) => ({
       day: whole(d?.day, 31), turned: clock(d?.turned), early: d?.early === true,
       closed: some(d?.closed).map((p) => ({ ...pieceIn(p), sure: Math.max(0, Math.min(1, Number(p?.sure) || 0)), since: whole(p?.since, 31) })).filter((p) => p.from && p.to),

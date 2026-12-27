@@ -18,7 +18,7 @@ export const TOWN = {
   days: [
     { day: 1, title: "Day 1", what: "One home sees brown water", whatHi: "एक घर में भूरा पानी" },
     { day: 2, title: "Day 2", what: "Two buildings, four homes", whatHi: "दो इमारतें, चार घर" },
-    { day: 3, title: "Day 3", what: "The answers join up, the pipe is closed", whatHi: "जवाब जुड़े, पाइप बंद हुई" },
+    { day: 3, title: "Day 3", what: "The pipe is found and closed", whatHi: "टूटी पाइप मिली, बंद हुई" },
     { day: 4, title: "Day 4", what: "Two buildings clean, two still dirty", whatHi: "दो इमारतें साफ़, दो अब भी गंदी" },
     { day: 5, title: "Day 5", what: "Both leaking pipes are replaced", whatHi: "दोनों टूटी पाइप बदली गईं" },
   ],

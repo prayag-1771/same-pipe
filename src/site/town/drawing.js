@@ -2,7 +2,7 @@
 // same views and answers the same calls as the 3D stage, and it only works when something changes.
 import { shuffledPanes } from "../panes.js";
 import { PAINT, PLASTER, coatOf, css, mix } from "./paint.js";
-import { BASE, LINE, METRES, cloudAt, cloudSpots, halfway, layTown, otherHouses, route, streetDirt, treeSpots } from "./plan.js";
+import { BASE, LINE, METRES, cloudAt, cloudSpots, halfway, layTown, leaking, otherHouses, pipeBetween, route, shutValves, streetDirt, treeSpots } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 
 const DEPTH = 3.2;
@@ -12,6 +12,8 @@ const shade = (colour, t = 0.3) => mix(colour, 0x101c24, t);
 /** The side of a building that faces away from the light. */
 const SIDE = "#8a8a85";
 const CAST = "rgba(6, 14, 19, .32)";
+/** A pipe without water, and a backup pipe that waits. */
+const EMPTY = "#a3adb0", WAITS = "#6f9f88";
 
 function el(name, attributes = {}, ...children) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -72,7 +74,7 @@ export class Drawing {
     this.at = (x, y, z) => ({ x: x * c - z * s, y: (x * s + z * c) * this.flatten - y * this.stand });
     const near = (p) => p.x * s + p.z * c;
 
-    const plan = layTown(view.buildings.map((b) => ({ ...b, colour: coatOf(b.id) })), view.feeders);
+    const plan = layTown(view.buildings.map((b) => ({ ...b, colour: coatOf(b.id) })), view.feeders, view);
     this.plan = plan;
     this.houses = new Map(plan.houses.map((h) => {
       const front = { x: h.x + (h.across % 2 ? plan.pane.wide / 2 : 0), z: h.z + h.d / 2 + 0.13 };
@@ -80,7 +82,7 @@ export class Drawing {
     }));
     this.street = streetDirt(view);
     const { place } = view;
-    const bad = place.kind === "pipe" ? plan.pipes.find((p) => p.id === place.before) : null;
+    const bad = leaking(plan, view);
     this.leak = null;
     if (place.kind === "tank" && this.houses.has(place.before)) {
       const h = this.houses.get(place.before);
@@ -148,10 +150,14 @@ export class Drawing {
   }
 
   streets(bad) {
-    const { pipes, tank } = this.plan;
-    const ways = [[{ x: tank.x, z: tank.z }, tank.joint], ...pipes.map((p) => p.points)].map((points) => this.line(points)).join("");
+    const { pipes, still, tank } = this.plan;
+    const dry = (p) => p.shut || this.view.buildings.find((b) => b.id === p.id).dry;
+    const ways = [[{ x: tank.x, z: tank.z }, tank.joint], ...[...pipes, ...still].map((p) => p.points)].map((points) => this.line(points)).join("");
     const stroke = (d, colour, width) => el("path", { d, stroke: colour, "stroke-width": width, class: "way" });
     const water = pipes.flatMap((p) => {
+      if (dry(p)) {
+        return [stroke(this.line(p.points), EMPTY, 0.78)];
+      }
       const half = Math.floor(p.points.length / 2);
       const [before, after] = [p.from === "main" ? 0 : this.street(p.from), this.street(p.id)];
       // Dirt that gets in on this pipe shows from the middle on. Otherwise it is what the pipe was fed.
@@ -164,8 +170,15 @@ export class Drawing {
     return el("g", {}, stroke(ways, css(PAINT.kerb), 4.2), stroke(ways, css(PAINT.street), 3.6), stroke(ways, "#5a3020", 1.9),
       bad && el("ellipse", { cx: spot.x, cy: spot.y, rx: 2, ry: 2 * this.flatten, fill: "#43241a" }),
       drain && stroke(drain, "#6a7a72", 0.95), drain && stroke(drain, "#8a5a1e", 0.4),
-      stroke(this.line([{ x: tank.x, z: tank.z }, tank.joint]), css(PAINT.clean), 0.78), ...water,
-      el("path", { d: pipes.map((p) => this.line(p.points)).join(""), class: "way run" }));
+      stroke(this.line([{ x: tank.x, z: tank.z }, tank.joint]), css(PAINT.clean), 0.78), ...still.map((p) => stroke(this.line(p.points), p.shut ? EMPTY : WAITS, 0.78)), ...water,
+      el("path", { d: pipes.filter((p) => !dry(p)).map((p) => this.line(p.points)).join(""), class: "way run" }), ...shutValves(this.plan).map((p) => this.redWheel(p)));
+  }
+
+  /** A closed valve in the street. */
+  redWheel({ x, z }) {
+    const { x: cx, y: cy } = this.at(x, 0.2, z);
+    const [rx, ry] = [0.72, 0.72 * this.flatten];
+    return el("g", { class: "way", stroke: css(PAINT.alarm), "stroke-width": 0.26 }, el("ellipse", { cx, cy, rx, ry, fill: "rgba(255, 255, 255, .55)" }), el("path", { d: `M${cx - rx} ${cy}H${cx + rx}M${cx} ${cy - ry}V${cy + ry}` }));
   }
 
   house(h) {
@@ -197,9 +210,11 @@ export class Drawing {
     const valve = [h.front.x, 1.02, h.front.z];
     const low = this.path([[h.joint.x, 0, h.joint.z], [h.front.x, 0, h.front.z], valve], false);
     const high = this.path([valve, [h.front.x, rim + 0.4, h.front.z], [h.front.x, rim + 0.4, z - 0.1], [h.front.x, top + 0.7, z - 0.1]], false);
-    const water = mix(PAINT.clean, PAINT.dirty, this.street(h.id));
+    const water = site.dry ? EMPTY : mix(PAINT.clean, PAINT.dirty, this.street(h.id));
+    // Until it is washed, the tank keeps the dirty water of the day before.
+    const old = site.was >= 0.5;
     const wheel = this.at(...valve);
-    const [drum, lid] = site.shut ? ["#2f86b8", "#5aa9d3"] : inTank || this.street(h.id) >= 0.5 ? ["#9a6322", "#b77c36"] : [css(PAINT.drum), "#36424a"];
+    const [drum, lid] = site.shut && !old ? ["#2f86b8", "#5aa9d3"] : old || inTank || this.street(h.id) >= 0.5 ? ["#9a6322", "#b77c36"] : [css(PAINT.drum), "#36424a"];
     return el("g", { "data-id": h.id },
       this.face(side(f, b, 0, rim), SIDE), this.face(side(z - d * 0.05, z - d * 0.31, BASE, rim), shade(own, 0.25)), this.face(side(f, b, 0, BASE), shade(own, 0.25)),
       this.face(front(l, r, 0, rim), css(PAINT.wall)), this.face(front(l, r, 0, BASE), h.colour),
@@ -235,11 +250,11 @@ export class Drawing {
 
   /** The low houses and the trees. Worked out again only when a street or a building has moved. */
   around() {
-    const { houses, pipes, tank } = this.plan;
-    const shape = JSON.stringify([houses.map((h) => [h.x, h.z, h.w]), pipes.map((p) => [p.id, p.from])]);
+    const { houses, pipes, still, tank } = this.plan;
+    const shape = JSON.stringify([houses.map((h) => [h.x, h.z, h.w]), [...pipes, ...still].map((p) => [p.id, p.from])]);
     if (shape !== this.grown) {
       this.grown = shape;
-      const near = [tank, tank.joint, ...pipes.flatMap((p) => p.points), ...houses.flatMap((h) => [h.joint, { x: h.x, z: h.z + h.d / 2 + 1 }])];
+      const near = [tank, tank.joint, ...[...pipes, ...still].flatMap((p) => p.points), ...houses.flatMap((h) => [h.joint, { x: h.x, z: h.z + h.d / 2 + 1 }])];
       const gapAt = (x, z) => near.reduce((least, p) => Math.min(least, Math.hypot(p.x - x, p.z - z)), 99);
       const others = otherHouses(this.plan, gapAt);
       this.quarter = { others: others.map((o, i) => ({ ...o, plaster: PLASTER[i % PLASTER.length] })), trees: treeSpots(this.plan, gapAt, others) };
@@ -349,6 +364,10 @@ export class Drawing {
     spots.maybe = this.maybe && { ...halfway(this.maybe.points), y: 0.5 };
     spots.tank = { x: this.plan.tank.x, y: 8.2, z: this.plan.tank.z };
     spots.ring = ring && { x: ring.x, y: 0.3, z: ring.z + ring.radius };
+    const { round, closed } = this.view;
+    const middle = (p) => p && { ...halfway(p.points), y: 0.6 };
+    spots.round = round && middle(pipeBetween(this.plan, round));
+    spots.cut = middle(closed.map((p) => pipeBetween(this.plan, p)).find((p) => p && p !== leaking(this.plan, this.view)));
     this.plates.lay(this.view);
     this.plates.write(this.view, spots, this.maybe?.chance);
   }

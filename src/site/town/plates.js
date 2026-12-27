@@ -2,7 +2,7 @@
 // label to what it names.
 
 /** Pixels between a label and what it names. */
-const GAP = { leak: 44, maybe: 26, ring: 12, note: 8 };
+const GAP = { leak: 44, maybe: 26, cut: 26, round: 26, ring: 12, note: 8 };
 
 /** The part of the picture the town may use, from the page's own layout. */
 export function freeSpace(holder) {
@@ -38,7 +38,7 @@ export class Plates {
 
   /** One label for each building and each mark. The first keep their place when two would meet. */
   lay(view) {
-    const wanted = [["leak", "leak"], ["maybe", "maybe"], ["ring", "ring"], ["tank", "note"], ...view.buildings.map((b) => [b.id, "building"])];
+    const wanted = [["leak", "leak"], ["round", "round"], ["cut", "cut"], ["maybe", "maybe"], ["ring", "ring"], ["tank", "note"], ...view.buildings.map((b) => [b.id, "building"])];
     const names = wanted.join();
     if (names === this.names) {
       return;
@@ -80,6 +80,8 @@ export class Plates {
     put("leak", view.words.leak);
     put("maybe", otherChance ? view.words.maybe(otherChance) : "");
     put("ring", view.words.circle);
+    put("round", view.words.round);
+    put("cut", view.words.cut);
   }
 
   /**

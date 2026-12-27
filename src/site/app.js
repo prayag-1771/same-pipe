@@ -257,9 +257,14 @@ export class App {
     return this.today().news.map((n) => `${this.newsWords(n, "en").join(". ")}${n.kind === "drink" ? ` ${[...n.from.map((g) => `${this.name(g.id, "en")}: ${w.away(g.metres, g.homes)}`), ...(n.from.length && n.tanker ? [w.tankerFor(n.tanker)] : [])].join(". ")}` : ""}`.trim());
   }
 
+  /** What the water department did on the day shown. */
+  worksToday() {
+    return this.works?.days.find((d) => d.day === this.day) ?? null;
+  }
+
   /** What the department has closed anywhere in the town, for the assistant. */
   closedWords() {
-    const today = this.works?.days.find((d) => d.day === this.day);
+    const today = this.worksToday();
     const round = Object.values(today?.buildings ?? {}).find((b) => b.water)?.water;
     return [
       ...(today?.closed ?? []).map((p) => `Closed the pipe from ${this.name(p.from, "en")} to ${this.name(p.to, "en")}${p.since === this.day ? ` at ${today.turned} today` : ` on day ${p.since}`}, ${percent(p.sure)}% sure.`),
@@ -587,7 +592,7 @@ export class App {
     const rows = town.filter((s) => buildings[s.id].message === "strong" || facts[s.id].dirty >= 2)
       .sort((a, b) => a.arrives.localeCompare(b.arrives))
       .map((s) => ({ name: s.name, arrives: s.arrives, dirty: facts[s.id].dirty, clean: facts[s.id].clean, chlorine: facts[s.id].chlorine }));
-    const today = this.works?.days.find((d) => d.day === this.day);
+    const today = this.worksToday();
     const shut = place.kind === "pipe" && today?.closed.find((p) => p.to === place.before);
     const near = ["tank", "alone"].includes(place.kind) ? [place.before] : [...place.roads.slice(0, 2).map((r) => r.from), place.before];
     const notes = town.filter((s) => near.includes(s.id))
@@ -738,7 +743,7 @@ export class App {
   townView() {
     const w = this.words;
     const { place } = this.today();
-    return modelView({ ...this.today(), place: place.kind === "alone" ? NOWHERE : place, day: this.day, me: this.me.id, name: TOWN.name, words: w, nameOf: (id) => this.name(id), usual: null, shut: this.isShut() ? [this.me.id] : [] });
+    return modelView({ ...this.today(), place: place.kind === "alone" ? NOWHERE : place, day: this.day, me: this.me.id, name: TOWN.name, words: w, nameOf: (id) => this.name(id), usual: null, shut: this.isShut() ? [this.me.id] : [], works: this.worksToday(), links: this.works?.backup });
   }
 
   /** The town's clock, and under it how long the dirty water still takes to our building. */
@@ -1065,7 +1070,7 @@ export class App {
       pipe.style.setProperty("--before", String(r.before ?? 0));
       return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), pipe, make("strong", "reading", `${percent(r.chance)}%`), r.before === undefined ? null : make("small", "", w.before(percent(r.before))));
     }));
-    const shut = place.kind === "pipe" && shown.length > 1 && this.works?.days.find((d) => d.day === this.day)?.closed.find((p) => p.to === place.before);
+    const shut = place.kind === "pipe" && shown.length > 1 && this.worksToday()?.closed.find((p) => p.to === place.before);
     $("roads-works").hidden = this.asking || !shut;
     $("roads-works").textContent = shut ? w.roadsWorks(this.name(shut.from)) : "";
     const somewhere = ["pipe", "tank"].includes(place.kind);

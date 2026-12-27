@@ -683,16 +683,16 @@ export function dig(material, { heading, radius, drain }) {
   return group;
 }
 
-/** A valve with a blue wheel, at every place where a building joins the pipe. */
-export function valves(joints, y) {
+/** A valve with a wheel, at every place where a building joins the pipe. The ones that were closed are red and larger. */
+export function valves(joints, y, { colour = PAINT.band, size = 1 } = {}) {
   const parts = new Parts();
   parts.add(new THREE.SphereGeometry(0.46, 20, 14), PAINT.steel).add(new THREE.CylinderGeometry(0.2, 0.24, 0.42, 14), PAINT.steel, 0, 0.42, 0)
-    .add(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), PAINT.dark, 0, 0.78, 0).add(new THREE.TorusGeometry(0.32, 0.062, 8, 26).rotateX(Math.PI / 2), PAINT.band, 0, 0.96, 0);
+    .add(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), PAINT.dark, 0, 0.78, 0).add(new THREE.TorusGeometry(0.32, 0.062, 8, 26).rotateX(Math.PI / 2), colour, 0, 0.96, 0);
   for (const turn of [0, Math.PI / 2]) {
-    parts.add(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6).rotateZ(Math.PI / 2).rotateY(turn), PAINT.band, 0, 0.96, 0);
+    parts.add(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6).rotateZ(Math.PI / 2).rotateY(turn), colour, 0, 0.96, 0);
   }
   const mesh = new THREE.InstancedMesh(parts.shape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), joints.length);
-  joints.forEach((j, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(j.x, y, j.z)));
+  joints.forEach((j, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(size, size, size).setPosition(j.x, y, j.z)));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;

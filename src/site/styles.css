@@ -60,10 +60,10 @@ table { border-collapse: collapse; }
 .plate-label[data-level]::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--good); } .plate-label[data-level="strong"]::before { background: var(--alarm); } .plate-label[data-level="careful"]::before { background: var(--care); }
 .plate-label.me { background: var(--key); color: var(--key-ink); } .plate-label.me::before { box-shadow: 0 0 0 1.500px #fff; }
 .plate-label.leak { background: var(--alarm); color: #fff; font-size: 14.5px; padding: 5px 11px; } .plate-label:is(.leak, .maybe)::after { background: var(--alarm); }
-.plate-label.maybe { color: var(--alarm-ink); } .plate-label.ring { background: var(--alarm); color: #fff; } .plate-label.note { box-shadow: none; background: none; color: var(--soft); }
+.plate-label:is(.maybe, .cut) { color: var(--alarm-ink); } .plate-label.round { background: var(--good); color: #fff; } .plate-label.round::after { background: var(--good); } .plate-label.ring { background: var(--alarm); color: #fff; } .plate-label.note { box-shadow: none; background: none; color: var(--soft); }
 .clock { position: absolute; font-size: 14px; line-height: 1.35; color: var(--soft); text-align: right; pointer-events: none; } .clock b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stage { background: var(--map); }
-@media (max-width: 999px) { .plate-label { font-size: 12px; } .plate-label.leak { font-size: 13px; } .plate-label.building:not(.me):not(.hover), .plate-label:is(.maybe, .note) { display: none; } }
+@media (max-width: 999px) { .plate-label { font-size: 12px; } .plate-label.leak { font-size: 13px; } .plate-label.building:not(.me):not(.hover), .plate-label:is(.maybe, .cut, .note) { display: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
 
 /* a building's front: one small window for each home, as on the model */

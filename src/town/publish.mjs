@@ -2,7 +2,7 @@
 // may read, and notes.json, which only its own page and its own assistant read. The water department has one,
 // works.json, and works it out from the buildings' files.
 import { checkedSite } from "../core/neighbours.js";
-import { areaOf, worksDays } from "../core/works.js";
+import { areaOf, backupPipes, worksDays } from "../core/works.js";
 import { BUILDINGS, TOWN } from "./town.mjs";
 import { LOG, WORKS } from "./works.mjs";
 
@@ -54,10 +54,11 @@ export function notesFile(building) {
 /** What the water department did on each day. `city` is city.json, which has the department's pipes in it. */
 export function worksFile(city, address) {
   const sites = BUILDINGS.map((b) => checkedSite(waterFile(b, address), `${address(b.id)}water.json`));
+  const net = areaOf(city, WORKS.tank);
   return {
     version: 1,
     note: "Invented department of an invented town. Its valves, pipes and crews are simulated.",
-    id: WORKS.id, name: WORKS.name, nameHi: WORKS.nameHi, page: "./",
-    days: worksDays(areaOf(city, WORKS.tank), sites, TOWN.lastDay, LOG),
+    id: WORKS.id, name: WORKS.name, nameHi: WORKS.nameHi, page: "./", backup: backupPipes(net, sites),
+    days: worksDays(net, sites, TOWN.lastDay, LOG),
   };
 }

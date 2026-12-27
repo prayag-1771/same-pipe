@@ -10,6 +10,9 @@ import { checkedSite } from "../src/core/neighbours.js";
 import { follow, onDay, whereItEnters } from "../src/core/story.js";
 import { caretakerMessage, valveFor, valvePlan } from "../src/core/valve.js";
 import { areaOf, checkedWorks, newsFor, withWorks, worksDays } from "../src/core/works.js";
+import { layTown, leaking, shutValves } from "../src/site/town/plan.js";
+import { modelView } from "../src/site/town/view.js";
+import { WORDS } from "../src/site/words.js";
 import { waterFile, worksFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 import { LOG, WORKS } from "../src/town/works.mjs";
@@ -103,6 +106,32 @@ test("one lying building cannot close anybody's pipe", () => {
   for (const id of BUILDINGS.map((b) => b.id)) {
     const quiet = RAW.map((s) => ({ ...s, days: s.days.map((d) => ({ ...d, pipeTap: undefined, chlorine: undefined, ...(s.id === id ? { dirty: s.homes, clean: 0 } : { dirty: 0, clean: 4 }) })) }));
     assert.deepEqual(worksDays(net, quiet, 5).flatMap((d) => d.closed), [], id);
+  }
+});
+
+test("the town's picture: the closed pipe stays where it was, empty, and the water runs through the backup pipe", () => {
+  const drawn = (day) => {
+    const { town, trace, buildings, facts, place } = pageOf("gulmohar", day);
+    const view = modelView({ town, trace, buildings, facts, place, day, me: "gulmohar", name: "Motipura", words: WORDS.en, nameOf: (id) => id, usual: null, works: on(day), links: works.backup });
+    return { view, plan: layTown(view.buildings, view.feeders, view) };
+  };
+  const pipes = (list) => list.map((p) => `${p.from} ${p.id}`).sort();
+  const [two, three, four, five] = [2, 3, 4, 5].map(drawn);
+  assert.deepEqual(works.backup, [{ from: "greenpark", to: "gulmohar", metres: 171 }]);
+  assert.deepEqual(pipes(two.plan.still), ["greenpark gulmohar"], "the backup pipe waits");
+  assert.deepEqual(pipes(three.plan.still), ["vidyalaya gulmohar"]);
+  assert.ok(pipes(three.plan.pipes).includes("greenpark gulmohar"));
+  assert.equal(leaking(three.plan, three.view), three.plan.still[0], "the mark stands on the closed pipe");
+  const leak = leaking(four.plan, four.view);
+  assert.deepEqual([leak.from, leak.id, leak.shut], ["lakeview", "saikrupa", true]);
+  assert.equal(shutValves(four.plan).length, 4, "two closed pipes, two valves each");
+  assert.deepEqual(four.view.buildings.filter((b) => b.dry).map((b) => b.id), ["saikrupa", "ashirwad"]);
+  assert.deepEqual([shutValves(five.plan).length, pipes(five.plan.still)], [0, ["greenpark gulmohar"]]);
+  // Yesterday's dirt still stands in the pipes when the clean water comes round.
+  const { chance, was } = three.view.buildings.find((b) => b.id === "lakeview");
+  assert.ok(chance === 0 && was > 0.9);
+  for (const { plan } of [two, three, four, five]) {
+    assert.deepEqual(pipes([...plan.pipes, ...plan.still]), pipes([...two.plan.pipes, ...two.plan.still]), "no street appears or goes away");
   }
 });
 

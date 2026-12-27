@@ -67,7 +67,7 @@ export const WORDS = {
     homesSaid: (d, c) => (d + c ? [d && `${d} dirty`, c && `${c} clean`].filter(Boolean).join(", ") : "nothing yet"),
     how: "How the pipe is worked out", lgWindow: "Each window is one home:", lgClean: "clean", lgDirty: "dirty", lgQuiet: "no answer", lgStrong: "told not to drink", lgCareful: "told to boil",
     howText: "Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. Every press of “Water has come” makes these times better. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.",
-    arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "250 m radius", tankMark: "Overhead tank", shutMark: "valve closed", cutMark: "Pipe closed", roundMark: "Water comes this way",
+    arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "250 m radius", tankMark: "Overhead tank", shutMark: "valve closed", cutMark: "Leaking pipe, closed", roundMark: "Water comes this way",
 
     askTitle: (name) => `Ask ${name}`, askIntro: "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।",
     keyNote: "Everything else on this page works without a key.",
@@ -161,7 +161,7 @@ export const WORDS = {
     homesSaid: (d, c) => (d + c ? [d && `${d} गंदा`, c && `${c} साफ़`].filter(Boolean).join(", ") : "अभी कुछ नहीं"),
     how: "पाइप का पता कैसे लगाया जाता है", lgWindow: "हर खिड़की एक घर है:", lgClean: "साफ़", lgDirty: "गंदा", lgQuiet: "जवाब नहीं", lgStrong: "पीने से मना किया", lgCareful: "उबालने को कहा",
     howText: "टंकी के पास की इमारतों में पानी पहले आता है। हर इमारत की साइट अपने पानी का समय बताती है, जिससे अंदाज़ा होता है कि पानी किससे होकर किस तक जाता है। “पानी आ गया” का हर बटन इस समय को और सही करता है। साइट 240 संभावित नक्शे जाँचती है और जो जवाबों से सबसे ज़्यादा मेल खाएँ उन पर भरोसा करती है। यह ग़लत भी हो सकती है, इसलिए यह बताती है कि कितनी पक्की है। पानी की जाँच फिर भी ज़रूरी है।",
-    arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "250 मीटर का घेरा", tankMark: "पानी की टंकी", shutMark: "वाल्व बंद", cutMark: "पाइप बंद", roundMark: "पानी इधर से आता है",
+    arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "250 मीटर का घेरा", tankMark: "पानी की टंकी", shutMark: "वाल्व बंद", cutMark: "टूटी पाइप, बंद", roundMark: "पानी इधर से आता है",
 
     askTitle: (name) => `${name} से पूछें`, askIntro: "यह आपके नल का जवाब गिनता है, पड़ोसी इमारतों के सहायकों से पूछता है कि उनके पास क्या हुआ, और चेतावनी या पत्र लिखता है।",
     keyNote: "बाकी पूरा पेज key के बिना चलता है।",

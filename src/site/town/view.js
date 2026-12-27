@@ -7,20 +7,38 @@ const percent = (x) => Math.min(99, Math.round(x * 100));
 /**
  * `town`, `trace`, `buildings`, `facts` and `place` come from follow(), onDay() and whereItEnters().
  * `usual` is the answer of circle(), or null to leave the circle out. `shut` holds the ids of the
- * buildings whose tank valve is closed.
+ * buildings whose tank valve is closed. `works` is the water department's day and `links` its backup
+ * pipes, from checkedWorks(): then the town shows the closed pipe and the way the water takes round it.
  */
-export function modelView({ town, trace, buildings, facts, place, day, me, name, words, nameOf, usual, shut = [] }) {
-  const [likely] = place.roads;
+export function modelView({ town, trace, buildings, facts, place, day, me, name, words, nameOf, usual, shut = [], works = null, links = [] }) {
+  const { closed = [], early = false, buildings: served = {} } = works ?? {};
+  const round = Object.values(served).find((b) => b.water)?.water;
+  // The department has the pipe map. Where it closed a pipe, no other one is possible any more.
+  const cut = place.kind === "pipe" ? closed.find((p) => p.to === place.before) : null;
+  const roads = cut ? [{ from: cut.from, chance: cut.sure }] : place.roads;
+  const [likely] = roads;
   // A broken drain is drawn only when a building at the likely pipe told about one.
   const near = town.filter((s) => s.id === likely?.from || s.id === place.before);
   return {
-    day, me, town: name, feeders: trace.feeders, place, circle: usual?.centre ? { centre: usual.centre, metres: CIRCLE_METRES } : null,
+    day, me, town: name, place: { ...place, roads }, closed, links, round: round ? { from: round.by, to: round.into } : null,
+    feeders: round ? { ...trace.feeders, [round.into]: { ...trace.feeders[round.into], from: round.by } } : trace.feeders,
+    circle: usual?.centre ? { centre: usual.centre, metres: CIRCLE_METRES } : null,
     drain: place.kind === "pipe" && near.some((s) => notesUpTo(s, day).some((n) => n.kind === "drain")),
-    words: { here: words.here, tank: words.tankMark, leak: words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0), maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark, shut: words.shutMark },
-    buildings: town.map((s) => ({
-      id: s.id, name: nameOf(s.id), board: s.name, x: s.x, y: s.y, homes: s.homes, kind: s.kind, minute: minutes(s.arrives),
-      dirty: facts[s.id].dirty, clean: facts[s.id].clean, chance: trace.chance[s.id], level: buildings[s.id].message,
-      shut: shut.includes(s.id),
-    })),
+    words: {
+      here: words.here, tank: words.tankMark, leak: cut ? words.cutMark : words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0),
+      maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark, shut: words.shutMark, cut: words.cutMark, round: words.roundMark,
+    },
+    buildings: town.map((s) => {
+      const { water, none } = served[s.id] ?? {};
+      const chance = trace.chance[s.id];
+      return {
+        id: s.id, name: nameOf(s.id), board: s.name, x: s.x, y: s.y, homes: s.homes, kind: s.kind, minute: minutes(s.arrives) + (water?.later ?? 0),
+        dirty: facts[s.id].dirty, clean: facts[s.id].clean, level: buildings[s.id].message,
+        // When the valves turned before the morning's water, that water is clean. What the homes said, and what
+        // still stands in the pipes, is the water of the day before.
+        ...(early && water ? { chance: 0, was: chance } : { chance }),
+        shut: shut.includes(s.id), dry: none === true,
+      };
+    }),
   };
 }

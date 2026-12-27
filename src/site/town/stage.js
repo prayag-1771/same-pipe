@@ -6,13 +6,15 @@ import { shuffledPanes } from "../panes.js";
 import { Viewer, arc, ease, radians, rounded } from "../viewer.js";
 import { BLOCK, clouds, dig, ground, house, neighbourhood, painted, streetLamps, table, tankValve, tower, trees, valves } from "./model.js";
 import { PAINT, coatOf } from "./paint.js";
-import { METRES, TRENCH, halfway, layTown, measure, route, streetDirt } from "./plan.js";
+import { METRES, TRENCH, halfway, layTown, leaking, measure, pipeBetween, route, shutValves, streetDirt } from "./plan.js";
 import { Plates, freeSpace, wholeAngle } from "./plates.js";
 import { PIPE_Y, tubes, waterMaterial } from "./water.js";
 
 const FAR_BEHIND = -8;
 /** Farther than any water comes. */
 const NEVER = 1e6;
+/** What a pipe holds when no water has come yet: nothing, or a backup pipe that waits. */
+const EMPTY = -1, WAITS = -2;
 /** Half the width of the pit at the leak. */
 const PIT = 1.8;
 /** How high up its wall a building's tank valve sits. */
@@ -44,17 +46,16 @@ export class Stage extends Viewer {
   // ---- what to show -----------------------------------------------------------------------
 
   /**
-   * view: {day, me, town, words: {leak, here, tank, maybe(percent), circle}, buildings: [{id, name, board,
-   * x, y, homes, kind, dirty, clean, chance, level}], feeders, place, drain, circle}.
+   * `view` comes from modelView() in view.js.
    */
   show(view) {
-    const shape = JSON.stringify([view.buildings.map((b) => [b.id, b.x, b.y, b.homes, b.kind, b.board]).sort(), Object.entries(view.feeders).map(([id, f]) => [id, f.from]).sort()]);
+    const shape = JSON.stringify([view.buildings.map((b) => [b.id, b.x, b.y, b.homes, b.kind, b.board]).sort(), Object.entries(view.feeders).map(([id, f]) => [id, f.from]).sort(), [view.closed, view.links].map((list) => list.map((p) => [p.from, p.to]))]);
     const first = !this.shape;
     if (shape !== this.shape) {
       this.build(view);
       this.shape = shape;
     }
-    const story = JSON.stringify([view.day, view.place, view.buildings.map((b) => [b.id, b.dirty, b.clean, b.shut])]);
+    const story = JSON.stringify([view.day, view.place, view.closed, view.buildings.map((b) => [b.id, b.dirty, b.clean, b.shut, b.dry, b.was])]);
     const newDay = view.day !== this.view?.day;
     this.view = view;
     if (story !== this.story) {
@@ -65,6 +66,10 @@ export class Stage extends Viewer {
         this.open();
       } else if (newDay) {
         this.run();
+        // Another day can have its leak elsewhere.
+        if (this.looking === "leak") {
+          this.look("leak");
+        }
       }
     }
     this.showCircle(view.circle);
@@ -82,7 +87,7 @@ export class Stage extends Viewer {
     this.town = new THREE.Group();
     this.scene.add(this.town);
     const sites = view.buildings.map((b) => ({ ...b, colour: coatOf(b.id) }));
-    const plan = layTown(sites, view.feeders);
+    const plan = layTown(sites, view.feeders, view);
     this.plan = plan;
     this.houses = new Map();
     const coat = painted();
@@ -91,7 +96,7 @@ export class Stage extends Viewer {
     const { tank } = plan;
     const ways = [
       { points: [{ x: tank.x, z: tank.z }, tank.joint], start: -3, half: 0.6 },
-      ...plan.pipes.map((p) => ({ points: p.points, start: p.start, half: TRENCH, street: true })),
+      ...[...plan.pipes, ...plan.still].map((p) => ({ points: p.points, start: p.start, half: TRENCH, street: true })),
       ...plan.houses.map((h) => ({ points: [h.joint, front(h)], start: this.come[h.id] ?? 0, half: 0.5 })),
     ];
     this.earth = ground(plan, ways);
@@ -109,6 +114,10 @@ export class Stage extends Viewer {
       this.houses.set(h.id, { ...h, ...made, valve, front: front(h), panes: [], shown: [], flash: -1 });
     }
     this.town.add(valves([tank.joint, ...plan.houses.map((h) => h.joint)], PIPE_Y), table(plan));
+    const shut = shutValves(plan);
+    if (shut.length) {
+      this.town.add(valves(shut, PIPE_Y, { colour: PAINT.alarm, size: 1.7 }));
+    }
     this.clouds = clouds(plan);
     this.town.add(this.clouds.group);
     this.pipes = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial());
@@ -141,30 +150,38 @@ export class Stage extends Viewer {
     const street = streetDirt(view);
     const down = (points) => points.map((p) => flat(p, PIPE_Y));
     const { tank } = plan;
-    const bad = place.kind === "pipe" ? plan.pipes.find((p) => p.id === place.before) : null;
+    const bad = leaking(plan, view);
     const runs = [{
       points: rounded([new THREE.Vector3(tank.x, this.tower.mouth, tank.z), flat(tank, PIPE_Y), flat(tank.joint, PIPE_Y)], 0.8), start: -8, dirt: () => 0, radius: 0.27,
     }];
     for (const p of plan.pipes) {
       const [a, b] = [p.from === "main" ? 0 : street(p.from), street(p.id)];
-      runs.push({ points: down(p.points), start: p.start, radius: 0.37, dirt: p === bad ? (t) => a + (b - a) * smooth(0.49, 0.6, t) : (t) => a + (b - a) * t });
+      const { dry, was = EMPTY } = site[p.id];
+      const waited = view.round?.from === p.from && view.round.to === p.id;
+      runs.push({ points: down(p.points), start: p.shut || dry ? NEVER : p.start, radius: 0.37, was: () => (waited ? WAITS : was), dirt: p === bad ? (t) => a + (b - a) * smooth(0.49, 0.6, t) : (t) => a + (b - a) * t });
+    }
+    for (const p of plan.still) {
+      runs.push({ points: down(p.points), start: NEVER, radius: 0.37, was: () => (p.shut ? EMPTY : WAITS), dirt: () => 0 });
     }
     for (const h of this.houses.values()) {
       const top = h.top + 0.9;
       const inlet = new THREE.Vector3(h.x + h.riser, top, h.z - 0.1);
-      const { shut } = site[h.id];
+      const { shut, dry, was = 0 } = site[h.id];
+      // Until it is washed, the tank keeps the dirty water of the day before.
+      const old = was >= 0.5;
       const up = rounded([flat(h.joint, PIPE_Y), flat(h.front, PIPE_Y), flat(h.front, top), inlet, inlet.clone().setY(top - 0.16)], 0.16);
       const at = up.findIndex((p) => p.y >= VALVE);
-      const start = this.come[h.id] ?? 0;
+      const start = dry ? NEVER : this.come[h.id] ?? 0;
       const far = up.slice(1, at + 1).reduce((sum, p, i) => sum + p.distanceTo(up[i]), 0);
       // Behind a closed valve the pipe stays as it is: the morning's water never gets there.
-      runs.push({ points: up.slice(0, at + 1), start, radius: 0.095, dirt: () => street(h.id) },
+      runs.push({ points: up.slice(0, at + 1), start, radius: 0.095, was: () => (old ? was : EMPTY), dirt: () => street(h.id) },
         { points: up.slice(at), start: shut ? NEVER : start + far, radius: 0.095, dirt: () => (shut ? 0 : street(h.id)) });
       this.turnValve(h, shut);
       h.shut = shut;
-      h.fills = shut ? "clean" : inTank(h.id) || street(h.id) >= 0.5 ? "dirty" : "drum";
+      h.old = old;
+      h.fills = old ? "dirty" : shut ? "clean" : inTank(h.id) || street(h.id) >= 0.5 ? "dirty" : "drum";
       h.panes = shuffledPanes(site[h.id], view.day);
-      h.drum.material.color.set(inTank(h.id) ? PAINT.dirty : shut ? PAINT.clean : PAINT.drum);
+      h.drum.material.color.set(inTank(h.id) || old ? PAINT.dirty : shut ? PAINT.clean : PAINT.drum);
       gsap.killTweensOf(h.lid.position);
       gsap.killTweensOf(h.lid.rotation);
       h.lid.position.set(inTank(h.id) ? 0.5 : 0, inTank(h.id) ? 0.42 : 0.7, 0);
@@ -453,6 +470,10 @@ export class Stage extends Viewer {
     }
     spots.tank = { x: this.plan.tank.x, y: this.tower.top, z: this.plan.tank.z };
     spots.ring = ring && { x: ring.x, y: 0.4, z: ring.z + ring.radius };
+    const { round, closed } = this.view;
+    const middle = (p) => p && { ...halfway(p.points), y: 0.6 };
+    spots.round = round && middle(pipeBetween(this.plan, round));
+    spots.cut = middle(closed.map((p) => pipeBetween(this.plan, p)).find((p) => p && p !== leaking(this.plan, this.view)));
     this.plates.write(this.view, spots, maybe?.chance);
   }
 
@@ -513,7 +534,7 @@ export class Stage extends Viewer {
     for (const h of this.houses.values()) {
       const come = this.water.front - (this.come[h.id] ?? 0) - 2.6;
       // The tank turns brown when dirty water runs into it. Behind a closed valve it stays clean.
-      const tank = h.fills === "dirty" && come <= h.top * 0.75 && !(this.view.place.kind === "tank") ? "drum" : h.fills;
+      const tank = h.fills === "dirty" && !h.old && come <= h.top * 0.75 && !(this.view.place.kind === "tank") ? "drum" : h.fills;
       if (tank !== h.tankShown) {
         h.tankShown = tank;
         h.drum.material.color.set(PAINT[tank]);
