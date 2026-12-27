@@ -34,8 +34,9 @@ export function valveFor(id, plan, { message, case: state } = {}) {
 /** Whole minutes until the dirty water is here, at `now` in minutes of the day. Never below 0. */
 export const minutesLeft = (arrival, now) => Math.max(0, Math.ceil(arrival - now));
 
-/** The message for the person who looks after the tank. `at(id)` gives a building's {en, hi} name. */
-export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language = "en" }) {
+/** The message for the person who looks after the tank. `at(id)` gives a building's {en, hi} name.
+ *  `coming` is the time today's water is expected while it is still on its way to the building. */
+export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language = "en", coming = null }) {
   const hi = language === "hi";
   if (!valve) {
     return "";
@@ -45,7 +46,8 @@ export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language =
       ? "हमारे घरों ने पानी फिर से साफ़ बताया है। पहले सड़क वाले नल से थोड़ा पानी बहने दें, फिर टंकी का वाल्व खोलें।"
       : "Our homes say the water is clean again. Let the street tap run for a while first, then open the tank's valve.";
   }
-  const { arrives, after } = valve;
+  const { after } = valve;
+  const arrives = coming ?? valve.arrives;
   const at = nameOf(valve.first);
   const when = valve.first === me
     ? { en: `Dirty water gets into the street pipe just before us and is here at ${arrives}.`, hi: `गंदा पानी हमारे ठीक पहले सड़क की पाइप में मिलता है और ${arrives} बजे यहाँ पहुँचता है।` }
@@ -54,7 +56,9 @@ export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language =
     ? { en: "Some of it may already be in our tank. Have the tank emptied and washed before you open the valve again.", hi: "कुछ गंदा पानी टंकी में आ चुका हो सकता है। वाल्व दोबारा खोलने से पहले टंकी खाली करके धुलवाएँ।" }
     : { en: "Our tank still has yesterday's water. Use it sparingly, and ask the water office for a tanker.", hi: "टंकी में कल का पानी है। उसे बचाकर इस्तेमाल करें और जल विभाग से टैंकर मँगवाएँ।" };
   return [
-    hi ? `कल सुबह ${arrives} से पहले हमारी टंकी का वाल्व बंद कर दें।` : `Close the valve of our water tank before ${arrives} tomorrow.`,
+    coming
+      ? hi ? "हमारी टंकी का वाल्व अभी बंद कर दें। आज का पानी रास्ते में है।" : "Close the valve of our water tank now. Today's water is on its way."
+      : hi ? `कल सुबह ${arrives} से पहले हमारी टंकी का वाल्व बंद कर दें।` : `Close the valve of our water tank before ${arrives} tomorrow.`,
     when[language], tank[language],
     hi ? "जब तक यह पेज वाल्व खोलने को न कहे, इसे हर सुबह बंद रखें।" : "Keep it closed every morning until this page says to open it.",
   ].join("\n");

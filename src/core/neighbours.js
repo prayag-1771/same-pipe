@@ -7,6 +7,7 @@ export const PATIENCE_MS = 6000;
 
 const text = (value, most) => (typeof value === "string" ? value.replace(/\p{C}/gu, " ").trim().slice(0, most) : "");
 const whole = (value, most) => (Number.isInteger(value) && value >= 0 ? Math.min(value, most) : 0);
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const metres = (value) => (Number.isFinite(value) && Math.abs(value) < 100000 ? value : null);
 
 /** An http(s) address, resolved against the file that named it, or null. */
@@ -27,7 +28,7 @@ export function checkedSite(raw, address) {
   const id = text(raw.id, 40);
   const x = metres(raw.x);
   const y = metres(raw.y);
-  if (!/^[a-z][a-z0-9-]*$/.test(id) || x === null || y === null || !/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.arrives || "")) {
+  if (!/^[a-z][a-z0-9-]*$/.test(id) || x === null || y === null || !CLOCK.test(raw.arrives || "")) {
     return null;
   }
   const homes = whole(raw.homes, 5000);
@@ -37,6 +38,7 @@ export function checkedSite(raw, address) {
       day: whole(d?.day, 31), dirty, clean: Math.min(whole(d?.clean, homes), homes - dirty),
       pipeTap: ["dirty", "clean"].includes(d?.pipeTap) ? d.pipeTap : undefined,
       chlorine: ["none", "ok"].includes(d?.chlorine) ? d.chlorine : undefined,
+      came: CLOCK.test(d?.came || "") ? d.came : undefined,
       ill: ["none", "some", "3 or more"].includes(d?.ill) ? d.ill : "none",
       colours: (Array.isArray(d?.colours) ? d.colours : []).filter((c) => ["yellow", "brown", "black"].includes(c)),
       smell: d?.smell === true,

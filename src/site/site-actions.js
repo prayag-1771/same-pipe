@@ -9,7 +9,7 @@ const DAY = { type: "integer", minimum: 1, maximum: 5, description: "Replay day 
 export function registerActions(actions) {
   actions.register({
     name: "get_water_status",
-    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives, what happened near it, such as digging, drains or tanks, any repair claim, whether the tank's valve must be closed and by when, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
+    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives and whether today's water has come or is on its way, what happened near it, such as digging, drains or tanks, any repair claim, whether the tank's valve must be closed and by when, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
     effect: "read",
     inputSchema: { type: "object", additionalProperties: false, properties: { day: DAY } },
     execute: (args) => App.page.waterStatus(args.day),
@@ -37,6 +37,19 @@ export function registerActions(actions) {
       },
     },
     execute: (args) => App.page.reportMyTap(args),
+  });
+  actions.register({
+    name: "water_has_come",
+    description: "Note that water has come into this building on the day shown, only when the visitor says it has come. Returns whether that is late, and when the next buildings on the pipe can expect it.",
+    effect: "write",
+    inputSchema: {
+      type: "object", additionalProperties: false,
+      properties: { at: { type: "string", description: "When it came, as HH:MM, only if the visitor said a time." } },
+    },
+    execute: async (args) => {
+      await App.page.ready;
+      return App.page.waterHasCome(args.at || undefined);
+    },
   });
   actions.register({
     name: "add_notice",

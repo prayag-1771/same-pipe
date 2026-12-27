@@ -20,6 +20,9 @@ export function waterFile(building, address) {
     if (building.chlorine?.[day]) {
       facts.chlorine = building.chlorine[day];
     }
+    if (building.came?.[day]) {
+      facts.came = building.came[day];
+    }
     const claim = building.claims?.find((c) => c.day === day);
     if (claim) {
       facts.repairClaim = claim.text;

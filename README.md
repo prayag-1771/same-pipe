@@ -29,13 +29,23 @@ One report is enough to start all this. When somebody presses the brown glass, t
 
 **And if the water still looks clear?** Sewage uses up the chlorine in pipe water before anyone sees it. A resident can lay a chlorine strip beside its own colour chart and take one photo of both. The page reads the strip against the chart in the same picture, so the light and the brand matter little, and the result counts as evidence like a tap. On day 2 of the replay, a strip without chlorine at Lakeview Towers turns "boil it" into "do not drink", a day earlier.
 
+### "The water has come"
+
+Where water runs for an hour a day, everyone waits for it. So a building's page has a button for whoever sees it first: "Water has come".
+
+- **The next buildings know it is on its way.** Ashirwad Apartments reads "Water is on its way, here at about 06:21. It came to Saraswati School at 06:04." If the whole supply is late, every time moves with it.
+- **If the water is dirty, the caretaker's message says to close the valve now**, minutes before it arrives.
+- **The pipe map gets better every day.** The map is worked out from arrival times, and people remember those badly. The presses put them right, even when the supply is late on some days or somebody presses at a wrong time.
+
+This gives people a reason to open the page on ordinary days, so it is already in use on the day the water turns brown.
+
 ## What is on a building's page
 
 The [front page](https://same-pipe.vercel.app) is a map: find a building, see what its website says on each day, play the case, or break a pipe yourself. Below it are the method and the evidence. Its own assistant answers questions about them, and can ask any of the eight buildings' assistants for you. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
 
 | Part | What it is for |
 |---|---|
-| Today | Whether to drink the water, and why, and by when to close the tank valve. The message for the caretaker is written |
+| Today | Whether to drink the water, and why, and by when to close the tank valve. Whether today's water has come or is on its way. The message for the caretaker is written |
 | How is your tap today? | Press the glass that looks like your water, say it in your own words, or check a chlorine strip by photo. Then see what the page does by itself |
 | What our homes say | How many said dirty, clean, or nothing yet, and a WhatsApp link to ask the rest |
 | Message for our homes | The warning, ready to send, share or play aloud |
@@ -61,7 +71,7 @@ Each building has its own site at its own address, its own agent network and its
 
 | Agent | Job | What it can use |
 |---|---|---|
-| Desk | Talks to residents, answers other buildings | water facts, tap report, notices, day replay |
+| Desk | Talks to residents, answers other buildings | water facts, tap report, "the water has come", notices, day replay |
 | Pipe tracer | Finds where the contamination enters | the pipe calculation, up to four neighbouring sites' agents |
 | Message keeper | Writes warnings, the caretaker's message and letters | message writer, sending (always asks the visitor first) |
 
@@ -147,9 +157,18 @@ And what does asking the neighbours' assistants add? In 400 invented towns of 24
 | 2 homes a building answer | 3% | 19% | 81% |
 | 4 homes, water times up to a few minutes off | 8% | 31% | 76% |
 
+And the daily presses? In 1,000 invented towns of 12 buildings, each building first gave its water time from memory. How often was the right place found?
+
+| Times from memory are off by about | Before any press | After 3 days | After a week |
+|---|---|---|---|
+| 5 minutes | 78% | 86% | 91% |
+| 10 minutes | 71% | | 90% |
+
+There, 6 buildings in 10 press on a day, up to 4 minutes late, 1 press in 20 is far off, and on 3 days in 10 the whole supply is late.
+
 The strip reading was tried on 4,000 drawn photos with yellow light, shade and camera noise. Water with almost no chlorine was read right in 94%, the page asked for another photo in 6%, and it was wrong in 0.3%. Water with enough chlorine was read right in 99.9%. No real strips have been tried yet.
 
-Run them yourself with `npm run sim`, `npm run sim:asking` and `npm run sim:strip`. These are simulated towns, and how often digging causes a leak or gets noted is a guess, written at the top of the file. It has not been tried on a real pipe.
+Run them yourself with `npm run sim`, `npm run sim:asking`, `npm run sim:presses` and `npm run sim:strip`. These are simulated towns, and how often digging causes a leak or gets noted is a guess, written at the top of the file. It has not been tried on a real pipe.
 
 ## Run it
 
@@ -196,7 +215,7 @@ The second is the challenge's own conformance check. The front page (port 8100) 
 
 ## Where things are
 
-- `src/core/` the pipe calculation, the tank valves, the chlorine strip, reading answers, case rules, messages, the blind test
+- `src/core/` the pipe calculation, the times water comes, the tank valves, the chlorine strip, reading answers, case rules, messages, the blind test
 - `src/site/` the front page (`front.html`, `front.js`), a building's page (`index.html`, `app.js`), what their assistants may do (`front-actions.js`, `site-actions.js`), the agent networks (`network.mjs`) and the recorded run (`run.json`)
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
@@ -208,6 +227,7 @@ The second is the challenge's own conformance check. The front page (port 8100) 
 - The town, buildings and answers are invented. The order of events follows the contaminated water outbreak in Indore in December 2025.
 - It points to where to look. Only a lab test can say water is safe.
 - On the very first morning somebody has to report at once for the next buildings to close in time. From the second day the pipe is known, and the message goes out the evening before.
+- "The water has come" is as good as the people who press it. When nobody does, the page shows the usual time and says so.
 - A closed valve means no fresh water, so the letter asks the department for a tanker, and only buildings that are told not to drink are asked to close.
 - A strip shows chlorine, not germs, and the reading has only been tried on drawn photos.
 - It needs buildings on the same pipe to take part, and a few honest answers from each.

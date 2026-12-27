@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readAnswer } from "../src/core/answers.js";
+import { usualMinutes, waterToday, withUsualTimes } from "../src/core/arrival.js";
 import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.js";
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
@@ -9,6 +10,7 @@ import { colourAt, readStrip } from "../src/core/strip.js";
 import { dirtyBelow, trials } from "../src/core/trial.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../src/core/valve.js";
 import { stripPhoto } from "../src/site/strip-photo.js";
+import { tryPresses } from "./sim_presses.mjs";
 import { trySome } from "./sim_strip.mjs";
 import { FEEDS } from "../src/town/town.mjs";
 import { checkedNotes, nearBy } from "../src/core/notes.js";
@@ -359,4 +361,66 @@ test("the blind test finds most breaks from the homes' answers alone", () => {
     assert.ok(ours.told > 0.9 && ours.forNothing < 0.1, `${broken}: told ${ours.told}, for nothing ${ours.forNothing}`);
     assert.ok(circle.forNothing >= ours.forNothing, `${broken}: the circle alarmed ${circle.forNothing}`);
   }
+});
+
+/** Water at one building on one day of the replay. */
+const waterAt = (id, day, sites = TOWN_SITES) => {
+  const town = withUsualTimes(sites, day);
+  return waterToday({ sites: town, day, id, feeders: follow(town, day).trace.feeders });
+};
+/** The town with other presses on one day: {id: "06:08"}, or undefined for a building nobody pressed in. */
+const pressedOn = (day, came) => TOWN_SITES.map((s) => ({ ...s, days: s.days.map((d) => (d.day === day ? { ...d, came: came[s.id] } : d)) }));
+
+test("water on its way: a building sees the last building on its own pipe that pressed", () => {
+  const gulmohar = waterAt("gulmohar", 3);
+  assert.equal(gulmohar.state, "coming");
+  assert.deepEqual(gulmohar.seen, { id: "vidyalaya", came: "06:04" }, "not Palm Grove, which is on another pipe");
+  assert.equal(gulmohar.about, "06:08");
+  assert.deepEqual(gulmohar.next.map((n) => `${n.id} ${n.about}`), ["lakeview 06:12", "saikrupa 06:16", "ashirwad 06:21"]);
+  assert.deepEqual(waterAt("greenpark", 3).seen, { id: "palm", came: "06:06" });
+});
+
+test("when the whole supply is late, every building that waits gets the later time", () => {
+  const late = waterAt("gulmohar", 4, pressedOn(4, { shanti: "06:09", vidyalaya: "06:14" }));
+  assert.deepEqual([late.state, late.about, late.late], ["coming", "06:17", 9]);
+  assert.deepEqual([waterAt("gulmohar", 4).state, waterAt("gulmohar", 4).late], ["here", 9]);
+});
+
+test("nobody pressed: the page says the usual time and does not guess", () => {
+  assert.deepEqual(waterAt("gulmohar", 3, pressedOn(3, {})), { state: "waiting", usual: "06:08", about: "06:08", late: 0, seen: null, next: waterAt("gulmohar", 3).next });
+  assert.equal(waterAt("gulmohar", 3, pressedOn(3, { ashirwad: "06:22" })).state, "after");
+});
+
+test("presses leave the replay's times as they are, and one wrong press or a late day moves nothing", () => {
+  for (const day of [1, 2, 3, 4, 5]) {
+    assert.deepEqual(withUsualTimes(TOWN_SITES, day).map((s) => s.arrives), TOWN_SITES.map((s) => s.arrives), `day ${day}`);
+  }
+  const wrong = pressedOn(5, { shanti: "06:00", palm: "06:06", gulmohar: "09:40", lakeview: "06:12", saikrupa: "06:16" });
+  assert.equal(usualMinutes(wrong, 5).gulmohar, 368);
+});
+
+test("a time stated wrongly from memory is put right by a few days of presses", () => {
+  const wrong = TOWN_SITES.map((s) => (s.id === "gulmohar" ? { ...s, arrives: "05:55" } : s));
+  assert.equal(wrong.find((s) => s.id === "gulmohar").arrives, "05:55");
+  assert.equal(withUsualTimes(wrong, 5).find((s) => s.id === "gulmohar").arrives, "06:08");
+});
+
+test("in invented towns a week of presses finds the leak more often than times from memory", () => {
+  const { stated, pressed } = tryPresses({ towns: 120 });
+  assert.ok(pressed.place > stated.place + 0.08, `${pressed.place} against ${stated.place}`);
+  assert.ok(pressed.off < stated.off / 2);
+});
+
+test("a press from another site is kept only when it is a time of day", () => {
+  const file = structuredClone(FILES["https://palm.example/water.json"]);
+  file.days[0].came = "<b>06:00</b>";
+  file.days[1].came = "25:00";
+  const days = checkedSite(file, "https://palm.example/water.json").days;
+  assert.deepEqual([days[0].came, days[1].came, days[2].came], [undefined, undefined, "06:06"]);
+});
+
+test("the caretaker is told to close the valve now while today's water is still on its way", () => {
+  const nameOf = (id) => ({ en: id, hi: id });
+  const valve = { act: "close", arrives: "06:21", after: 13, first: "gulmohar" };
+  assert.match(caretakerMessage(valve, { me: "ashirwad", nameOf, coming: "06:25" }), /^Close the valve of our water tank now\. Today's water is on its way\.\n.*here at 06:25/);
 });

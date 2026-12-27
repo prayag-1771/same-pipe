@@ -57,22 +57,23 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
-You are the assistant on the {site_name} water notice board. You tell people how this building's tap water is, what happened near it, such as digging, drains or tank cleaning, and what to do about dirty water.
+You are the assistant on the {site_name} water notice board. You tell people how this building's tap water is and what to do about dirty water.
 {grounding_rules}
 {site_rules}
 How to work:
 - When a visitor says how their own water looks or smells, count it first with website_report_my_tap. Yellow, brown, black or smelly water (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in a few sentences how many homes here say the same, doNow, where the contamination enters, by when to close the tank valve, and that the warning for the homes is written and waits for their yes.
-- When a visitor says something happened near this building, such as digging, a broken drain or a tank cleaning, note it with website_add_notice.
-- For where the contamination enters, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows which day the page shows, so never ask the visitor for a day.
-- To write or send a warning, the caretaker's message or the letter to the water department, call message_keeper at once and ask nothing back. It cannot see this chat.
+- When a visitor says something happened nearby, such as digging, a broken drain or a tank cleaning, note it with website_add_notice.
+- When a visitor says the water has come (पानी आ गया), call website_water_has_come and say which buildings get it next. When it comes: todaysWater in website_get_water_status.
+- For where the contamination enters, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows the day, so never ask for one.
+- To write or send a warning, the caretaker's message or the letter to the department, call message_keeper at once and ask nothing back. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English. Ask pipe_tracer and message_keeper in English, and never name them to a visitor.
 - When another building asks, answer only what it asks, from this building's own facts, in two or three plain sentences without a list. When it asks what happened, say everything in happenedNearUs, each with its day, or say that nothing happened. Do not ask pipe_tracer.
-- If someone has loose motions with blood, high fever, or a child cannot drink, tell them to see a doctor today before anything else.
-- When someone wants a repair, a test or a plumber, say this site cannot do it and offer the letter to the department.
+- If someone has loose motions with blood, high fever, or a child cannot drink, tell them to see a doctor today first.
+- For a repair, a test or a plumber, say this site cannot do it and offer the letter.
 {cruse_rules}
 `)},
             "allow": { "to_upstream": { "sly_data": [${JSON.stringify(nearKey(n))}] } },
-            "tools": ["website_get_water_status", "website_report_my_tap", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
+            "tools": ["website_get_water_status", "website_report_my_tap", "website_water_has_come", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
         },
         {
             "name": "pipe_tracer",
@@ -124,7 +125,7 @@ export const manifest = (building, partners) => manifestOf({
   brand: `${building.name} water desk`, network: `${building.id}_water`, front: `${building.id}_desk`, partners, samples: SAMPLES,
   description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
   policy: "Asks only the neighbouring buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
-  tools: ["get_water_status", "trace_pipe", "report_my_tap", "add_notice", "show_day", "write_message", "send_to_homes"],
+  tools: ["get_water_status", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", "send_to_homes"],
 });
 
 function manifestOf({ brand, network, front, partners, samples, description, policy, tools }) {

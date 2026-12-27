@@ -5,7 +5,7 @@ export function ownFacts(site, day) {
     building: site.name, kind: site.kind, day, homes: site.homes, homesDirty: d.dirty || 0, homesClean: d.clean || 0,
     homesSilent: Math.max(0, site.homes - (d.dirty || 0) - (d.clean || 0)), homesWithIllness: d.ill || "none",
     colours: d.colours || [], smell: d.smell === true, streetPipeTap: d.pipeTap || "not checked",
-    chlorineStrip: { none: "almost no chlorine", ok: "chlorine is there" }[d.chlorine] ?? "not tested", waterArrives: site.arrives,
+    chlorineStrip: { none: "almost no chlorine", ok: "chlorine is there" }[d.chlorine] ?? "not tested", waterArrives: site.arrives, waterCameThisDay: d.came || "nobody here pressed that it came",
     repairClaim: d.repairClaim || "none",
     happenedNearUs: (site.notes ?? []).filter((note) => note.day <= day).map((note) => `Day ${note.day}: ${note.text}`),
     page: site.page,

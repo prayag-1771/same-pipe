@@ -87,6 +87,12 @@
         <div class="buttons"><button type="button" id="valve-turn" class="button solid"></button><a id="valve-tell" class="button" target="_blank" rel="noopener" data-t="tellCaretaker">Tell the caretaker</a></div>
         <details><summary data-t="caretakerTitle">Message for the caretaker</summary><pre id="caretaker-text"></pre></details>
       </div>
+      <div class="water-today" id="water">
+        <div><h3 id="water-title" tabindex="-1" role="status"></h3><p id="water-why"></p><p id="water-next" hidden></p></div>
+        <div class="buttons"><button type="button" id="water-come" class="button" data-t="waterCome">Water has come</button><a id="water-tell" class="button" target="_blank" rel="noopener" data-t="waterTell" hidden>Tell the next buildings</a></div>
+        <div class="water-mine" id="water-mine" hidden><label for="water-at" data-t="waterAt">It came at</label><input type="time" id="water-at"><button type="button" id="water-undo" class="plain" data-t="waterUndo">It has not come</button></div>
+        <p class="fine" id="water-fine" data-t="waterFine" hidden>In this replay your press stays in your browser.</p>
+      </div>
       <div class="advice-foot">
         <p id="case-line" role="status"></p>
         <a id="why" class="button" href="#assistant" data-t="why">Ask the neighbours' assistants why</a>
@@ -185,7 +191,7 @@
       </table>
       <details>
         <summary data-t="how">How the pipe is worked out</summary>
-        <p data-t="howText">Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.</p>
+        <p data-t="howText">Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. Every press of “Water has come” makes these times better. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.</p>
       </details>
     </section>
     <section id="near" class="card near" aria-labelledby="near-title" data-behind>

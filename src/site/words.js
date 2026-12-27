@@ -18,6 +18,12 @@ export const WORDS = {
     valveOpen: "We can open the tank valve again", valveOpenWhy: "Our homes say the water is clean. Let the street tap run for a while first.", valveOpened: "The valve is open",
     tellCaretaker: "Tell the caretaker", caretakerTitle: "Message for the caretaker", reachesIn: (m) => `Dirty water reaches us in ${m} min`, reachesNow: "Dirty water runs into our tank", reachesShut: "Dirty water stopped at our valve",
 
+    waterCome: "Water has come", waterUndo: "It has not come", waterAt: "It came at", waterTell: "Tell the next buildings", waterFine: "In this replay your press stays in your browser.",
+    water: { here: (t) => `The water came at ${t} today`, coming: (t) => `Water is on its way, here at about ${t}`, after: () => "The water should be here already", waiting: (t) => `Water usually comes at ${t}` },
+    waterCameTo: (at, t) => `It came to ${at} at ${t}.`, waterAllLate: (m) => `That is ${Math.abs(m)} ${Math.abs(m) === 1 ? "minute" : "minutes"} ${m > 0 ? "later" : "earlier"} than usual.`, waterLate: (m) => (m ? `${Math.abs(m)} ${Math.abs(m) === 1 ? "minute" : "minutes"} ${m > 0 ? "later" : "earlier"} than usual.` : "Right on time."), waterDirty: "This water is dirty. Close the tank valve if it is still open.",
+    waterFirst: "Nobody on the pipe has pressed today. If you see it first, press the button, and the buildings after us know it is on its way.", waterThere: (at, t) => `${at} ${t}`, waterNext: (list) => `On its way to: ${list}.`, cameToday: (t) => `It came at ${t} on this day.`,
+    waterShare: (name, t, list) => `${name}: the water came here at ${t}. Expect it at about: ${list}.`, waterShareDirty: "Homes on this pipe say the water is dirty. Close your tank's valve before it comes.",
+
     actedTitle: "What this page did by itself", actRead: "Read the warning and send it", actCounted: (d, n) => `Counted your answer: ${d} of our ${n} homes ${d === 1 ? "says" : "say"} dirty`, actStrip: () => "Counted your strip: almost no chlorine",
     actAsking: () => "Asking the other buildings' websites…", actAsked: (n) => `Asked ${n} other buildings' websites`, actFew: (n) => `Too few answers to say where it enters. ${n} more dirty ${n === 1 ? "tap" : "taps"} would settle it`,
     actFound: (at, sure) => `Found where it enters: just before ${at}, ${sure}% sure`, actTank: (at, sure) => `Found the cause: ${at}'s own tank, ${sure}% sure`, actClean: () => "It is not on our pipe, as far as the answers show",
@@ -44,7 +50,7 @@ export const WORDS = {
     thTime: "Water arrives", thBuilding: "Building", thHomes: "Homes say", thChance: "Chance it is dirty", ours: "this building", noChance: "not known", rare: "under 1%",
     homesSaid: (d, c) => (d + c ? [d && `${d} dirty`, c && `${c} clean`].filter(Boolean).join(", ") : "nothing yet"),
     how: "How the pipe is worked out", lgWindow: "Each window is one home:", lgClean: "clean", lgDirty: "dirty", lgQuiet: "no answer", lgStrong: "told not to drink", lgCareful: "told to boil",
-    howText: "Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.",
+    howText: "Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. Every press of “Water has come” makes these times better. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.",
     arrivesAt: (t) => `Water arrives ${t}`, here: "you are here", leakMark: (p) => `Enters here${p ? `, ${p}%` : ""}`, maybeMark: (p) => `or here, ${p}%`, circleMark: "250 m radius", tankMark: "Overhead tank", shutMark: "valve closed",
 
     askTitle: (name) => `Ask ${name}`, askIntro: "It counts your tap, asks the neighbouring buildings' assistants what happened near them, and writes the warning or the letter. हिन्दी में भी पूछ सकते हैं।",
@@ -85,6 +91,12 @@ export const WORDS = {
     valveOpen: "अब टंकी का वाल्व खोल सकते हैं", valveOpenWhy: "हमारे घरों ने पानी साफ़ बताया है। पहले सड़क वाले नल से थोड़ा पानी बहने दें।", valveOpened: "वाल्व खुला है",
     tellCaretaker: "चौकीदार को बताएँ", caretakerTitle: "चौकीदार के लिए संदेश", reachesIn: (m) => `गंदा पानी ${m} मिनट में हम तक पहुँचेगा`, reachesNow: "गंदा पानी हमारी टंकी में जा रहा है", reachesShut: "गंदा पानी हमारे वाल्व पर रुक गया",
 
+    waterCome: "पानी आ गया", waterUndo: "पानी नहीं आया", waterAt: "पानी आया", waterTell: "आगे की इमारतों को बताएँ", waterFine: "इस रीप्ले में यह आपके ब्राउज़र में ही रहता है।",
+    water: { here: (t) => `आज पानी ${t} बजे आया`, coming: (t) => `पानी रास्ते में है, यहाँ लगभग ${t} बजे`, after: () => "पानी अब तक आ जाना चाहिए था", waiting: (t) => `पानी अक्सर ${t} बजे आता है` },
+    waterCameTo: (at, t) => `${at} में ${t} बजे आ चुका है।`, waterAllLate: (m) => `यह रोज़ से ${Math.abs(m)} मिनट ${m > 0 ? "देर से" : "पहले"} है।`, waterLate: (m) => (m ? `रोज़ से ${Math.abs(m)} मिनट ${m > 0 ? "देर से" : "पहले"}।` : "ठीक समय पर।"), waterDirty: "यह पानी गंदा है। टंकी का वाल्व खुला हो तो बंद करें।",
+    waterFirst: "आज इस पाइप पर अभी किसी ने नहीं बताया। पानी दिखे तो बटन दबाएँ, ताकि आगे की इमारतों को पता चले कि पानी आ रहा है।", waterThere: (at, t) => `${at} ${t}`, waterNext: (list) => `आगे पहुँचेगा: ${list}।`, cameToday: (t) => `इस दिन ${t} बजे आया।`,
+    waterShare: (name, t, list) => `${name}: यहाँ पानी ${t} बजे आ गया। लगभग इस समय पहुँचेगा: ${list}।`, waterShareDirty: "इस पाइप पर घरों ने पानी गंदा बताया है। पानी आने से पहले अपनी टंकी का वाल्व बंद कर दें।",
+
     actedTitle: "इस पेज ने ख़ुद क्या किया", actRead: "चेतावनी पढ़ें और भेजें", actCounted: (d, n) => `आपका जवाब गिना: हमारे ${n} घरों में से ${d} ने पानी गंदा बताया`, actStrip: () => "आपकी स्ट्रिप गिनी: क्लोरीन लगभग नहीं",
     actAsking: () => "बाकी इमारतों की वेबसाइटों से पूछ रहे हैं…", actAsked: (n) => `${n} और इमारतों की वेबसाइटों से पूछा`, actFew: (n) => `कहाँ मिल रही है, यह बताने के लिए जवाब कम हैं। ${n} और गंदे नल से पता चल जाएगा`,
     actFound: (at, sure) => `गंदगी की जगह मिली: ${at} से ठीक पहले, ${sure}% पक्का`, actTank: (at, sure) => `कारण मिला: ${at} की अपनी टंकी, ${sure}% पक्का`, actClean: () => "जवाबों के अनुसार गंदगी हमारी पाइप पर नहीं है",
@@ -111,7 +123,7 @@ export const WORDS = {
     thTime: "पानी का समय", thBuilding: "इमारत", thHomes: "घर बताते हैं", thChance: "गंदे होने की संभावना", ours: "यह इमारत", noChance: "पता नहीं", rare: "1% से कम",
     homesSaid: (d, c) => (d + c ? [d && `${d} गंदा`, c && `${c} साफ़`].filter(Boolean).join(", ") : "अभी कुछ नहीं"),
     how: "पाइप का पता कैसे लगाया जाता है", lgWindow: "हर खिड़की एक घर है:", lgClean: "साफ़", lgDirty: "गंदा", lgQuiet: "जवाब नहीं", lgStrong: "पीने से मना किया", lgCareful: "उबालने को कहा",
-    howText: "टंकी के पास की इमारतों में पानी पहले आता है। हर इमारत की साइट अपने पानी का समय बताती है, जिससे अंदाज़ा होता है कि पानी किससे होकर किस तक जाता है। साइट 240 संभावित नक्शे जाँचती है और जो जवाबों से सबसे ज़्यादा मेल खाएँ उन पर भरोसा करती है। यह ग़लत भी हो सकती है, इसलिए यह बताती है कि कितनी पक्की है। पानी की जाँच फिर भी ज़रूरी है।",
+    howText: "टंकी के पास की इमारतों में पानी पहले आता है। हर इमारत की साइट अपने पानी का समय बताती है, जिससे अंदाज़ा होता है कि पानी किससे होकर किस तक जाता है। “पानी आ गया” का हर बटन इस समय को और सही करता है। साइट 240 संभावित नक्शे जाँचती है और जो जवाबों से सबसे ज़्यादा मेल खाएँ उन पर भरोसा करती है। यह ग़लत भी हो सकती है, इसलिए यह बताती है कि कितनी पक्की है। पानी की जाँच फिर भी ज़रूरी है।",
     arrivesAt: (t) => `पानी का समय ${t}`, here: "आप यहाँ हैं", leakMark: (p) => `गंदगी यहाँ मिलती है${p ? `, ${p}%` : ""}`, maybeMark: (p) => `या यहाँ, ${p}%`, circleMark: "250 मीटर का घेरा", tankMark: "पानी की टंकी", shutMark: "वाल्व बंद",
 
     askTitle: (name) => `${name} से पूछें`, askIntro: "यह आपके नल का जवाब गिनता है, पड़ोसी इमारतों के सहायकों से पूछता है कि उनके पास क्या हुआ, और चेतावनी या पत्र लिखता है।",
