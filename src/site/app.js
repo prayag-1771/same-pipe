@@ -611,13 +611,14 @@ export class App {
       this.sites = [checkedSite(me, OWN?.address ?? HERE)];
       this.written = checkedNotes(own.notes);
     }
+    const [english, hindi] = document.querySelectorAll(".nameplate span");
     if (OWN) {
       // The page was made for any building. Its name comes from the link.
       document.title = document.title.replace(/^.*?:/, `${this.me.name}:`);
-      const [en, hi] = document.querySelectorAll(".nameplate span");
-      [en.textContent, hi.textContent] = [this.me.name, this.me.nameHi];
+      [english.textContent, hindi.textContent] = [this.me.name, this.me.nameHi || this.me.name];
     }
-    document.querySelector(".nameplate").classList.toggle("same", this.me.name === this.me.nameHi);
+    // Without a Hindi name both are the same, and one is enough.
+    document.querySelector(".nameplate").classList.toggle("same", english.textContent === hindi.textContent);
     for (const [kept, empty] of Object.entries(KEPT)) {
       try {
         this[kept] = JSON.parse(localStorage.getItem(this.memoryKey(kept))) || { ...empty };
@@ -816,7 +817,7 @@ export class App {
     const claim = this.published(this.me).repairClaim;
     const state = { open: w.caseOpen, reopened: w.caseReopened, asking: w.caseAsking, closed: w.caseClosed }[mine.case];
     $("case-line").textContent = [claim && w.claimed(claim), state].filter(Boolean).join(" ");
-    $("why").hidden = ["none", "alone"].includes(place.kind) || kind === "closed" || !this.canChat;
+    $("why").hidden = ["none", "alone"].includes(place.kind) || kind === "closed" || !this.canChat || this.sites.length < 2;
   }
 
   /** Our tank's valve: when to close it, that it is closed, or that it can be opened again. */
