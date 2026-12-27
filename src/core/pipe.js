@@ -17,7 +17,7 @@ const FEEDER_SPREAD = 45;
 /** The cost of being fed straight from the main instead of by a neighbour, in metres. */
 const MAIN_COST = 320;
 /** A building's homes share one tank, so many answers from it count as at most this many. */
-const MOST_HOMES_COUNTED = 6;
+export const MOST_HOMES_COUNTED = 6;
 /** How likely, before any answers, is a dirty tank or a false alarm, against one leak. */
 const TANK_PRIOR = 0.25;
 const NO_LEAK_PRIOR = 1;
