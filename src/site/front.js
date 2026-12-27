@@ -54,8 +54,8 @@ function view() {
   if (panel === "place") {
     more.marks = [{ key: now.place, kind: "building", text: w.net.at.get(now.place).name, on: { place: now.place } }];
   } else if (panel === "pipe") {
-    more.bands = [strip(now.pipe, w.LINE.way, 1), ...(now.first && now.first !== now.pipe ? [strip(now.first, w.LINE.found, 1)] : [])];
-    more.street = now.under ? { pipe: now.pipe, wet: 0 } : null;
+    more.bands = now.under ? [] : [strip(now.pipe, w.LINE.way, 1), ...(now.first && now.first !== now.pipe ? [strip(now.first, w.LINE.found, 1)] : [])];
+    more.street = now.under ? { pipe: now.pipe, wet: 0, whole: true } : null;
     more.marks = now.under ? [{ key: "water", kind: "tag", text: "Drinking water", on: { water: now.pipe, share: 0.3 } }, { key: "sewer", kind: "tag", text: "Sewer", on: { sewer: now.pipe, share: 0.68 } }] : [];
   } else if (panel === "causes") {
     const list = now.mark ? w.net.pipes.filter(CAUSE[now.mark].has).map((p) => [p, 0.95]) : riskiest(16).map(({ pipe, times }) => [pipe, Math.min(1, 0.25 + times / 9)]);
@@ -89,15 +89,18 @@ function draw({ where = null, fresh = 0 } = {}) {
   }
 }
 
-/** Put one panel into the box at the side. */
-function open(id) {
+/** Put one panel into the box at the side. `about` is what the bar on top of it says. */
+function open(id, about = "") {
   now.panel = id;
   panels.forEach((p) => p.classList.toggle("on", p.id === id));
   const box = $(id).parentElement;
   box.scrollTop = 0;
   const inCase = id === "run";
   page.classList.toggle("in-story", id !== "start");
-  $("step-at").textContent = inCase ? `Step ${now.at + 1} of ${now.frames.length}` : "";
+  $("step-at").textContent = inCase ? `Step ${now.at + 1} of ${now.frames.length}` : about;
+  if (id !== "place") {
+    $("building").value = "";
+  }
   $("step-back").hidden = $("step-next").hidden = !inCase;
   document.querySelectorAll("[data-resume]").forEach((b) => { b.hidden = !now.frames.length; });
   if (!inCase) {
@@ -262,18 +265,17 @@ function openPlace(id) {
   const from = w.supply(w.net, valves()).fed.get(id);
   now.place = id;
   $("building").value = id;
-  $("place-kind").textContent = `${KINDS[p.kind]}, ${AREAS[p.area]}`;
   $("place-name").textContent = p.name;
   writeRows($("place-rows"), [
     ["Homes", w.whole(p.homes)], ...(frame() ? [["Its homes say", SAYS[frame().view.homes.get(id).state]]] : []),
-    ["Water comes from", from ? `${names().place(from.tank)}, ${w.whole(from.metres)} m of pipe` : "nowhere now"], ["Pressure on a normal day", `${w.one(normal().at.get(id))} m`], ["If its pipe is closed", ifClosed(id)],
+    ["Water comes from", from ? `${names().place(from.tank)}, ${w.whole(from.metres)} m` : "nowhere now"], ["Pressure, normal day", `${w.one(normal().at.get(id))} m`], ["If its pipe is closed", ifClosed(id)],
   ]);
   const site = document.querySelector(`#sites a[data-building="${id}"]`);
   $("place-site").hidden = !site;
   if (site) {
     $("place-site").href = site.href;
   }
-  open("place");
+  open("place", `${KINDS[p.kind]}, ${AREAS[p.area]}`);
   draw({ where: `place:${id}` });
 }
 
@@ -283,12 +285,11 @@ function openPipe(id) {
   const spare = w.net.isLink.has(id);
   const { places } = w.pieceOf(w.net, id);
   Object.assign(now, { pipe: id, under: false });
-  $("pipe-kind").textContent = spare ? "Backup pipe, closed on a normal day" : "Water pipe in the street";
   $("pipe-name").textContent = names().pipe(id);
   const behind = spare ? 0 : w.cutOff(w.net, id).groups.reduce((n, g) => n + g.homes, 0) + places.reduce((n, at) => n + w.net.at.get(at).homes, 0);
   writeRows($("pipe-rows"), [
     ["Length and width", `${w.whole(p.metres)} m, ${p.mm} mm`], ["Made of", `${p.made ?? "ductile iron"}, laid in ${p.year}`], ["Distance to the sewer", `${w.one(p.gap)} m`],
-    ...(spare ? [] : [["Pressure at night", `${w.one(normal().pipes.get(id).night)} m`]]), ["Pressure it can take", `${w.one(w.net.takes.get(id))} m`],
+    spare ? ["Pressure it can take", `${w.one(w.net.takes.get(id))} m`] : ["Pressure at night", `${w.one(normal().pipes.get(id).night)} m, takes ${w.one(w.net.takes.get(id))}`],
     ...(spare ? [] : [["Homes behind it", w.whole(behind)], ["Valves", places.length ? "one is missing" : "at both ends"]]),
   ]);
   $("pipe-causes").replaceChildren(...w.causesOf(p, goingOn()).map((c) => make("li", { textContent: CAUSE[c].tag(p) })));
@@ -299,7 +300,7 @@ function openPipe(id) {
   $("pipe-first").hidden = !now.first;
   $("pipe-first").textContent = both ? `Breaks together with ${names().pipe(now.first)}` : "Now press a second pipe on the map.";
   $("pipe-under").setAttribute("aria-pressed", "false");
-  open("pipe");
+  open("pipe", spare ? "Backup pipe, closed on a normal day" : "Water pipe in the street");
   draw({ where: `pipe:${id}` });
 }
 
@@ -313,7 +314,7 @@ function riskiest(most) {
 
 function openCauses() {
   now.frames = [];
-  open("causes");
+  open("causes", "Causes");
   $("rain").checked = now.rain;
   $("hours").checked = now.hours;
   document.querySelector("#causes .marks").replaceChildren(...["old", "close", "dug", "joined"].map((key) => {
@@ -344,7 +345,7 @@ function openPlan(built = now.built) {
   const can = today + sum(done, (p) => p.gaps);
   const metres = sum(done, (p) => p.metres);
   const price = Number($("price").value);
-  open("plan");
+  open("plan", "For the water department");
   $("built").value = built;
   $("built-now").textContent = built;
   $("plan-says").textContent = can === pipes.length ? `Any one of the ${pipes.length} pipes can be closed` : `${can} of ${pipes.length} pipes can be closed without dry homes`;

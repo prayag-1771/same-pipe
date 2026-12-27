@@ -58,18 +58,16 @@
           </div>
         </section>
         <section class="panel" id="place">
-          <p class="where" id="place-kind"></p>
           <h2 id="place-name"></h2>
           <dl id="place-rows"></dl>
           <div class="act"><button type="button" class="button solid" id="place-break">Break the pipe before it</button><a class="button" id="place-site" hidden>Open its website</a><button type="button" class="button" data-resume hidden>Back to the case</button></div>
         </section>
         <section class="panel" id="pipe">
-          <p class="where" id="pipe-kind"></p>
           <h2 id="pipe-name"></h2>
           <dl id="pipe-rows"></dl>
           <ul class="tags" id="pipe-causes"></ul>
           <p class="state" id="pipe-first" data-level="careful" hidden></p>
-          <div class="act"><button type="button" class="button solid" id="pipe-break">Break this pipe</button><button type="button" class="button" id="pipe-both">Break it together with a second one</button><button type="button" class="button" id="pipe-under" aria-pressed="false">Look under the street</button><button type="button" class="button" data-resume hidden>Back to the case</button></div>
+          <div class="act"><button type="button" class="button solid" id="pipe-break">Break this pipe</button><button type="button" class="button half" id="pipe-both">Break two pipes</button><button type="button" class="button half" id="pipe-under" aria-pressed="false">Look underground</button><button type="button" class="button" data-resume hidden>Back to the case</button></div>
         </section>
         <section class="panel" id="causes">
           <h2>What makes a pipe leak</h2>
@@ -92,7 +90,7 @@
           <input type="range" id="built" min="0" max="{{better}}" value="0">
           <p class="state" id="plan-says"></p>
           <dl id="plan-rows"></dl>
-          <div class="price"><label for="price">Price of one metre, laid (₹)</label><input type="number" id="price" min="0" step="100" inputmode="numeric" placeholder="your city's price"></div>
+          <div class="price"><label for="price">Price of one metre, laid</label><input type="number" id="price" min="0" step="100" inputmode="numeric" placeholder="₹"></div>
           <ol class="new-pipes" id="new-pipes"></ol>
           <p class="fine">In the order to build them: most homes helped for the money first. Each was tried with real pressure. A thin pipe is suggested only where it is enough.</p>
         </section>

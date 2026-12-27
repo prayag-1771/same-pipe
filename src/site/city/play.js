@@ -6,7 +6,7 @@ import { causesOf } from "../../core/causes.js";
 import { FASTEST, LEAST_PRESSURE, THIS_YEAR } from "../../core/pressure.js";
 import { flowIn } from "./flow.js";
 
-export const LINE = { found: 0xcf3a2b, way: 0x1f7a5c, refused: 0x7a5a3c, share: 0x2f7fb0, plan: 0x0f8a8a, risk: 0xb8621b };
+export const LINE = { found: 0xcf3a2b, way: 0x1f7a5c, refused: 0x7a5a3c, share: 0x2f7fb0, plan: 0x0f8a8a, risk: 0xcf3a2b };
 /** The words over the table of each kind of frame. */
 const HEAD = { found: "Chance that sewage gets in here", tap: "Street taps", ways: "Backup pipes tried", closed: "Homes that got dirty water" };
 
@@ -95,6 +95,13 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
     const [x, y] = ["x", "y"].map((k) => sum(ids, (id) => net.at.get(id)[k]) / ids.length);
     return ids.reduce((a, b) => (Math.hypot(net.at.get(b).x - x, net.at.get(b).y - y) < Math.hypot(net.at.get(a).x - x, net.at.get(a).y - y) ? b : a));
   };
+  /** These places without the few that lie far from the others, for a picture that goes near. */
+  const together = (ids) => {
+    const middle = (k) => ids.map((id) => net.at.get(id)[k]).sort((a, b) => a - b)[ids.length >> 1];
+    const [x, y] = [middle("x"), middle("y")];
+    const near = ids.filter((id) => Math.hypot(net.at.get(id).x - x, net.at.get(id).y - y) < 330);
+    return near.length >= ids.length * 0.6 ? near : ids;
+  };
   const flows = new Map();
   const flowOf = (state, leaks) => {
     const key = JSON.stringify([state.shut, state.open, leaks]);
@@ -166,7 +173,7 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
         rows: [["Buildings with dirty water", whole(dirty.length)], ...(step.truth.dry.size ? [["Buildings without water", whole(step.truth.dry.size)]] : [])],
         asks: dirty.slice(0, 7).flatMap((id) => net.beside.get(id).map((p) => [id, p.a === id ? p.b : p.a])).filter(([, to]) => !net.isTank.has(to)).slice(0, 14),
         // Later mornings are about the streets that were dirty the day before, so the picture goes near.
-        look: before?.length && !step.repaired ? `round:${[...new Set([...before, ...dirty])].join(",")}` : "whole",
+        look: before?.length && !step.repaired ? `round:${together([...new Set([...before, ...dirty])]).join(",")}` : "whole",
         view: { marks },
       });
       before = dirty;
@@ -302,6 +309,6 @@ export const calmView = (net) => ({ flow: flowIn(net, { shut: [], open: [] }, []
 
 /** The new pipes, for the map: dotted, with their length. `list` is city.better or the first few of it. */
 export const plannedPipes = (list) => ({
-  bands: list.map((p) => ({ key: `n ${p.id}`, look: "dots", colour: LINE.plan, wide: 1.3, y: 0.2, nodes: [p.a, p.b] })),
-  marks: list.map((p) => ({ key: `n ${p.id}`, kind: "good", text: `${whole(p.metres)} m`, on: { between: [p.a, p.b] } })),
+  bands: list.map((p) => ({ key: `n ${p.id}`, look: "dots", colour: LINE.plan, wide: 2.1, y: 0.2, nodes: [p.a, p.b] })),
+  marks: list.map((p) => ({ key: `n ${p.id}`, kind: "size", text: `${whole(p.metres)} m`, on: { between: [p.a, p.b] } })),
 });

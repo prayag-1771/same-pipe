@@ -148,7 +148,7 @@ export class CityStage extends Viewer {
   /**
    * view: {flow: flowIn(), homes: Map(place -> {state, share}), red: [{pipe, at}] the valves that were closed, open: [backup pipes in use],
    * bands: [{key, look, colour, strong, wide, y, and a line for lineOf()}], marks: [{key, kind, text, level, on: a spot for spotOn()}],
-   * rain: 0 to 1, off: whether the supply is off, street: {pipe, wet, suck} | null, trucks: [places]}.
+   * rain: 0 to 1, off: whether the supply is off, street: {pipe, wet, suck, whole} | null (`whole` shows a pipe without a crack), trucks: [places]}.
    */
   show(view) {
     const first = !this.view;
@@ -300,7 +300,7 @@ export class CityStage extends Viewer {
         continue;
       }
       const { shape, long } = band(lineOf(this.plan, b), b.wide ?? 1.5, b.y ?? 0.16);
-      const mesh = new THREE.Mesh(shape, bandMaterial({ look: b.look, colour: b.colour, strong: b.strong }));
+      const mesh = new THREE.Mesh(shape, bandMaterial(b));
       mesh.renderOrder = 2;
       this.over.add(mesh);
       this.bands.set(b.key, mesh);
@@ -314,10 +314,11 @@ export class CityStage extends Viewer {
 
   /** Open the street wide where sewage gets in, to look at both pipes. */
   setStreet(street) {
-    if (street?.pipe === this.opened) {
+    const key = street && `${street.pipe} ${Boolean(street.whole)}`;
+    if (key === this.opened) {
       return;
     }
-    this.opened = street?.pipe;
+    this.opened = key;
     this.stepAside(street ? along(this.pipe.get(street.pipe).from, this.pipe.get(street.pipe).to) : null);
     this.below.traverse((n) => { n.geometry?.dispose(); });
     this.below.clear();
@@ -372,7 +373,7 @@ export class CityStage extends Viewer {
     // Drops drawn into the crack while the water pipe is empty.
     this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0x5b3c17, roughness: 0.35 }), 26);
     this.drops.frustumCulled = false;
-    this.below.add(broken, this.mud, this.drops);
+    this.below.add(...(street.whole ? [] : [broken]), this.mud, this.drops);
     if (this.still) {
       this.water.pit = 1;
     } else {
@@ -492,7 +493,9 @@ export class CityStage extends Viewer {
     if (kind === "round") {
       const spots = what.split(",").map((id) => plan.node.get(id) ?? this.pipe.get(id)?.from).filter(Boolean);
       const ends = what.split(",").map((id) => this.pipe.get(id)?.to).filter(Boolean);
-      return { points: box([...spots, ...ends], 5.5), yaw: -8, pitch: 52 };
+      const all = [...spots, ...ends];
+      const span = Math.max(...["x", "z"].map((axis) => Math.max(...all.map((p) => p[axis])) - Math.min(...all.map((p) => p[axis]))));
+      return { points: box(all, 5 + span * 0.09), yaw: -8, pitch: 52 }; // Labels need more room at the edges when it is far away.
     }
     if (kind === "above") {
       return { points: this.hull, yaw: 0, pitch: 72 };

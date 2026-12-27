@@ -73,13 +73,13 @@ export function band(points, wide, y) {
 /** What a band looks like: an outlined strip, arrows that move along it, dashes, or dots. */
 export const LOOKS = { strip: 0, arrows: 1, dashes: 2, dots: 3 };
 
-export function bandMaterial({ look, colour, strong = 1 }) {
+export function bandMaterial({ look, colour, strong = 1, wide = 1.5 }) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 }, uLook: { value: LOOKS[look] }, uColour: { value: new THREE.Color(colour) }, uStrong: { value: strong }, uShown: { value: 1e6 } },
+    uniforms: { uTime: { value: 0 }, uLook: { value: LOOKS[look] }, uColour: { value: new THREE.Color(colour) }, uStrong: { value: strong }, uWide: { value: wide }, uShown: { value: 1e6 } },
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uLook; uniform vec3 uColour; uniform float uStrong; uniform float uShown; varying vec2 vUv;
+      uniform float uTime; uniform float uLook; uniform vec3 uColour; uniform float uStrong; uniform float uWide; uniform float uShown; varying vec2 vUv;
       void main() {
         if (vUv.x > uShown) discard;
         float y = abs(vUv.y - 0.5) * 2.0; float a; vec3 colour = uColour;
@@ -90,7 +90,7 @@ export function bandMaterial({ look, colour, strong = 1 }) {
           a = max(0.40, arrow); colour = mix(uColour, vec3(1.0), arrow * 0.86);
         }
         else if (uLook < 2.5) { float s = fract(vUv.x / 1.5); a = smoothstep(0.0, 0.05, s) * smoothstep(0.62, 0.57, s) * smoothstep(1.0, 0.9, y); }
-        else { a = smoothstep(0.42, 0.34, length(vec2(fract(vUv.x / 1.15) - 0.5, y * 0.42))); }
+        else { a = smoothstep(0.42, 0.34, length(vec2(fract(vUv.x / (uWide * 0.9)) - 0.5, y * 0.42))); }
         gl_FragColor = vec4(colour, a * uStrong);
         #include <colorspace_fragment>
       }`,
@@ -119,10 +119,12 @@ export function rainfall({ edge }, drops = 2600) {
         // Near the ground the same drops fall in a smaller field, around what the camera looks at.
         float size = uSpot.z; float high = 26.0 * size * (1.0 - fract(aAt.y + uTime * mix(1.9, 1.25, size)));
         vec4 seen = modelViewMatrix * vec4(uSpot.x + aAt.x * size + high * 0.16, high, uSpot.y + aAt.z * size, 1.0);
-        seen.xy += vec2(position.x + position.y * 0.16, position.y) * mix(0.42, 1.0, size);
+        // From far away the lines are drawn wider and longer, or nobody would see them.
+        float tall = position.y * mix(0.42, 1.9, size);
+        seen.xy += vec2(position.x * mix(0.42, 5.0, size) + tall * 0.16, tall);
         vAlong = uv.y; gl_Position = projectionMatrix * seen;
       }`,
-    fragmentShader: "uniform float uStrong; varying float vAlong; void main() { gl_FragColor = vec4(0.80, 0.89, 0.94, uStrong * 0.55 * vAlong * (1.0 - vAlong) * 4.0); }",
+    fragmentShader: "uniform float uStrong; uniform vec3 uSpot; varying float vAlong; void main() { gl_FragColor = vec4(mix(vec3(0.80, 0.89, 0.94), vec3(0.45, 0.60, 0.70), uSpot.z), uStrong * 0.55 * vAlong * (1.0 - vAlong) * 4.0); }",
   }));
   mesh.frustumCulled = false;
   mesh.visible = false;
