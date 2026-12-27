@@ -1,9 +1,9 @@
 /* The page with the big city: what front.css does not have. Loaded after it. */
-.city .chips .dirty::before { background: var(--dirty); } .city .chips .dry::before { background: #4b565b; } .city .chips .clean::before { background: var(--clean); } .city .chips b { margin-left: 0; font-variant-numeric: tabular-nums; }
+.city .chips .dirty::before { background: var(--dirty); } .city .chips .dry::before { background: #4b565b; } .city .chips .clean::before { background: var(--clean); } .city .chips b { margin-left: 0; font-variant-numeric: tabular-nums; } .city .chips i { font-style: normal; } .city .chips li { gap: 7px; }
 .city .legend { left: var(--in); bottom: 86px; display: flex; padding: 5px 13px; border-radius: 8px; background: rgba(245, 249, 244, .88); color: var(--ink); font-size: 13.5px; } .legend .dry::before { background: #a5afb2; } .legend .spare::before { background: #6f9f88; height: 6px; width: 16px; border-radius: 3px; } .legend .sewer::before { background: #5b4526; height: 6px; width: 16px; border-radius: 3px; } .city .legend .clean::before, .city .legend .dirty::before, .city .legend .dry::before { height: 6px; width: 16px; border-radius: 3px; }
 .view { display: flex; gap: 2px; margin-left: 4px; padding-left: 6px; border-left: 1px solid var(--line); } .view button { min-width: 44px; padding: 6px 12px; } .view [data-zoom] { font-size: 21px; line-height: 1; font-weight: 500; }
 #days:empty { display: none; }
-@media (min-width: 1000px) and (max-width: 1290px) { .city .town-window { top: 168px; } }
+@media (min-width: 1000px) { .city .town-window { top: 148px; } } @media (min-width: 1000px) and (max-width: 1290px) { .city .town-window { top: 168px; } }
 
 /* labels on the model */
 .plate-label.note { padding: 3px 9px; background: rgba(245, 249, 244, .88); box-shadow: 0 1px 4px rgba(35, 43, 36, .22); color: var(--ink); font-size: 12.5px; } .plate-label.tag { background: #22333b; color: #fff; } .plate-label.tag::after { background: #22333b; }
@@ -36,9 +36,9 @@
 @media (min-width: 1000px) and (max-height: 820px) { .panel dl div { padding: 7px 0; } .steps :is(th, td) { padding: 7px 0; } .steps.ways tr { padding: 6px 0; } .panel .act { grid-template-columns: none; } }
 @media (min-width: 1000px) and (max-width: 1290px) { .city #days button { padding-inline: 9px; } }
 @media (max-width: 999px) {
-  .city .legend { display: none; } .city .plate-label.note { display: none; } .view { margin-left: auto; } .view #view-whole { display: none; } .view button { min-width: 40px; padding: 6px; }
+  .city .legend { display: none; } .city .plate-label.note { display: none; } .view { margin-left: auto; } .view #view-whole, .in-story .view { display: none; } .view button { min-width: 40px; padding: 6px; } .days:has(#days:empty) .play span { display: inline; }
   .site-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .facts-list a { white-space: normal; } #days { overflow-x: auto; }
 }
-@media (max-width: 620px) { .site-list { grid-template-columns: minmax(0, 1fr); } .city .chips li { font-size: 12.5px; padding: 0 7px; } .alone .compare.many td[style] { width: auto; } }
+@media (max-width: 620px) { .site-list { grid-template-columns: minmax(0, 1fr); } .city .chips i { display: none; } .alone .compare.many td[style] { width: auto; } }
 /* the city as a flat drawing */
 .city-drawing { cursor: grab; touch-action: pan-y; } .city-drawing .arrows { animation: run-on 1.2s linear infinite; } @keyframes run-on { to { stroke-dashoffset: -2.5; } }

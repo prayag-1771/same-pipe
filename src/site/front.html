@@ -33,7 +33,7 @@
         <label class="visually-hidden" for="building">Find a building</label>
         <select id="building"><option value="">Find a building</option>{{options}}</select>
       </header>
-      <ul class="chips" aria-label="Homes now"><li class="dirty">Dirty water, <b id="n-dirty">0</b> homes</li><li class="dry">No water, <b id="n-dry">0</b></li><li class="clean">No complaint, <b id="n-clean">{{homes}}</b></li></ul>
+      <ul class="chips" aria-label="Homes now"><li class="dirty"><span>Dirty<i> water</i></span> <b id="n-dirty">0</b><i> homes</i></li><li class="dry">No water <b id="n-dry">0</b></li><li class="clean">No complaint <b id="n-clean">{{homes}}</b></li></ul>
       <div class="panels box">
         <div class="story-bar"><p id="step-at"></p><button type="button" id="step-back">Back</button><button type="button" id="step-next">Next</button><button type="button" id="step-close">Close</button></div>
         <section class="panel on" id="start">

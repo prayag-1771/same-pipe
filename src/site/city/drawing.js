@@ -104,7 +104,7 @@ export class CityDrawing {
       box.setAttribute("fill", FILL[view.homes?.get(id)?.state ?? "wait"]);
     }
     this.bands.replaceChildren(...(view.bands ?? []).map((b) => {
-      const more = { strip: { "stroke-opacity": 0.45 * (b.strong ?? 1), "stroke-width": b.wide ?? 1.5 }, arrows: { "stroke-width": 1.1, "stroke-dasharray": "1.6 .9" }, dashes: { "stroke-width": 0.8, "stroke-dasharray": "1 1.1", "stroke-linecap": "butt" }, dots: { "stroke-width": 0.8, "stroke-dasharray": "0 1.4", "stroke-opacity": b.strong ?? 1 } }[b.look];
+      const more = { strip: { "stroke-opacity": 0.45 * (b.strong ?? 1), "stroke-width": b.wide ?? 1.5 }, arrows: { "stroke-width": 1.1, "stroke-dasharray": "1.6 .9", "stroke-linecap": "butt" }, dashes: { "stroke-width": 0.8, "stroke-dasharray": "1 1.1", "stroke-linecap": "butt" }, dots: { "stroke-width": 0.8, "stroke-dasharray": "0 1.4", "stroke-opacity": b.strong ?? 1 } }[b.look];
       return round(lineOf(this.plan, b), { stroke: css(b.colour), class: b.look, ...more });
     }));
     this.valves.replaceChildren(...(view.red ?? []).map((v) => spotOn(this.plan, { valve: v.pipe, at: v.at })).filter(Boolean).map((at) => draw("circle", { cx: at.x, cy: at.z, r: 0.75, fill: ALARM, stroke: "#fff", "stroke-width": 0.25 })));
