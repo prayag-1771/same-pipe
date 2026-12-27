@@ -40,16 +40,31 @@ export const DIG = 16;
 /**
  * Where on a pipe to test. Each test is made in the middle of what is left: if the water there is
  * already dirty, the leak lies before that spot, otherwise after it, so every test halves the stretch.
- * `dirtyAt(metres)` is what the test shows. Returns {tests: [{at, dirty, from, to}], from, to}.
+ * `results` says for each test made so far whether it was dirty.
+ * Returns {tests: [{at, dirty, from, to}], from, to, next}: `next` is the spot for the next test, or null when
+ * what is left can be dug up.
  */
-export function halve(metres, dirtyAt) {
+export function narrowed(metres, results) {
   let [from, to] = [0, metres];
   const tests = [];
-  while (to - from > DIG) {
+  for (const dirty of results) {
+    if (to - from <= DIG) {
+      break;
+    }
     const at = (from + to) / 2;
-    const dirty = dirtyAt(at);
     [from, to] = dirty ? [from, at] : [at, to];
     tests.push({ at, dirty, from, to });
   }
-  return { tests, from, to };
+  return { tests, from, to, next: to - from > DIG ? (from + to) / 2 : null };
+}
+
+/** All tests until the rest can be dug up. `dirtyAt(metres)` is what a test shows. Returns {tests, from, to}. */
+export function halve(metres, dirtyAt) {
+  const results = [];
+  let now = narrowed(metres, results);
+  while (now.next !== null) {
+    results.push(dirtyAt(now.next));
+    now = narrowed(metres, results);
+  }
+  return { tests: now.tests, from: now.from, to: now.to };
 }

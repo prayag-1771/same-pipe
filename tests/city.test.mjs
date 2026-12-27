@@ -3,12 +3,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { costOf, cutOff, faults, gapsIn, missingValves, newPipeFor, pieceOf, pressures, ready, supply, waysFor, withLinks } from "../src/core/backup.js";
+import { costOf, cutOff, faults, gapsIn, missingValves, newPipeFor, pieceOf, pressures, ready, supply, waysFor, withLinks, withValves } from "../src/core/backup.js";
 import { causesOf, risk } from "../src/core/causes.js";
 import { SURE, heard, suspects, worstPiece } from "../src/core/isolate.js";
 import { LEAST_PRESSURE, THIS_YEAR, flowsIn, resistance } from "../src/core/pressure.js";
 import { rescue } from "../src/core/rescue.js";
 import { GIVES, JUST_ENOUGH, halve, shareWater } from "../src/core/share.js";
+import { pipesPlan } from "../src/site/city/play.js";
 import { BUILDINGS, FEEDS } from "../src/town/town.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -158,14 +159,26 @@ test("Sai Krupa and Ashirwad have no other way today, and one short pipe would g
 });
 
 test("with the recommended new pipes any one pipe can be closed and everyone still gets water", () => {
-  const better = withLinks(net, city.better.map((p) => ({ ...p, year: THIS_YEAR, valves: [true, true] })));
+  const all = withValves(net);
+  const better = withLinks(all, city.better.map((p) => ({ ...p, year: THIS_YEAR, valves: [true, true] })));
   assert.ok(gapsIn(net).length > 10);
   assert.deepEqual(gapsIn(better).map((g) => g.pipe), []);
-  // Only a place whose own valve is missing still goes dry.
-  const missing = new Set(missingValves(net).map((v) => v.at));
-  for (const p of city.pipes) {
-    assert.ok(cutOff(better, p.id).dry.every((id) => missing.has(id)), p.id);
+  city.pipes.forEach((p) => assert.deepEqual(cutOff(better, p.id).dry, [], p.id));
+  assert.deepEqual(city.better.flatMap((p) => p.frees).sort(), gapsIn(all).map((g) => g.pipe).sort(), "every gap is closed by one of them");
+});
+
+test("the plan of new pipes and valves counts exactly the pipes that can be closed after each step", () => {
+  const { list, of } = pipesPlan(net, city.better);
+  const missing = missingValves(net).length;
+  assert.equal(list.filter((x) => x.kind === "valve").length + list.flatMap((x) => x.with ?? []).length, missing, "every missing valve is on the list once");
+  for (const built of [0, 1, 5, 13, list.length]) {
+    const done = list.slice(0, built);
+    const valves = new Set(done.flatMap((x) => (x.kind === "valve" ? [x] : x.with)).map((x) => `${x.pipe} ${x.at}`));
+    const pipes = city.pipes.map((p) => ({ ...p, valves: [p.a, p.b].map((at, i) => p.valves[i] || valves.has(`${p.id} ${at}`)) }));
+    const then = ready({ ...city, pipes, links: [...city.links, ...done.filter((x) => x.kind === "pipe").map((p) => ({ ...p, year: THIS_YEAR, valves: [true, true] }))] });
+    assert.equal(pipesPlan(net, city.better, { built }).can, city.pipes.filter((p) => !cutOff(then, p.id).dry.length).length, `after ${built} steps`);
   }
+  assert.equal(pipesPlan(net, city.better, { built: list.length }).can, of);
 });
 
 // ---- finding leaks by closing and asking again -------------------------------------------------------

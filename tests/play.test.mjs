@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ready, supply } from "../src/core/backup.js";
+import { missingValves, ready, supply } from "../src/core/backup.js";
 import { rescue } from "../src/core/rescue.js";
 import { layCity } from "../src/site/city/plan.js";
-import { CASES, calmView, framesOf, plannedPipes, wayLines } from "../src/site/city/play.js";
+import { CASES, calmView, framesOf, pipesPlan, plannedPipes, thingToBuild, wayLines } from "../src/site/city/play.js";
 import { lineOf, spotOn, walk } from "../src/site/city/spots.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../src/city/${name}.json`, import.meta.url), "utf8"));
@@ -115,8 +115,12 @@ test("The calm city and the proposed pipes can be drawn too", () => {
   const calm = calmView(net);
   assert.equal(calm.flow.dirty.size, 0);
   assert.equal(calm.homes.size, supply(net, {}).fed.size);
-  const { bands, marks } = plannedPipes(city.better);
+  const { list } = pipesPlan(net, city.better);
+  const { bands, marks } = plannedPipes(list);
   assert.equal(bands.length, city.better.length);
+  assert.equal(marks.length, city.better.length + missingValves(net).length);
+  assert.equal(new Set(marks.map((m) => m.key)).size, marks.length);
+  list.forEach((x) => assert.doesNotMatch(Object.values(thingToBuild(net, x)).join(" "), /undefined|NaN/));
   bands.forEach((b) => assert.equal(lineOf(plan, b).length, 2));
   marks.forEach((m) => assert.ok(spotOn(plan, m.on)));
 });

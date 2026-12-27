@@ -9,13 +9,13 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build as bundle } from "esbuild";
-import { GUIDE, guideManifest, guideSource, manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
+import { GUIDE, deskManifest, deskSource, guideManifest, guideSource, manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
 import { WORDS } from "../src/site/words.js";
 import { notesFile, waterFile, worksFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
-import { WORKS } from "../src/town/works.mjs";
+import { LOG, WORKS } from "../src/town/works.mjs";
 import { caseParts } from "./case.mjs";
-import { frontParts } from "./front.mjs";
+import { frontParts, worksParts } from "./front.mjs";
 import { localAddress, publicAddress } from "./ports.mjs";
 
 const run = promisify(execFile);
@@ -148,11 +148,12 @@ const kitStyles = (await readFile(path.join(KIT, "templates/assistant.css"), "ut
     in the browser's cache. */
 const early = (network) => `<script>for (const file of ["agent-manifest.json", "${network}.network.json"]) { fetch(file, { credentials: "omit" }).catch(() => {}); }</script>`;
 
-/** Other buildings' networks, as one of ours names them. */
+/** Other sites' networks, as one of ours names them. */
 const partnersOf = (ids) => ids.map((id) => {
   const url = `${address(id)}${id}_water`;
-  return { id, name: BUILDINGS.find((b) => b.id === id).name, url, tool: safeName(parseExternalAgent(url, new URL(url).origin).agentName) };
+  return { id, name: [...BUILDINGS, WORKS].find((b) => b.id === id).name, url, tool: safeName(parseExternalAgent(url, new URL(url).origin).agentName) };
 });
+const [department] = partnersOf([WORKS.id]);
 
 /** The files of one agent network, checked and compiled by the kit's own script. Gives its report. */
 async function publishNetwork(out, network, source, about) {
@@ -201,7 +202,7 @@ async function buildSite(building) {
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
     writeFile(path.join(out, "favicon.svg"), ICON),
   ]);
-  return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules), manifest(building, partners));
+  return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules, { department }), manifest(building, partners, { department }));
 }
 
 /** What the page and its assistant know about the town they are in. `more` names the building. The department's
@@ -358,24 +359,48 @@ async function buildFront() {
   ]);
   await Promise.all([buildNewcomer(), buildForm()]);
   const partners = partnersOf(BUILDINGS.map((b) => b.id));
-  return publishNetwork(out, GUIDE, guideSource(partners, rulesFrom(kitTemplate, "website_read_case")), guideManifest(partners));
+  return publishNetwork(out, GUIDE, guideSource(partners, department, rulesFrom(kitTemplate, "website_read_case")), guideManifest(partners, department));
 }
 
 /** The water department's website. The buildings read its works.json, and it reads their water.json. */
 async function buildWorks() {
   const out = path.join(OUT, WORKS.id);
+  const network = `${WORKS.id}_water`;
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
+  await cp(await pageCode("src/site/works.js"), out, { recursive: true });
+  await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
+  await cp(path.join(ROOT, "src/site/works-actions.js"), path.join(out, "site-actions.js"));
+  await bundle({ entryPoints: [path.join(ROOT, "src/site/works-bridge.js")], outfile: path.join(out, "bridge/bridge-actions.js"), bundle: true, format: "esm", target: "es2022", minify: true, external: ["../town.js"], logLevel: "warning" });
+  await fonts(out);
   const city = JSON.parse(await readFile(path.join(ROOT, "src/city/city.json"), "utf8"));
-  await writeFile(path.join(out, "works.json"), `${JSON.stringify(worksFile(city, address), null, 2)}\n`);
-  return "";
+  const list = [...BUILDINGS].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((b) => ({ id: b.id, name: b.name, address: `${address(b.id)}water.json`, file: `${address(b.id)}water.json`.replace(new RegExp(RELAY.from), RELAY.to) }));
+  await Promise.all([
+    writeFile(path.join(out, "works.json"), `${JSON.stringify(worksFile(city, address), null, 2)}\n`),
+    writeFile(path.join(out, "town.js"), `// The buildings whose websites the desk reads, and the department's own log. Written by scripts/build.mjs.
+export const TOWN = ${JSON.stringify(TOWN, null, 2)};
+export const WORKS = ${JSON.stringify(WORKS, null, 2)};
+/** \`file\` is how this page reaches each building's water.json, through its own server. */
+export const BUILDINGS = ${JSON.stringify(list, null, 2)};
+export const LOG = ${JSON.stringify(LOG, null, 2)};
+`),
+    writeFile(path.join(out, "favicon.svg"), ICON),
+    writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "front.css", "city.css", "works.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
+    writeFile(path.join(out, "site.js"), await mountScript({
+      page: "works.js",
+      greeting: "This is the duty desk. Ask which pipe is closed and why, how the water comes round it, or where the crew tests next. Tell me what a test showed and I write it down. हिन्दी में भी पूछ सकते हैं।",
+    })),
+  ]);
+  await writeFile(path.join(out, "index.html"), await filled("works.html", { ...await worksParts(address), assistantFiles: `${early(network)}\n  ${await assistantFiles(out, "./works.js")}` }));
+  const partners = partnersOf(BUILDINGS.map((b) => b.id));
+  return publishNetwork(out, network, deskSource(WORKS, partners, rulesFrom(kitTemplate, "website_read_desk")), deskManifest(WORKS, partners));
 }
 
 const only = option("--only");
 const chosen = BUILDINGS.filter((b) => !only || b.id === only);
 const reports = await Promise.all([...chosen.map(buildSite), ...(only ? [] : [buildFront(), buildWorks()])]);
-const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsWith("WARNING")).map((l) => `${chosen[i]?.id ?? "front"}: ${l}`));
+const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsWith("WARNING")).map((l) => `${[...chosen.map((b) => b.id), "front", WORKS.id][i]}: ${l}`));
 if (process.argv.includes("--verbose")) {
   console.log(reports[0]);
 }
-console.log(`Built ${chosen.length} sites${only ? "" : " and the front page"} in ${path.relative(ROOT, OUT) || OUT}/. Warnings: ${warnings.length ? `\n${warnings.join("\n")}` : "none"}`);
+console.log(`Built ${chosen.length} sites${only ? "" : ", the front page and the water department"} in ${path.relative(ROOT, OUT) || OUT}/. Warnings: ${warnings.length ? `\n${warnings.join("\n")}` : "none"}`);

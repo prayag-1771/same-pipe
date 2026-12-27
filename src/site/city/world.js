@@ -8,7 +8,7 @@ export { cutOff, pieceOf, pressures, supply } from "../../core/backup.js";
 export { TOO_CLOSE, causesOf, drawLeak, risk } from "../../core/causes.js";
 export { THIS_YEAR } from "../../core/pressure.js";
 export { rescue } from "../../core/rescue.js";
-export { CASES, LINE, calmView, framesOf, many, namesIn, one, plannedPipes, whole } from "./play.js";
+export { CASES, CAUSE_TAGS, LINE, calmView, framesOf, inShort, many, namesIn, one, pipesPlan, plannedPipes, thingToBuild, whole } from "./play.js";
 export { city };
 export const net = ready(city);
 export const plan = layCity(city, drawn);

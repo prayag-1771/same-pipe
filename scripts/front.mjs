@@ -1,7 +1,9 @@
 // What the front page shows before any script runs: its choices, its numbers and the table of tests.
 import { readFile } from "node:fs/promises";
-import { CASES } from "../src/site/city/play.js";
+import { ready } from "../src/core/backup.js";
+import { CASES, pipesPlan } from "../src/site/city/play.js";
 import { BUILDINGS } from "../src/town/town.mjs";
+import { WORKS } from "../src/town/works.mjs";
 
 const read = async (name) => JSON.parse(await readFile(new URL(`../src/city/${name}.json`, import.meta.url), "utf8"));
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -16,14 +18,27 @@ const testTable = ({ cases, lines }) => `<table class="compare many"><caption>Ho
   <thead><tr><td></td><th scope="col">Only asking the homes, 3 mornings</th><th scope="col">Closing the valve and asking again</th><th scope="col">A wrong pipe closed on the way</th><th scope="col">Mornings</th></tr></thead>
   <tbody>${lines.map((l) => `<tr><th scope="row">${safe(l.name)}</th>${bar(l.asking)}${bar(l.good)}${bar(l.wrong, true)}<td class="reading">${l.days.toFixed(1)}</td></tr>`).join("")}</tbody></table>`;
 
+/** Every building of the city, for a box to find one in. */
+const options = (city) => Object.entries(AREAS).map(([id, name]) => `<optgroup label="${name}">${city.places.filter((p) => p.area === id).sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${safe(p.name)}</option>`).join("")}</optgroup>`).join("");
+
+/** Everything the water department's template leaves open. */
+export async function worksParts(address) {
+  const city = await read("city");
+  const { can, of, list } = pipesPlan(ready(city), city.better);
+  return {
+    options: options(city), name: safe(WORKS.name), count: ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][BUILDINGS.length] ?? BUILDINGS.length, closable: can, pipes: of, better: list.length,
+    front: address("front"), preview: `${address("front")}preview.jpg`, address: address(WORKS.id),
+  };
+}
+
 /** Everything the front page's template leaves open. */
 export async function frontParts(address) {
   const [city, tests] = await Promise.all([read("city"), read("tests")]);
-  const area = (id) => city.places.filter((p) => p.area === id).sort((a, b) => a.name.localeCompare(b.name));
+  const { can, of, list } = pipesPlan(ready(city), city.better);
   return {
-    options: Object.entries(AREAS).map(([id, name]) => `<optgroup label="${name}">${area(id).map((p) => `<option value="${p.id}">${safe(p.name)}</option>`).join("")}</optgroup>`).join(""),
+    options: options(city),
     cases: CASES.slice(1).map((c) => `<li><button type="button" data-case="${c.id}">${safe(c.name)}</button></li>`).join(""),
-    homes: whole(sum(city.places, (p) => p.homes)), pipes: city.pipes.length, closable: city.pipes.length - sum(city.better, (p) => p.gaps), better: city.better.length,
+    homes: whole(sum(city.places, (p) => p.homes)), pipes: of, closable: can, better: list.length,
     marks: "", tests: testTable(tests),
     sites: [...BUILDINGS].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}">${safe(b.name)}</a></li>`).join(""),
     preview: `${address("front")}preview.jpg`, address: address("front"),

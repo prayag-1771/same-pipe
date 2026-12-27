@@ -1,7 +1,7 @@
 // Turns what rescue() did into pictures with a few words: one frame for each thing that happens, with what the map
 // shows, where to look, and what the box at the side says. Every number comes from the calculation. Nothing here
 // draws, so the 3D city, the flat drawing and the tests all use the same frames.
-import { supply } from "../../core/backup.js";
+import { missingValves, supply } from "../../core/backup.js";
 import { causesOf } from "../../core/causes.js";
 import { FASTEST, LEAST_PRESSURE, THIS_YEAR } from "../../core/pressure.js";
 import { flowIn } from "./flow.js";
@@ -13,15 +13,31 @@ const HEAD = { found: "Chance that sewage gets in here", tap: "Street taps", way
 export const one = (n) => (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "");
 export const whole = (n) => Math.round(n).toLocaleString("en-IN");
 export const many = (n, word, more = `${word}s`) => `${whole(n)} ${n === 1 ? word : more}`;
-const percent = (x) => Math.min(99, Math.round(x * 100));
-const sum = (list, of) => list.reduce((n, x) => n + of(x), 0);
-const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+export const percent = (x) => Math.min(99, Math.round(x * 100));
+export const sum = (list, of) => list.reduce((n, x) => n + of(x), 0);
+export const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** What a pipe's card says about each cause of a leak (causes.js). */
+export const CAUSE_TAGS = {
+  rain: () => "Heavy rain fills the sewer", close: (p) => `Sewer only ${one(p.gap)} m away`, joined: () => "Illegal connection",
+  old: (p) => `${THIS_YEAR - p.year} years old`, dug: () => "Road dug up this year", hours: () => "Empty 22 hours a day",
+};
 
 /** Names for places, tanks and pipes. `net` is ready(city). */
 export function namesIn(net) {
   const place = (id) => net.at.get(id)?.name ?? id;
   const both = (id, join) => { const p = net.all.get(id); return `${place(p.a)} ${join} ${place(p.b)}`; };
   return { place, pipe: (id) => both(id, "to"), between: (id) => `between ${both(id, "and")}` };
+}
+
+/** What the pointer rests on, a place or a pipe, in a few words. */
+export function inShort(net, id) {
+  const p = net.at.get(id);
+  if (p) {
+    return `${p.name}, ${p.homes} homes`;
+  }
+  const { metres, mm } = net.all.get(id);
+  return `${net.isLink.has(id) ? "Backup pipe" : "Pipe"} ${namesIn(net).pipe(id)}, ${whole(metres)} m, ${mm} mm`;
 }
 
 /** Why a way round is not taken, or what speaks for it, in one short sentence. */
@@ -77,7 +93,7 @@ const night = (p, { rain }) => {
 };
 
 /** What homes said, as the map shows it: the state of the building and the part of its homes that say "dirty". One home alone does not colour a building. */
-const lookOf = ({ dirty = 0, clean = 0 } = {}) => (dirty + clean ? { state: dirty <= clean ? "clean" : dirty > 1 ? "dirty" : "wait", share: dirty / (dirty + clean) } : { state: "wait", share: 0 });
+export const lookOf = ({ dirty = 0, clean = 0 } = {}) => (dirty + clean ? { state: dirty <= clean ? "clean" : dirty > 1 ? "dirty" : "wait", share: dirty / (dirty + clean) } : { state: "wait", share: 0 });
 
 export const quietHomes = (net, state = "wait") => new Map(net.places.map((p) => [p.id, { state, share: 0 }]));
 
@@ -307,8 +323,47 @@ export const CASES = [
 /** The city on a normal day, before anything happens. */
 export const calmView = (net) => ({ flow: flowIn(net, { shut: [], open: [] }, []), homes: quietHomes(net, "clean"), red: [], open: [], bands: [], marks: [], rain: 0, off: false, street: null, trucks: [] });
 
-/** The new pipes, for the map: dotted, with their length. `list` is city.better or the first few of it. */
+/** While no price is known, a valve counts as much as this many metres of new pipe. It only sets the order. */
+const VALVE_METRES = 10;
+
+/**
+ * What to build so that any one pipe can be closed and every home still gets water: the valves that are missing and the
+ * new pipes of `better` (from city.json), the most homes helped for the money first. `price` is for one metre laid and
+ * `valve` for one valve, two on every new pipe. With `money` to spend, as much is built as it pays for, otherwise the
+ * first `built` things. Returns {built, can: pipes that can then be closed without dry homes, of, metres, valves, cost,
+ * list}. A thing on the list is {kind: "pipe", id, a, b, metres, mm, homes, frees, with, cost, soFar} or {kind: "valve", id,
+ * pipe, at, homes, frees, cost, soFar}, where `frees` are the pipes that wait for it. `with` are valves without which the new
+ * pipe brings nothing, so they are part of it.
+ */
+export function pipesPlan(net, better, { built = 0, price = 0, valve = 0, money = 0 } = {}) {
+  const metre = price || 1;
+  const one = valve || VALVE_METRES * metre;
+  const pipes = better.map(({ with: own = [], ...p }) => ({ kind: "pipe", ...p, with: own, valves: 2 + own.length })).map((p) => ({ ...p, worth: p.homes / (p.metres * metre + p.valves * one), cost: p.metres * price + p.valves * valve }));
+  const valves = missingValves(net).filter((v) => !pipes.some((p) => p.with.some((x) => x.pipe === v.pipe && x.at === v.at))).map((v) => ({ kind: "valve", id: `valve ${v.pipe} ${v.at}`, ...v, frees: [v.pipe], worth: v.homes / one, cost: valve })).sort((x, y) => y.homes - x.homes);
+  const list = [];
+  let soFar = 0;
+  while (pipes.length || valves.length) {
+    const next = (!pipes.length || valves[0]?.worth >= pipes[0].worth ? valves : pipes).shift();
+    soFar += next.cost;
+    list.push({ ...next, soFar });
+  }
+  const paid = price && money ? list.filter((x) => x.soFar <= money).length : built;
+  const [done, later] = [list.slice(0, paid), new Set(list.slice(paid).flatMap((x) => x.frees))];
+  return { built: paid, can: net.pipes.filter((p) => !later.has(p.id)).length, of: net.pipes.length, metres: sum(done, (x) => x.metres ?? 0), valves: sum(done, (x) => x.valves ?? 1), cost: done.at(-1)?.soFar ?? 0, list };
+}
+
+/** One thing on that list in words, and where to look at it. */
+export function thingToBuild(net, thing) {
+  const { place } = namesIn(net);
+  if (thing.kind === "pipe") {
+    return { title: `${place(thing.a)} to ${place(thing.b)}`, small: `New pipe, ${whole(thing.metres)} m, ${thing.mm} mm${thing.with.length ? `, with a valve at ${listed(thing.with.map((v) => place(v.at)))}` : ""}, helps ${many(thing.homes, "home")}`, look: `round:${thing.a},${thing.b}` };
+  }
+  const { a, b } = net.all.get(thing.pipe);
+  return { title: `Valve at ${place(thing.at)}`, small: `On the pipe ${a === thing.at ? `to ${place(b)}` : `from ${place(a)}`}, helps ${many(thing.homes, "home")}`, look: `pipe:${thing.pipe}` };
+}
+
+/** The list or a part of it on the map: the new pipes dotted with their length, and the new valves. */
 export const plannedPipes = (list) => ({
-  bands: list.map((p) => ({ key: `n ${p.id}`, look: "dots", colour: LINE.plan, wide: 2.1, y: 0.2, nodes: [p.a, p.b] })),
-  marks: list.map((p) => ({ key: `n ${p.id}`, kind: "size", text: `${whole(p.metres)} m`, on: { between: [p.a, p.b] } })),
+  bands: list.filter((x) => x.kind === "pipe").map((p) => ({ key: `n ${p.id}`, look: "dots", colour: LINE.plan, wide: 2.1, y: 0.2, nodes: [p.a, p.b] })),
+  marks: list.flatMap((x) => [...(x.kind === "pipe" ? [{ key: `n ${x.id}`, kind: "size", text: `${whole(x.metres)} m`, on: { between: [x.a, x.b] } }] : []), ...(x.kind === "pipe" ? x.with : [x]).map((v) => ({ key: `v ${v.pipe} ${v.at}`, kind: "size", text: "Valve", on: { valve: v.pipe, at: v.at } }))]),
 });

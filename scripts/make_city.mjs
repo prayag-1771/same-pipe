@@ -7,7 +7,7 @@
 // Usage: node scripts/make_city.mjs
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cutOff, newPipesFor, ready } from "../src/core/backup.js";
+import { cutOff, newPipesAndValves, newPipesFor, ready } from "../src/core/backup.js";
 import { drawnBy, THIS_YEAR } from "../src/core/pressure.js";
 import { seeded } from "../src/core/pipe.js";
 import { fillBlocks, layStreets, packed } from "../src/site/city/plan.js";
@@ -382,12 +382,12 @@ for (const p of [...water, ...links]) {
 }
 
 const net = ready({ tanks, places: plain, pipes: water, links });
-/** What the calculation recommends for this city: the cheapest new pipes, in the order to build them. */
-const better = newPipesFor(net, ways);
+/** What the calculation recommends for this city: the cheapest new pipes, in the order to build them, with the valves some of them need. */
+const better = newPipesAndValves(net, ways);
 const city = {
   name: "Motipura", size: SIZE, river: { wide: RIVER_WIDE, lake: LAKE, line: RIVER.map((p) => [round(p.x), round(p.y)]) }, plant: { ...PLANT, ground: ground(PLANT) },
   tanks, places: plain, streets: streets.map((s) => [s.a.id, s.b.id, ...(s.bridge ? ["bridge"] : [])]), pipes: water, links, sewers, mains,
-  better: better.pipes.map(({ id, a, b, metres, mm, homes, gaps }) => ({ id, a, b, metres, mm, homes, gaps })),
+  better: better.pipes.map(({ id, a, b, metres, mm, homes, frees, with: valves }) => ({ id, a, b, metres, mm, homes, frees, ...(valves && { with: valves }) })),
 };
 const count = (of) => Object.entries(places.reduce((all, p) => ({ ...all, [of(p)]: (all[of(p)] ?? 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join(", ");
 console.log(`${places.length} places (${count(area)}), ${places.reduce((s, p) => s + p.homes, 0)} homes, ${streets.length} streets, ${water.length} pipes of ${round(water.reduce((s, p) => s + p.metres, 0) / 1000, 1)} km, ${links.length} backup pipes, year ${THIS_YEAR}`);

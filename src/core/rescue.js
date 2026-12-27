@@ -95,7 +95,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
         steps.push({ kind: "reopen", day, pipe: id, state });
       }
     }
-    const looked = new Set();
+    const looked = new Set(Object.keys(said).filter((id) => said[id].tap)); // Somebody has been at these street taps already.
     let acted = false;
     let calm = true;
     let view = null;

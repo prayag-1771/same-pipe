@@ -5,8 +5,8 @@ import { Ledger, askInChat } from "./chat.js";
 import { caseFacts, tableFacts } from "./guide.js";
 import { nameOf as siteName, sites } from "./motipura.js";
 import { openCity } from "./city/open.js";
+import { $, make, writeRows, writeSteps } from "./parts.js";
 
-const $ = (id) => document.getElementById(id);
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const page = $("city");
 const panels = [...document.querySelectorAll(".panel")];
@@ -16,24 +16,15 @@ let stage = null;
 /** What is on screen. `frames` are the steps of the case that is open, `at` the one shown. */
 const now = { panel: "start", place: null, pipe: null, under: false, first: null, rain: false, hours: true, mark: null, built: 0, frames: [], at: 0, given: null, playing: false, timer: null };
 
-const make = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
-const writeRows = (list, rows) => list.replaceChildren(...rows.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value }))));
-
 const AREAS = { shanti: "Tank Road", tekdi: "Tekdi hill", old: "Old Bazar", east: "East side", ghat: "Ghat Road" };
 const KINDS = { flats: "Apartment building", lane: "Row of houses", school: "School", clinic: "Clinic" };
 const SAYS = { dirty: "dirty water", clean: "clean water", dry: "no water", wait: "not asked yet" };
-/** The causes of a leak: what a pipe's card says about each, and which pipes it is true for. */
+/** The causes of a leak that the map can mark, and which pipes each is true for. */
 const CAUSE = {
-  rain: { tag: () => "Heavy rain fills the sewer" },
-  close: { tag: (p) => `Sewer only ${w.one(p.gap)} m away`, name: "Sewer under 1 m away", has: (p) => p.gap < w.TOO_CLOSE },
-  joined: { tag: () => "Illegal connection", name: "Illegal connection", has: (p) => Boolean(p.joined) },
-  old: { tag: (p) => `${w.THIS_YEAR - p.year} years old`, name: "Older than 35 years", has: (p) => w.THIS_YEAR - p.year > 35 },
-  dug: { tag: () => "Road dug up this year", name: "Road dug up this year", has: (p) => Boolean(p.dug) },
-  hours: { tag: () => "Empty 22 hours a day" },
+  old: { name: "Older than 35 years", has: (p) => w.THIS_YEAR - p.year > 35 },
+  close: { name: "Sewer under 1 m away", has: (p) => p.gap < w.TOO_CLOSE },
+  dug: { name: "Road dug up this year", has: (p) => Boolean(p.dug) },
+  joined: { name: "Illegal connection", has: (p) => Boolean(p.joined) },
 };
 const goingOn = () => ({ rain: now.rain, hours: now.hours });
 const frame = () => (now.panel !== "start" && now.frames[now.at]) || null;
@@ -61,8 +52,9 @@ function view() {
     const list = now.mark ? w.net.pipes.filter(CAUSE[now.mark].has).map((p) => [p, 0.95]) : riskiest(16).map(({ pipe, times }) => [pipe, Math.min(1, 0.25 + times / 9)]);
     return { ...w.calm, rain: now.rain ? 1 : 0, marks: fixed(), bands: list.map(([p, strong]) => strip(p.id, w.LINE.risk, strong)) };
   } else if (panel === "plan") {
-    const { bands, marks } = w.plannedPipes(w.city.better.slice(0, now.built));
-    const later = w.plannedPipes(w.city.better.slice(now.built)).bands.map((b) => ({ ...b, strong: 0.3 }));
+    const { list } = planNow();
+    const { bands, marks } = w.plannedPipes(list.slice(0, now.built));
+    const later = w.plannedPipes(list.slice(now.built)).bands.map((b) => ({ ...b, strong: 0.3 }));
     return { ...w.calm, bands: [...bands, ...later], marks: [...marks, ...fixed()] };
   }
   return { ...under, bands: [...(panel === "start" ? [] : under.bands), ...more.bands], marks: [...more.marks, ...fixed()], street: more.street ?? null };
@@ -147,9 +139,9 @@ function showFrame(at) {
   $("run-title").textContent = f.title;
   $("run-text").replaceChildren(...f.text.map((textContent) => make("p", { textContent })));
   $("run-causes").hidden = f.kind !== "soil";
-  $("run-causes").replaceChildren(...(f.causes ?? []).map((c) => make("li", { textContent: CAUSE[c].tag(w.net.all.get(f.pipe)) })));
+  $("run-causes").replaceChildren(...(f.causes ?? []).map((c) => make("li", { textContent: w.CAUSE_TAGS[c](w.net.all.get(f.pipe)) })));
   writeRows($("run-rows"), f.rows);
-  writeTable(f);
+  writeSteps($("run-table"), f.kind, f.head, f.table);
   $("run-end").hidden = !last;
   now.panel = "run";
   open("run");
@@ -163,17 +155,6 @@ function showFrame(at) {
   } else if (now.playing) {
     now.timer = setTimeout(() => showFrame(now.at + 1), f.seconds * 1000);
   }
-}
-
-/** The small table of a step: chances, taps, the ways tried, the worker's tests, or the days. */
-function writeTable(f) {
-  const table = $("run-table");
-  table.hidden = !f.table.length;
-  table.className = `steps ${f.kind}`;
-  table.replaceChildren(make("caption", { textContent: f.head }), make("tbody", {}, ...f.table.map(([name, value, chosen]) => {
-    const row = make("tr", { className: chosen ? "chosen" : "" }, make("th", { scope: "row", textContent: name }), make("td", { textContent: value }));
-    return row;
-  })));
 }
 
 function halt() {
@@ -292,7 +273,7 @@ function openPipe(id) {
     spare ? ["Pressure it can take", `${w.one(w.net.takes.get(id))} m`] : ["Pressure at night", `${w.one(normal().pipes.get(id).night)} m, takes ${w.one(w.net.takes.get(id))}`],
     ...(spare ? [] : [["Homes behind it", w.whole(behind)], ["Valves", places.length ? "one is missing" : "at both ends"]]),
   ]);
-  $("pipe-causes").replaceChildren(...w.causesOf(p, goingOn()).map((c) => make("li", { textContent: CAUSE[c].tag(p) })));
+  $("pipe-causes").replaceChildren(...w.causesOf(p, goingOn()).map((c) => make("li", { textContent: w.CAUSE_TAGS[c](p) })));
   const both = Boolean(now.first) && now.first !== id;
   $("pipe-break").hidden = spare || now.first === id;
   $("pipe-break").textContent = both ? "Break both pipes" : "Break this pipe";
@@ -317,7 +298,7 @@ function openCauses() {
   open("causes", "Causes");
   $("rain").checked = now.rain;
   $("hours").checked = now.hours;
-  document.querySelector("#causes .marks").replaceChildren(...["old", "close", "dug", "joined"].map((key) => {
+  document.querySelector("#causes .marks").replaceChildren(...Object.keys(CAUSE).map((key) => {
     const button = make("button", { type: "button", textContent: `${CAUSE[key].name} (${w.net.pipes.filter(CAUSE[key].has).length})` });
     button.setAttribute("aria-pressed", String(now.mark === key));
     button.addEventListener("click", () => { now.mark = now.mark === key ? null : key; openCauses(); });
@@ -333,27 +314,24 @@ function openCauses() {
   draw({ where: "whole" });
 }
 
-// ---- the cheapest new pipes ---------------------------------------------------------------------------------
+// ---- the cheapest new pipes and valves ----------------------------------------------------------------------
+
+const planNow = (built = now.built) => w.pipesPlan(w.net, w.city.better, { built, price: Math.max(0, Number($("price").value) || 0) });
 
 function openPlan(built = now.built) {
   now.frames = [];
   now.built = built;
-  const { better, pipes } = w.city;
-  const done = better.slice(0, built);
-  const sum = (list, of) => list.reduce((n, p) => n + of(p), 0);
-  const today = pipes.length - sum(better, (p) => p.gaps);
-  const can = today + sum(done, (p) => p.gaps);
-  const metres = sum(done, (p) => p.metres);
-  const price = Number($("price").value);
+  const { can, of, metres, valves, cost, list } = planNow();
   open("plan", "For the water department");
   $("built").value = built;
   $("built-now").textContent = built;
-  $("plan-says").textContent = can === pipes.length ? `Any one of the ${pipes.length} pipes can be closed` : `${can} of ${pipes.length} pipes can be closed without dry homes`;
-  $("plan-says").dataset.level = can === pipes.length ? "none" : "careful";
-  writeRows($("plan-rows"), [["New pipe to lay", `${w.whole(metres)} m`], ...(price && metres ? [["Cost", `₹${w.whole(metres * price)}`]] : [])]);
-  $("new-pipes").replaceChildren(...better.map((p, i) => {
-    const item = make("li", { className: i < built ? "built" : "" }, make("button", { type: "button" }, make("span", { textContent: `${names().place(p.a)} to ${names().place(p.b)}` }), make("small", { textContent: `${w.whole(p.metres)} m, ${p.mm} mm, helps ${w.many(p.homes, "home")}` })));
-    item.firstChild.addEventListener("click", () => { openPlan(i + 1); stage?.look(`round:${p.a},${p.b}`); });
+  $("plan-says").textContent = can === of ? `Any one of the ${of} pipes can be closed` : `${can} of ${of} pipes can be closed without dry homes`;
+  $("plan-says").dataset.level = can === of ? "none" : "careful";
+  writeRows($("plan-rows"), [["New pipe to lay", `${w.whole(metres)} m`], ["New valves", valves], ...(cost ? [["Cost of the pipes", `₹${w.whole(cost)}`]] : [])]);
+  $("new-pipes").replaceChildren(...list.map((thing, i) => {
+    const { title, small, look } = w.thingToBuild(w.net, thing);
+    const item = make("li", { className: i < built ? "built" : "" }, make("button", { type: "button" }, make("span", { textContent: title }), make("small", { textContent: small })));
+    item.firstChild.addEventListener("click", () => { openPlan(i + 1); stage?.look(look); });
     return item;
   }));
   draw({ where: "whole" });
@@ -377,7 +355,7 @@ class Page {
       onScreen: f ? { step: `${now.at + 1} of ${now.frames.length}`, day: f.day || "the night before", title: f.title, says: f.text, facts: f.rows.map((r) => r.join(": ")), [f.head || "table"]: f.table.map((r) => r.slice(0, 2).join(": ")) } : { panel: $(now.panel).querySelector("h2").textContent },
       theLoop: ["The homes' answers show which pipe leaks.", "The valve before it and the valve after it close by themselves.", "Clean water comes by the shortest backup pipe that passes all checks. Without one, clean buildings nearby share water, and a tanker brings the rest.", "The next morning the homes are asked again, and their answers check the step.", "The worker tests the closed pipe in the middle, again and again, until about 16 metres are left to dig up.", "The case closes only when the homes say their water is clean."],
       whatAnswersMean: words("#method .board:first-child tbody tr"), backupPipeChecks: words("#method .board:last-child tbody tr"),
-      newPipes: `${w.city.better.length} new pipes, ${w.whole(w.city.better.reduce((n, p) => n + p.metres, 0))} m in all, would let any one pipe be closed without dry homes.`,
+      newPipes: `Today ${planNow(0).can} of ${w.net.pipes.length} pipes can be closed without dry homes. ${w.city.better.length} new pipes, ${w.whole(w.city.better.reduce((n, p) => n + p.metres, 0))} m in all, and ${planNow(0).list.filter((x) => x.kind === "valve").length} missing valves would make that every pipe.`,
       note: "Pipes, valves and answers here are simulated.",
     };
   }
@@ -400,7 +378,7 @@ class Page {
       start(example);
       return { ok: true, playing: example.name, steps: now.frames.map((f) => `${f.day ? `Day ${f.day}` : "Night"}: ${f.title}`) };
     }
-    ({ causes: openCauses, new_pipes: () => openPlan(w.city.better.length) }[part] ?? close)();
+    ({ causes: openCauses, new_pipes: () => openPlan(planNow(0).list.length) }[part] ?? close)();
     const shown = $(now.panel);
     return { ok: true, shown: shown.querySelector("h2").textContent, words: [...shown.querySelectorAll("p")].map((p) => p.textContent.trim()).filter(Boolean) };
   }
@@ -471,16 +449,6 @@ function listen() {
   $("price").addEventListener("input", () => openPlan());
 }
 
-/** What the pointer rests on, in a few words. */
-function hoverName(id) {
-  const p = w.net.at.get(id);
-  if (p) {
-    return `${p.name}, ${p.homes} homes`;
-  }
-  const { metres, mm } = w.net.all.get(id);
-  return `${w.net.isLink.has(id) ? "Backup pipe" : "Pipe"} ${names().pipe(id)}, ${w.whole(metres)} m, ${mm} mm`;
-}
-
 async function begin() {
   const world = await import("./city/world.js");
   w = { ...world, calm: world.calmView(world.net) };
@@ -498,6 +466,6 @@ loading.then(async () => {
   await document.fonts.load("600 13px Inter");
   await openCity($("stage"), w.plan, {
     still: CALM, onPick: (id) => id && (w.net.at.has(id) ? openPlace(id) : openPipe(id)),
-    use: (opened) => { stage = opened; stage.nameOf = hoverName; draw({ where: frame()?.look ?? "whole", fresh: 3 }); },
+    use: (opened) => { stage = opened; stage.nameOf = (id) => w.inShort(w.net, id); draw({ where: frame()?.look ?? "whole", fresh: 3 }); },
   });
 }).catch((error) => console.warn("The city could not start. The words below say what it does.", error));

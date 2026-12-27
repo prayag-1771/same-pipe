@@ -24,7 +24,9 @@ function saidOn(site, day) {
   return dirty + clean || pipeTap || chlorine ? { dirty, clean, ...(pipeTap && { tap: pipeTap }), ...(chlorine && { chlorine }) } : null;
 }
 
-/** The buildings' websites and the department's log, as the loop's city. `looks` collects the street taps it wants looked at. */
+/** The buildings' websites and the department's log, as the loop's city. `looks` collects the street taps it wants looked at.
+ *  `log` is {turned: {day: "HH:MM"}, repairs: {day: [{pipe, at}]}, taps: {day: {place: "dirty" | "clean"}}}: when valves turned,
+ *  where the crews found a leak, and the street taps the department's own people looked at. */
 function told(net, sites, log, lastDay, looks) {
   let today = 0;
   return {
@@ -36,6 +38,9 @@ function told(net, sites, log, lastDay, looks) {
       today = day;
       const { dry } = supply(net, state);
       const said = Object.fromEntries(sites.filter((s) => net.at.has(s.id) && !dry.includes(s.id)).map((s) => [s.id, saidOn(s, day)]).filter(([, answers]) => answers));
+      for (const [id, tap] of Object.entries(log.taps?.[day] ?? {})) {
+        said[id] = { dirty: 0, clean: 0, ...said[id], tap };
+      }
       const dirty = Object.keys(said).filter((id) => said[id].dirty > said[id].clean);
       return { said, dry, truth: { dirty: new Set(dirty), tank: new Set(), dry: new Set(dry) } };
     },
@@ -65,7 +70,7 @@ export function worksUpTo(net, sites, day, log = {}) {
  * {by, into, later}. `into` is the building where the backup pipe comes in, `by` the building it comes from,
  * and `later` how many minutes longer the water is on its way.
  */
-function waysIn(net, state) {
+export function waysIn(net, state) {
   const usual = supply(net, {}).fed;
   const { fed } = supply(net, state);
   return (id) => {
@@ -126,7 +131,7 @@ export function publicDays(net, sites, { steps, desk, looks }, log = {}) {
     const way = (id) => (early ? now(id) : came(id));
     const washes = today.filter((s) => s.kind === "ways" && s.best);
     const wash = (id) => (early ? washes.find((w) => w.places.includes(id))?.best.wash : undefined);
-    const look = !d.tanks.length || shut.length ? [] : d.tanks.filter((id) => !facts.get(id)?.pipeTap);
+    const look = !d.tanks.length || shut.length ? [] : d.tanks.filter((id) => !facts.get(id)?.pipeTap && !log.taps?.[d.day]?.[id]);
     const entry = (id) => {
       const water = way(id);
       const [from, to] = [pairs("to", "from", id), pairs("from", "to", id)];

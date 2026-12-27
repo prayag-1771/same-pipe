@@ -5,7 +5,7 @@ import { Plates } from "../town/plates.js";
 export class Marks extends Plates {
   constructor(picture, onPick) {
     super(picture, onPick);
-    this.leaves = ["building", "note"];
+    this.leaves = ["building", "note", "size"];
   }
 
   /** `list` is [{key, kind, text, at, level}], the most important first: those keep their place when two would meet. */

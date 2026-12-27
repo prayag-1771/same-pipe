@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{name}}: the duty desk</title>
+  <meta name="description" content="Which water pipe leaks, which valves closed, how clean water comes round, and where the crew tests next. Worked out from what the buildings' websites publish.">
+  <meta name="theme-color" content="#d2dfcf">
+  <meta property="og:title" content="{{name}}: the duty desk">
+  <meta property="og:description" content="Which water pipe leaks, which valves closed, how clean water comes round, and where the crew tests next.">
+  <meta property="og:image" content="{{preview}}">
+  <meta property="og:url" content="{{address}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="works.js"></script>
+  <script type="module" src="site.js"></script>
+  {{assistantFiles}}
+</head>
+<body class="front works">
+  <a class="skip" href="#log">Skip the map</a>
+  <main>
+    <section class="map-page city" id="city" aria-label="The duty desk, with the pipes of Motipura">
+      <div class="stage" id="stage">
+        <div class="town-window"></div>
+        <div data-label-room></div>
+      </div>
+      <header class="find box">
+        <h1 class="nameplate"><a href="./">{{name}}</a></h1>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        <label class="visually-hidden" for="building">Find a building</label>
+        <select id="building"><option value="">Find a building</option>{{options}}</select>
+      </header>
+      <ul class="chips" aria-label="This day"><li class="shut">Pipes closed <b id="n-shut">0</b></li><li class="dirty">Say dirty <b id="n-dirty">0</b><i> homes</i></li><li class="dry">No water <b id="n-dry">0</b></li></ul>
+      <div class="panels box">
+        <div class="tabs" role="group" aria-label="The desk"><button type="button" data-tab="today" aria-pressed="true">Today</button><button type="button" data-tab="answers" aria-pressed="false">Answers</button><button type="button" data-tab="plan" aria-pressed="false">New pipes</button></div>
+        <section class="panel on" id="today">
+          <p class="where" id="today-when">Asking the buildings’ websites</p>
+          <h2 id="today-says">The duty desk</h2>
+          <ul class="jobs" id="jobs"></ul>
+          <div class="taken" id="taken" hidden><p id="taken-says"></p><button type="button" class="button" id="taken-back">Take it back</button></div>
+          <p class="fine" id="today-from">This desk reads what {{count}} buildings’ websites publish and works out which pipe leaks. Pipes, valves and crews are simulated.</p>
+          <p class="fine">Press any pipe on the map to see what happens if you close it.</p>
+        </section>
+        <section class="panel" id="job" aria-live="polite">
+          <button type="button" class="back" id="job-back"></button>
+          <h2 id="job-title"></h2>
+          <div id="job-text"></div>
+          <div class="pipe-bar" id="job-bar" hidden></div>
+          <div class="act pair-act" id="job-test" hidden><button type="button" class="button" data-result="dirty">Dirty there</button><button type="button" class="button" data-result="clean">Clean there</button></div>
+          <div class="act pair-act" id="job-tap" hidden><button type="button" class="button" data-tap="dirty">It is dirty</button><button type="button" class="button" data-tap="clean">It is clean</button></div>
+          <p class="fine" id="job-only" hidden></p>
+          <dl id="job-rows"></dl>
+          <ul class="tags" id="job-tags"></ul>
+          <table class="steps" id="job-table"></table>
+          <div class="act" id="job-more"><button type="button" class="button" id="job-new" hidden>Show the new pipe</button><button type="button" class="button" id="job-again" hidden>Start the tests again</button></div>
+        </section>
+        <section class="panel" id="answers">
+          <h2>What the buildings say</h2>
+          <table class="said"><thead><tr><th scope="col">Building</th><th scope="col">Dirty</th><th scope="col">Clean</th><th scope="col">Street tap</th></tr></thead><tbody id="said"></tbody></table>
+          <p class="fine" id="read-at"></p>
+          <div class="act"><button type="button" class="button" id="read-again">Ask the websites again</button></div>
+        </section>
+        <section class="panel" id="place">
+          <button type="button" class="back" data-home>Back to the desk</button>
+          <h2 id="place-name"></h2>
+          <dl id="place-rows"></dl>
+          <div class="act"><button type="button" class="button solid" id="place-close">Plan work on the pipe before it</button><a class="button" id="place-site" hidden>Open its website</a></div>
+        </section>
+        <section class="panel" id="pipe">
+          <button type="button" class="back" data-home>Back to the desk</button>
+          <p class="where" id="pipe-over"></p>
+          <h2 id="pipe-name"></h2>
+          <p class="state" id="pipe-says"></p>
+          <div id="pipe-text"></div>
+          <dl id="pipe-rows"></dl>
+          <table class="steps ways" id="pipe-table"></table>
+        </section>
+        <section class="panel" id="plan">
+          <h2>Cheapest new pipes and valves</h2>
+          <p>So that any one pipe can be closed and every home still gets water. Today that works for {{closable}} of {{pipes}} pipes.</p>
+          <div class="fields">
+            <label class="price">One metre of pipe, laid <input type="number" id="price" min="0" step="100" inputmode="numeric" placeholder="₹"></label>
+            <label class="price">One valve <input type="number" id="valve" min="0" step="500" inputmode="numeric" placeholder="₹"></label>
+            <label class="price">Money you have <input type="number" id="money" min="0" step="10000" inputmode="numeric" placeholder="₹"></label>
+          </div>
+          <label class="over" for="built">Built: <b id="built-now">0</b> of {{better}}</label>
+          <input type="range" id="built" min="0" max="{{better}}" value="0">
+          <p class="state" id="plan-says"></p>
+          <dl id="plan-rows"></dl>
+          <ol class="new-pipes" id="new-pipes"></ol>
+          <p class="fine">In the order to build them: most homes helped for the money first.</p>
+        </section>
+      </div>
+      <div class="days box" id="bar">
+        <div id="days" role="group" aria-label="Day"></div>
+        <div class="view" role="group" aria-label="View"><button type="button" data-zoom="1.4" aria-label="Closer">+</button><button type="button" data-zoom="0.7" aria-label="Farther">−</button><button type="button" id="view-area">Tank Road</button><button type="button" id="view-whole">Whole city</button></div>
+      </div>
+      <p class="legend"><span class="clean">water</span> <span class="dry">empty</span> <span class="spare">backup pipe</span> <span class="sewer">sewer</span></p>
+      <nav class="more box" aria-label="More"><a href="#log">Log</a><a href="#rules">Rules</a><a href="#assistant">Ask</a><a href="{{front}}">About</a></nav>
+    </section>
+
+    <section class="sheet" id="log">
+      <h2>The log</h2>
+      <p>Each line was worked out from what the buildings had published by that morning.</p>
+      <table class="files log-table"><thead><tr><th scope="col">Day</th><th scope="col">The homes said</th><th scope="col">What followed</th></tr></thead><tbody id="log-days"></tbody></table>
+    </section>
+
+    <section class="sheet" id="rules">
+      <h2>When a valve moves by itself</h2>
+      <div class="two">
+        <div class="board"><h3>Before it closes</h3>
+          <table class="facts"><tbody>
+            <tr><th scope="row">How sure</th><td>One pipe, or two that share a valve, at least 90%. Below 98% somebody looks at a street tap first</td></tr>
+            <tr><th scope="row">How many people</th><td>3 homes in 2 buildings, or 3 homes and one look at the street tap. One person never moves a valve</td></tr>
+            <tr><th scope="row">Which valves</th><td>The nearest one before the leak and the nearest one after it. No building’s own tank</td></tr>
+          </tbody></table></div>
+        <div class="board"><h3>Afterwards</h3>
+          <table class="facts"><tbody>
+            <tr><th scope="row">The next morning</th><td>The homes are asked again. If nothing has changed, the pipe opens again</td></tr>
+            <tr><th scope="row">Brown water after a change</th><td>The pipes are washed first. For a while the street tap counts more than the colour</td></tr>
+            <tr><th scope="row">When it ends</th><td>When the homes say clean, not when the crew says repaired</td></tr>
+          </tbody></table></div>
+      </div>
+      <p class="fine">Clean water comes by a backup pipe only with 7 m of pressure at the weakest tap, no more pressure than the oldest pipe can take, at most 2 m a second, and enough water in the tank. Nobody here can say that water is safe to drink. Only a laboratory can.</p>
+    </section>
+
+    <section class="sheet split assistant" id="assistant" aria-labelledby="assistant-heading">
+      <div>
+        <h2 id="assistant-heading">Ask the desk</h2>
+        <p>The desk’s own assistant reads the same facts. It can write down a crew’s test, plan work on a pipe, or ask a building’s own assistant after you say yes. The buildings’ assistants can ask it too.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The rest of the page works without it.</p>
+        <p class="key-note">The key stays in your browser. Everything else on this page works without one.</p>
+        <ol id="ledger" class="ledger" aria-live="polite"></ol>
+        <div class="chips"><button type="button" data-ask-chat>Why is the pipe before Gulmohar closed, and how does the water come now?</button><button type="button" data-ask-chat>We tested the closed pipe. It is dirty there. Where next?</button><button type="button" data-ask-chat>What happens if we close the pipe before Palm Grove?</button></div>
+        <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings. An agent of a building is asked only after you agree.</p>
+      </div>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sheet">
+    <p>{{name}} and its city are invented. The eight buildings’ websites, the agents and the calculations are real, and run in the visitor's browser. No valve moves anywhere. This page is part of <a href="{{front}}">Same Pipe</a> and is not run by any water department.</p>
+  </footer>
+</body>
+</html>

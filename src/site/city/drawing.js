@@ -143,7 +143,10 @@ export class CityDrawing {
     const side = (axis) => { const all = list.map((p) => p[axis]); return [Math.min(...all) - (near ?? 1), Math.max(...all) + (near ?? 1)]; };
     const [[left, right], [back, front]] = [side("x"), side("z")];
     this.free = free;
-    this.see({ x: (left + right) / 2, z: (back + front) / 2, size: Math.min(free.w / (right - left), free.h / ((front - back) * TILT)) });
+    const [z, size] = [(back + front) / 2, Math.min(free.w / (right - left), free.h / ((front - back) * TILT))];
+    // As in the model: where there is room to spare, no empty ground below the city.
+    const spare = near ? Math.max(0, Math.min(free.h / 2 - ((front - back) / 2) * size * TILT, free.full.height - free.y - (plan.edge.front - z) * size * TILT)) : 0;
+    this.see({ x: (left + right) / 2, z: z - spare / (size * TILT), size });
   }
 
   zoom(by) {

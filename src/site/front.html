@@ -41,7 +41,7 @@
           <p>Many street water pipes have no sensors. When sewage leaks into one, nobody knows which street it is, and families can go weeks without safe tap water.</p>
           <p>In this city the buildings’ websites ask their homes, and the valves act on the answers.</p>
           <div class="act"><button type="button" class="button solid" data-case="rain">Play: heavy rain, two leaks</button></div>
-          <ul class="cases">{{cases}}<li><button type="button" data-open="causes">What makes a pipe leak</button></li><li><button type="button" data-open="plan">Cheapest new backup pipes</button></li></ul>
+          <ul class="cases">{{cases}}<li><button type="button" data-open="causes">What makes a pipe leak</button></li><li><button type="button" data-open="plan">Cheapest new pipes and valves</button></li></ul>
           <p class="fine">Or press any pipe on the map to break it. Motipura is an invented city with {{homes}} homes. Its pipes and valves are simulated.</p>
         </section>
         <section class="panel" id="run" aria-live="polite">
@@ -84,15 +84,15 @@
           <p class="fine">The weights are assumptions to compare pipes with each other. An engineer who knows a city can change them.</p>
         </section>
         <section class="panel" id="plan">
-          <h2>Cheapest new backup pipes</h2>
+          <h2>Cheapest new pipes and valves</h2>
           <p>So that any one pipe can be closed and every home still gets water. Today that works for {{closable}} of {{pipes}} pipes.</p>
-          <label class="over" for="built">New pipes built: <b id="built-now">0</b> of {{better}}</label>
+          <label class="over" for="built">Built: <b id="built-now">0</b> of {{better}}</label>
           <input type="range" id="built" min="0" max="{{better}}" value="0">
           <p class="state" id="plan-says"></p>
           <dl id="plan-rows"></dl>
           <div class="price"><label for="price">Price of one metre, laid</label><input type="number" id="price" min="0" step="100" inputmode="numeric" placeholder="₹"></div>
           <ol class="new-pipes" id="new-pipes"></ol>
-          <p class="fine">In the order to build them: most homes helped for the money first. Each was tried with real pressure. A thin pipe is suggested only where it is enough.</p>
+          <p class="fine">In the order to build them: most homes helped for the money first. Each pipe was tried with real pressure. A thin one is suggested only where it is enough.</p>
         </section>
       </div>
       <div class="days box" id="bar">

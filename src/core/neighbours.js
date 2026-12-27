@@ -93,6 +93,22 @@ export async function askAround(mine, { read, onAnswer = () => {}, most = MOST_S
   return { sites, silent };
 }
 
+/**
+ * Read a fixed list of sites side by side: [{id, address, file}], where `file` is how this page reaches the address.
+ * A site that answers under another name than the listed one does not count. Returns {sites, silent: [ids]}.
+ */
+export async function readAll(list, { read = readPublicFile, onAnswer = () => {} } = {}) {
+  const answers = await Promise.all(list.map(async ({ id, address, file }) => {
+    const site = await read(file).then((raw) => checkedSite(raw, address)).catch(() => null);
+    if (site?.id !== id) {
+      return null;
+    }
+    onAnswer(site);
+    return site;
+  }));
+  return { sites: answers.filter(Boolean), silent: list.filter((_, i) => !answers[i]).map(({ id }) => id) };
+}
+
 /** Fetch a site's public file, without cookies, and give up after a few seconds. */
 export async function readPublicFile(address) {
   const response = await fetch(address, { credentials: "omit", signal: AbortSignal.timeout(PATIENCE_MS) });

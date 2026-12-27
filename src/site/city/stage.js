@@ -7,7 +7,7 @@ import { BLOCK, Parts, clouds, painted, table, tower } from "../town/model.js";
 import { PAINT } from "../town/paint.js";
 import { freeSpace } from "../town/plates.js";
 import { tubes, waterMaterial } from "../town/water.js";
-import { Viewer, arc, ease, radians, rounded } from "../viewer.js";
+import { FOV, Viewer, arc, ease, radians, rounded } from "../viewer.js";
 import { Marks } from "./marks.js";
 import { bridges, buildings, cityGround, cityTrees, corners, smallHouses, streetValves, treatment } from "./model.js";
 import { band, bandMaterial, rainfall, sewerMaterial } from "./paint.js";
@@ -484,23 +484,40 @@ export class CityStage extends Viewer {
     }
     if (kind === "pipe" && this.pipe.has(what)) {
       const p = this.pipe.get(what);
-      return { points: box([p.from, p.to], 5), yaw: -10, pitch: 50 };
+      return { points: box([p.from, p.to], 5), yaw: -10, pitch: 50, low: true };
     }
     if (kind === "place" && this.places.has(what)) {
       const h = this.places.get(what);
-      return { points: box([h, h.joint], 6, h.top + 1), yaw: -14, pitch: 42 };
+      return { points: box([h, h.joint], 6, h.top + 1), yaw: -14, pitch: 42, low: true };
     }
     if (kind === "round") {
       const spots = what.split(",").map((id) => plan.node.get(id) ?? this.pipe.get(id)?.from).filter(Boolean);
       const ends = what.split(",").map((id) => this.pipe.get(id)?.to).filter(Boolean);
       const all = [...spots, ...ends];
       const span = Math.max(...["x", "z"].map((axis) => Math.max(...all.map((p) => p[axis])) - Math.min(...all.map((p) => p[axis]))));
-      return { points: box(all, 5 + span * 0.09), yaw: -8, pitch: 52 }; // Labels need more room at the edges when it is far away.
+      return { points: box(all, 5 + span * 0.09), yaw: -8, pitch: 52, low: true }; // Labels need more room at the edges when it is far away.
     }
     if (kind === "above") {
       return { points: this.hull, yaw: 0, pitch: 72 };
     }
     return { points: this.hull, yaw: narrow ? 60 : -7, pitch: narrow ? 46 : 55 };
+  }
+
+  /** With `low`, and where there is room to spare, the edge of the city goes down to the edge of the picture: no empty ground. */
+  fit(wanted) {
+    const to = super.fit(wanted);
+    if (wanted.low) {
+      const free = freeSpace(this.holder);
+      const [a, b] = [radians(to.yaw), radians(to.pitch)];
+      const focal = free.full.height / 2 / Math.tan(radians(FOV) / 2);
+      const down = (p) => {
+        const [x, y, z] = [p.x - to.x, p.y - to.y, p.z - to.z];
+        return to.sy + (focal * ((x * Math.sin(a) + z * Math.cos(a)) * Math.sin(b) - y * Math.cos(b))) / (to.dist - (x * Math.sin(a) + z * Math.cos(a)) * Math.cos(b) - y * Math.sin(b));
+      };
+      const spare = free.y + free.h / 2 - Math.max(...wanted.points.map(down));
+      to.sy += Math.max(0, Math.min(spare, free.full.height - down({ x: to.x, y: 0, z: this.plan.edge.front })));
+    }
+    return to;
   }
 
   look(name, seconds = 1.7) {

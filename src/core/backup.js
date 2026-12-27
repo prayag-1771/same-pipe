@@ -336,6 +336,9 @@ export function newPipeFor(net, state, group, streets) {
 /** The same network with more backup pipes. */
 export const withLinks = (net, more) => ready({ name: net.name, tanks: net.tanks, places: net.places, pipes: net.pipes, links: [...net.links, ...more] });
 
+/** The same network with a valve at both ends of every pipe. */
+export const withValves = (net) => ready({ name: net.name, tanks: net.tanks, places: net.places, pipes: net.pipes.map((p) => ({ ...p, valves: [true, true] })), links: net.links });
+
 /** Close every pipe in turn, and list the ones that leave homes without water: [{pipe, places, homes, state}]. */
 export function gapsIn(net) {
   return net.pipes.flatMap((p) => {
@@ -345,21 +348,42 @@ export function gapsIn(net) {
 }
 
 /**
+ * What makes any one pipe closable without dry homes at the lowest cost: newPipesFor() for the network as it is once its
+ * missing valves are there. A place at the end of a pipe needs both, so such a valve is listed with its new pipe.
+ */
+export function newPipesAndValves(net, streets) {
+  const { pipes, ...rest } = newPipesFor(withValves(net), streets);
+  const missing = missingValves(net);
+  const gaps = gapsIn(withValves(net));
+  return { ...rest, pipes: pipes.map((p) => {
+    const valves = missing.filter((v) => p.frees.includes(v.pipe) && gaps.find((g) => g.pipe === v.pipe).places.includes(v.at)).map(({ pipe, at }) => ({ pipe, at }));
+    return valves.length ? { ...p, with: valves } : p;
+  }) };
+}
+
+/**
  * The cheapest set of new pipes found with which any one pipe can be closed and everyone still gets
  * water. The best next one is added each time: the most homes brought back, over all gaps, for its
- * cost. Returns {pipes: [{...pipe, homes, gaps}] in the order to build them, left: [gaps no pipe closes]}.
+ * cost. Returns {pipes: [{...pipe, homes, frees}] in the order to build them, left: [gaps no pipe closes]}. `frees` are the
+ * pipes that can be closed without dry homes from then on.
  */
 export function newPipesFor(net, streets, { most = 40 } = {}) {
   const options = canBeLaid(net, streets);
   let now = net;
   let gaps = gapsIn(net);
   const pipes = [];
+  const asItIs = (g) => {
+    const before = pressures(now, g.state);
+    before.faults = faults(now, before);
+    return before;
+  };
+  /** The gaps that one new pipe closes by itself, at the usual hour or at one of its own. */
+  const closedBy = (pipe, list, befores) => {
+    const more = withLinks(now, [pipe]);
+    return list.filter((g, i) => leadsIn(net, befores[i].fed, new Set(g.places), pipe) && [false, true].some((later) => look(more, g.state, befores[i], g.places, { open: [pipe.id] }, { later }).ok));
+  };
   while (gaps.length && pipes.length < most) {
-    const befores = gaps.map((g) => {
-      const before = pressures(now, g.state);
-      before.faults = faults(now, before);
-      return before;
-    });
+    const befores = gaps.map(asItIs);
     let best = null;
     for (const pipe of options.filter((o) => !pipes.some((p) => p.id === o.id))) {
       const helps = gaps.filter((g, i) => leadsIn(net, befores[i].fed, new Set(g.places), pipe));
@@ -367,18 +391,16 @@ export function newPipesFor(net, streets, { most = 40 } = {}) {
       if (!could || (best && could / costOf(pipe) <= best.worth)) {
         continue;
       }
-      const more = withLinks(now, [pipe]);
-      const closed = helps.filter((g) => [false, true].some((later) => look(more, g.state, befores[gaps.indexOf(g)], g.places, { open: [pipe.id] }, { later }).ok));
-      const homes = sum(closed, (g) => g.homes);
+      const homes = sum(closedBy(pipe, gaps, befores), (g) => g.homes);
       const worth = homes / costOf(pipe);
       if (homes && (!best || worth > best.worth)) {
-        best = { pipe, worth, homes, gaps: closed.length };
+        best = { pipe, worth };
       }
     }
     if (!best) {
       break;
     }
-    pipes.push({ ...best.pipe, homes: best.homes, gaps: best.gaps });
+    pipes.push(best.pipe);
     now = withLinks(now, [best.pipe]);
     gaps = gapsIn(now);
   }
@@ -391,7 +413,14 @@ export function newPipesFor(net, streets, { most = 40 } = {}) {
       now = without;
     }
   }
-  return { pipes, left: gaps, net: now };
+  // What each of those that stay brings, in this order.
+  let still = gapsIn(net);
+  const list = pipes.map((pipe) => {
+    const closed = closedBy(pipe, still, still.map(asItIs));
+    still = still.filter((g) => !closed.includes(g));
+    return { ...pipe, homes: sum(closed, (g) => g.homes), frees: closed.map((g) => g.pipe) };
+  });
+  return { pipes: list, left: gaps, net: now };
 }
 
 /** Ends of pipes that have no valve, with the homes that go dry for want of it: [{pipe, at, homes}]. */
