@@ -85,6 +85,22 @@ While the assistants talk to each other, the town on the page shows each call as
 
 A resident asked "Where does the contamination enter, and what do the neighbours say happened there?" Four agents on three websites answered it with a real 2 GB model, Gemma 4 E2B, on a laptop with a 4 GB graphics card. It took 53 seconds, 11 model calls, two permissions and two private hand-overs. [Watch it on the map](https://same-pipe-gulmohar.vercel.app/?run#assistant), or read [the whole record](src/site/run.json). `scripts/record.mjs` copies it from the kit's own event log and changes nothing. In this run a test script gave the permissions at once; a resident reads the question first.
 
+### Other questions, with the same small model
+
+Tried on 27 December 2026 with the instructions as they are now. Each was asked once or twice, so this shows that a 2 GB model can do it, not how often it will.
+
+| Question | What the assistants did |
+|---|---|
+| My tap water is yellow and smells. Is it only my home? (English and Hindi) | Counted the tap, then said how many homes report the same, not to drink it, where the contamination enters, by when to close the tank valve, and that the warning waits for a yes |
+| Where does the contamination enter, and what do the neighbours say? | Asked both neighbours after permission, and gave the place, the chance and what each one said |
+| Write the letter to the water department. | Gave the page's letter word for word |
+| Ask Saraswati School what happened outside its gate. | Asked the school's own assistant after permission |
+| Is the water clean in Palm Grove? (Hindi) | Asked Palm Grove's assistant and gave its counts |
+| How is this better than warning everyone nearby? | Gave the share of needless warnings for both |
+| Break the pipe before Lakeview Towers. | Broke it, and said that the websites named the wrong place this time |
+
+Several of these went wrong at first. The model asked whether yellow water is dirty, and read its own instructions out to the resident. So the page now hands it finished facts, and no instruction that it could repeat.
+
 ## How the entry point is calculated
 
 ![Three plans of the same town: pipes that could exist, the two that explain the homes' answers, and the one left after asking two neighbours](docs/method.jpg)

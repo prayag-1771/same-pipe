@@ -301,7 +301,10 @@ class Page {
 
   readEvidence() {
     const [assumptions] = [...document.querySelectorAll("#method .assumed table")].map(tableFacts);
-    return { ok: true, tests: [...document.querySelectorAll("#evidence table")].map(tableFacts), assumptions: assumptions.rows, limits: document.querySelector("#evidence .fine").textContent.trim(), note: "Simulated towns, not real ones." };
+    // The comparison people ask for, in one sentence, with the numbers of the page's own table.
+    const [circle, ours] = [...document.querySelector("#evidence table").tBodies[0].rows].map(({ cells }) => ({ warned: cells[1].textContent, needless: cells[2].textContent }));
+    const inShort = `Both warn almost the same number of homes with contaminated water: ${ours.warned} with Same Pipe, ${circle.warned} when everyone within 250 metres is warned. The difference is the needless warnings. With the 250 metre circle, ${circle.needless} of the warnings go to homes with clean water. With Same Pipe, ${ours.needless} do.`;
+    return { ok: true, inShort, tests: [...document.querySelectorAll("#evidence table")].map(tableFacts), assumptions: assumptions.rows, limits: document.querySelector("#evidence .fine").textContent.trim(), note: "Simulated towns, not real ones." };
   }
 
   showPart(id) {

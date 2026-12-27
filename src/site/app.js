@@ -146,6 +146,28 @@ export class App {
 
   // ---- what visitors and the assistant can do ----------------------------------------
 
+  /** Where the contamination enters and what to do with the tank valve, in words for the assistant. */
+  entry(place) {
+    return place.kind === "none" ? "not known: fewer than three homes say dirty" : `${place.kind} before ${this.name(place.before, "en")}`;
+  }
+
+  valveNow(valve) {
+    return !valve ? "nothing to do" : valve.act === "open" ? "can be opened again" : this.isShut() ? "closed, keep it closed" : `close it before ${valve.arrives} tomorrow, when dirty water comes`;
+  }
+
+  /** The page's own advice on drinking, in both languages, for the assistant. */
+  drinking(mine, why) {
+    const said = (language) => homesMessage(mine.message, why, language).split("\n");
+    const [en, hi] = ["en", "hi"].map((language) => (mine.message === "none" ? said(language)[0] : `${said(language)[0].replace(/^[^:]+: /, "")} ${said(language)[2]}`));
+    return { doNow: en, doNowHindi: hi };
+  }
+
+  /** The neighbours that have not told yet what happened beside a pipe that is still possible. */
+  toAsk() {
+    const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
+    return stillToAsk({ place: this.today().alone, direct, asked: new Set([...this.asked, ...this.toldToday()]) });
+  }
+
   /** This building's own facts and today's advice. Counts only. */
   async waterStatus(day) {
     await this.ready;
@@ -155,9 +177,9 @@ export class App {
     const { mine, why, facts, place, valve } = this.today();
     return {
       ...ownFacts(this.town()[0], this.day),
-      tankValve: !valve ? "nothing to do" : valve.act === "open" ? "can be opened again" : this.isShut() ? "closed, keep it closed" : `close it before ${valve.arrives} tomorrow, when dirty water comes`,
-      advice: mine.message, reason: why.en, reasonHindi: why.hi, case: mine.case,
-      contaminationEnters: place.kind === "none" ? "not known: fewer than three homes say dirty" : `${place.kind} before ${this.name(place.before, "en")}`,
+      tankValve: this.valveNow(valve),
+      advice: mine.message, ...this.drinking(mine, why), reason: why.en, reasonHindi: why.hi, case: mine.case,
+      contaminationEnters: this.entry(place),
       homesDirtyHere: facts[this.me.id].dirty,
       neighbours: this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => ({ name: s.name, page: s.page })),
       pageLanguage: this.language,
@@ -170,8 +192,7 @@ export class App {
   async tracePipe(handed = {}) {
     await this.ready;
     this.hear(handed);
-    const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
-    const next = stillToAsk({ place: this.today().alone, direct, asked: new Set([...this.asked, ...this.toldToday()]) });
+    const next = this.toAsk();
     if (next.length) {
       next.forEach((id) => this.asked.add(id));
       // Tried with a small model on a laptop: named one after the other, it asks them all.
@@ -237,13 +258,21 @@ export class App {
     this.notes.words = null;
     this.remember();
     this.changed();
-    const { mine, why, facts } = this.today();
+    const { mine, why, facts, place, valve } = this.today();
     if (answer.water === "dirty") {
       this.takeOver("actCounted");
     } else {
       this.dropActed();
     }
-    return { ok: true, ...(answer.water === "dirty" && { doNext: "Do not wait to be asked. Call pipe_tracer now for where it enters, then message_keeper for the warning to the homes. Then say that the warning waits for the visitor's yes." }), counted: answer, homesDirtyHere: facts[this.me.id].dirty, homesCleanHere: facts[this.me.id].clean, advice: mine.message, reason: why.en, reasonHindi: why.hi };
+    // Facts and nothing to do next: a small model reads an instruction in here out to the visitor.
+    return {
+      ok: true, counted: answer, homesDirtyHere: facts[this.me.id].dirty, homesCleanHere: facts[this.me.id].clean, advice: mine.message, ...this.drinking(mine, why), reason: why.en, reasonHindi: why.hi,
+      ...(answer.water === "dirty" && {
+        contaminationEnters: this.entry(place), tankValve: this.valveNow(valve),
+        warning: "written on this page for the homes, not sent: it waits for the visitor's yes",
+        neighboursWhoMayKnowWhy: this.toAsk().map((id) => this.name(id, "en")),
+      }),
+    };
   }
 
   /** Count what a chlorine strip showed here today: "none" for almost none, or "ok". */
