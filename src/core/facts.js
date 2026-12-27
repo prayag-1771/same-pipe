@@ -28,8 +28,9 @@ export const SETTLED = 0.75;
 /** Where the contamination enters, for the assistant: short plain words, then the neighbours' own notes
  *  beside their names, and last what to say. A small model repeats a long table and mixes up who
  *  told it what. It also names a culprit when nobody saw anything, so `pointsTo` comes from here.
- *  `asked` holds the neighbours that were asked, and `alone` is the place the numbers alone gave. */
-export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [], valves = [] }) {
+ *  `asked` holds the neighbours that were asked, and `alone` is the place the numbers alone gave.
+ *  `department` is what the water department did that day, in finished sentences. */
+export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [], valves = [], department = [] }) {
   const names = (keep) => town.filter((site) => keep(facts[site.id], buildings[site.id])).map((site) => site.name);
   const known = place.kind === "pipe" || place.kind === "tank";
   const unknown = place.kind === "alone" ? "not known: no other building has answered, so it can be the street pipe or this building's own tank" : "not known: fewer than three homes say dirty";
@@ -51,7 +52,8 @@ export function traceFacts({ day, town, facts, buildings, place, alone = place, 
     noAnswersYet: names(({ dirty, clean }) => !dirty && !clean),
     tellNotToDrink: names((_, { message }) => message === "strong"),
     tellToBeCareful: names((_, { message }) => message === "careful"),
-    ...(valves.length > 0 && { closeTankValveBefore: valves.map(({ id, arrives }) => `${nameOf(id)} ${arrives}`).join(", ") }),
+    ...(valves.length > 0 && !department.length && { closeTankValveBefore: valves.map(({ id, arrives }) => `${nameOf(id)} ${arrives}`).join(", ") }),
+    ...(department.length > 0 && { waterDepartment: department }),
     siteDidNotAnswer: silent,
     note: "Worked out by this page's code. It does not test water.",
     ...(asked.length > 0 && {

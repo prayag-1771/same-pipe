@@ -11,11 +11,22 @@ export const DOCTOR = {
   hi: "दस्त हो तो तुरंत ORS शुरू करें। खून आए, तेज़ बुखार हो या बच्चा पानी न पी पाए, तो आज ही डॉक्टर के पास जाएँ।",
 };
 
-/** The message for this building's homes. `why` is from reasonFor(). */
-export function homesMessage(level, why, language = "en") {
+/** Where the homes get drinking water while the tap is dirty, from newsFor(), in both languages. */
+function drinkFrom(news, nameOf) {
+  const { from = [], tanker = 0 } = news.find((n) => n.kind === "drink") ?? {};
+  const places = (language, line, and) => from.map((g) => line(nameOf(g.id)[language], g.metres)).join(and);
+  return {
+    en: [from.length && `Drinking water from neighbours whose homes say it is clean: ${places("en", (name, m) => `${name}, ${m} m away`, "; ")}.`, tanker && `A tanker brings drinking water${from.length ? ` for the other ${tanker} homes` : ""}.`].filter(Boolean).join(" "),
+    hi: [from.length && `पीने का पानी उन पड़ोसियों से लें, जहाँ घरों ने पानी साफ़ बताया है: ${places("hi", (name, m) => `${name}, ${m} मीटर दूर`, "; ")}।`, tanker && `${from.length ? `बाकी ${tanker} घरों के लिए ` : ""}टैंकर पीने का पानी लाएगा।`].filter(Boolean).join(" "),
+  };
+}
+
+/** The message for this building's homes. `why` is from reasonFor(), and `news` from newsFor() where a water
+ *  department has closed a pipe. */
+export function homesMessage(level, why, language = "en", { news = [], nameOf } = {}) {
   const hi = language === "hi";
   if (level === "strong") {
-    return [hi ? "पानी की चेतावनी: नल का पानी सीधे न पिएँ।" : "Water warning: do not drink water straight from the tap.", why[language], BOIL[language], DOCTOR[language]].join("\n");
+    return [hi ? "पानी की चेतावनी: नल का पानी सीधे न पिएँ।" : "Water warning: do not drink water straight from the tap.", why[language], BOIL[language], drinkFrom(news, nameOf)[language], DOCTOR[language]].filter(Boolean).join("\n");
   }
   if (level === "careful") {
     return [hi ? "ध्यान दें: आज पानी उबालकर पिएँ।" : "Take care: boil your drinking water today.", why[language],
@@ -25,9 +36,12 @@ export function homesMessage(level, why, language = "en") {
 }
 
 /** Why this building gets its message, in both languages, from facts only. */
-export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
+export function reasonFor({ me, place, facts, level, caseState, nameOf, news = [] }) {
   const n = facts.dirty;
   const homes = { en: `${n} ${n === 1 ? "home" : "homes"} here ${n === 1 ? "says" : "say"} the water is dirty.`, hi: `यहाँ ${n} ${n === 1 ? "घर" : "घरों"} ने पानी गंदा बताया है।` };
+  if (caseState === "closed" && news.some((n) => n.kind === "round")) {
+    return { en: `${facts.clean} homes here looked at their taps after the leaking pipe was closed, and all say the water is clean.`, hi: `टूटी पाइप बंद होने के बाद यहाँ के ${facts.clean} घरों ने नल देखा और सबने पानी साफ़ बताया।` };
+  }
   if (caseState === "closed") {
     return { en: `${facts.clean} homes here checked their taps after the repair and all say the water is clean.`, hi: `मरम्मत के बाद यहाँ के ${facts.clean} घरों ने नल देखा और सबने पानी साफ़ बताया।` };
   }
@@ -77,9 +91,10 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
 
 /**
  * The letter for the water department. It has counts and places, never a name, a flat or a
- * phone number. `rows` are the buildings on the dirty stretch.
+ * phone number. `rows` are the buildings on the dirty stretch. `shut` is the pipe the department has
+ * closed already: {from, to, turned, since}.
  */
-export function departmentLetter({ place, rows, roads, notes, names, day, town, closed = 0, dayOf = (d) => `Day ${d}` }) {
+export function departmentLetter({ place, rows, roads, notes, names, day, town, closed = 0, shut = null, dayOf = (d) => `Day ${d}` }) {
   const lines = [
     "To the Executive Engineer, Water Supply",
     "",
@@ -97,8 +112,10 @@ export function departmentLetter({ place, rows, roads, notes, names, day, town, 
     ...(roads.length ? [`Pipes to check first: ${roads.map((r) => `${r.name} to ${names(place.before)} (${Math.round(r.chance * 100)}%)`).join(", ")}.`] : []),
     ...(notes.length ? ["", "What buildings wrote on their own sites:", ...notes.map((n) => `- ${n.name}, ${dayOf(n.day).replace(/^Day/, "day")}: ${n.text}`)] : []),
     "",
-    `Please test the water ${place.kind === "alone" ? "in the street pipe outside the building" : "on this stretch and open the pipe there"}. Residents will check their taps after the repair. The case closes when they say the water is clean.`,
-    ...(closed > 0 ? ["", `Until then, ${closed === 1 ? "the building on this stretch is" : `the ${closed} buildings on this stretch are`} asked to keep the valves of their tanks closed. Please send them drinking water by tanker.`] : []),
+    shut
+      ? `Your website says that the pipe from ${names(shut.from)} to ${names(shut.to)} was closed ${shut.since < day ? `on ${dayOf(shut.since).replace(/^Day/, "day")}` : `at ${shut.turned} today`}. Please replace the leaking part, and test the water before you open the pipe again. Residents will check their taps after the repair. The case closes when they say the water is clean.`
+      : `Please test the water ${place.kind === "alone" ? "in the street pipe outside the building" : "on this stretch and open the pipe there"}. Residents will check their taps after the repair. The case closes when they say the water is clean.`,
+    ...(closed > 0 && !shut ? ["", `Until then, ${closed === 1 ? "the building on this stretch is" : `the ${closed} buildings on this stretch are`} asked to keep the valves of their tanks closed. Please send them drinking water by tanker.`] : []),
     "",
     "This letter has no names, flat numbers or phone numbers. We can arrange access to any building on request.",
   ];

@@ -11,11 +11,12 @@ import { promisify } from "node:util";
 import { build as bundle } from "esbuild";
 import { GUIDE, guideManifest, guideSource, manifest, networkSource, rulesFrom } from "../src/site/network.mjs";
 import { WORDS } from "../src/site/words.js";
-import { notesFile, waterFile } from "../src/town/publish.mjs";
+import { notesFile, waterFile, worksFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
+import { WORKS } from "../src/town/works.mjs";
 import { caseParts } from "./case.mjs";
 import { frontParts } from "./front.mjs";
-import { localAddress } from "./ports.mjs";
+import { localAddress, publicAddress } from "./ports.mjs";
 
 const run = promisify(execFile);
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -30,7 +31,7 @@ const address = (id) => {
   if (!hosts) {
     return localAddress(id);
   }
-  const url = id === "front" ? hosts.front : hosts.building.replace(":id", id);
+  const url = publicAddress(hosts, id);
   if (!url.endsWith("/")) {
     throw new Error(`The address must end in "/": ${url}`);
   }
@@ -203,13 +204,16 @@ async function buildSite(building) {
   return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules), manifest(building, partners));
 }
 
-/** What the page and its assistant know about the town they are in. `more` names the building. */
+/** What the page and its assistant know about the town they are in. `more` names the building. The department's
+ *  file comes through the page's own server, like the neighbours'. */
 const townFile = ({ mode, relay, more }) => `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.
 export const MODE = ${JSON.stringify(mode)};
 export const TOWN = ${JSON.stringify(TOWN, null, 2)};
 export const RELAY = ${JSON.stringify(relay, null, 2)};
 /** The front page, where a building can be added. */
 export const FRONT = ${JSON.stringify(address("front"))};
+/** The water department's website, and the file it publishes for the buildings. */
+export const WORKS = ${JSON.stringify({ page: address(WORKS.id), address: `${address(WORKS.id)}works.json`, file: relay.to.replace("$1", "works") }, null, 2)};
 
 ${more}`;
 
@@ -305,10 +309,10 @@ const KEEP = { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-
 /** Settings for Vercel: other sites may read the public files, and the kit, fonts and code are kept. */
 function hostSettings(network) {
   const read = ["agent-manifest.json", `${network}.network.json`];
-  const open = [...read, "water.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
+  const open = [...read, "water.json", "works.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
   return {
     ...PLAIN_HOST,
-    rewrites: hosts ? [{ source: "/neighbours/:id([a-z0-9]+).json", destination: `${hosts.building}water.json` }] : [],
+    rewrites: hosts ? [{ source: "/neighbours/works.json", destination: `${hosts.works}works.json` }, { source: "/neighbours/:id([a-z0-9]+).json", destination: `${hosts.building}water.json` }] : [],
     headers: [
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
       { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
@@ -357,9 +361,19 @@ async function buildFront() {
   return publishNetwork(out, GUIDE, guideSource(partners, rulesFrom(kitTemplate, "website_read_case")), guideManifest(partners));
 }
 
+/** The water department's website. The buildings read its works.json, and it reads their water.json. */
+async function buildWorks() {
+  const out = path.join(OUT, WORKS.id);
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  const city = JSON.parse(await readFile(path.join(ROOT, "src/city/city.json"), "utf8"));
+  await writeFile(path.join(out, "works.json"), `${JSON.stringify(worksFile(city, address), null, 2)}\n`);
+  return "";
+}
+
 const only = option("--only");
 const chosen = BUILDINGS.filter((b) => !only || b.id === only);
-const reports = await Promise.all([...chosen.map(buildSite), ...(only ? [] : [buildFront()])]);
+const reports = await Promise.all([...chosen.map(buildSite), ...(only ? [] : [buildFront(), buildWorks()])]);
 const warnings = reports.flatMap((r, i) => r.split("\n").filter((l) => l.startsWith("WARNING")).map((l) => `${chosen[i]?.id ?? "front"}: ${l}`));
 if (process.argv.includes("--verbose")) {
   console.log(reports[0]);

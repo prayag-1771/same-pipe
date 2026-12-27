@@ -7,7 +7,9 @@
 // homes last said "dirty" or "clean", never which homes. `chlorine` is what a strip in the street
 // tap showed that day: "none" for almost none, or "ok".
 // `came` is when someone pressed "the water has come" that day. Day 3 stops while the water is still on its
-// way, and on day 4 the whole supply is nine minutes late.
+// way, and on day 4 the whole supply is nine minutes late. There the four buildings behind the closed pipe get it
+// later still, because it comes round by Green Park.
+// Two pipes leak. The second one shows only on day 4, when the first is closed and clean water passes Lakeview Towers.
 
 export const TOWN = {
   name: "Motipura",
@@ -16,9 +18,9 @@ export const TOWN = {
   days: [
     { day: 1, title: "Day 1", what: "One home sees brown water", whatHi: "एक घर में भूरा पानी" },
     { day: 2, title: "Day 2", what: "Two buildings, four homes", whatHi: "दो इमारतें, चार घर" },
-    { day: 3, title: "Day 3", what: "The answers join up", whatHi: "जवाब आपस में जुड़ते हैं" },
-    { day: 4, title: "Day 4", what: "The department says it is fixed", whatHi: "विभाग ने कहा, ठीक हो गया" },
-    { day: 5, title: "Day 5", what: "The cracked pipe is replaced", whatHi: "टूटी पाइप बदली गई" },
+    { day: 3, title: "Day 3", what: "The answers join up, the pipe is closed", whatHi: "जवाब जुड़े, पाइप बंद हुई" },
+    { day: 4, title: "Day 4", what: "Two buildings clean, two still dirty", whatHi: "दो इमारतें साफ़, दो अब भी गंदी" },
+    { day: 5, title: "Day 5", what: "Both leaking pipes are replaced", whatHi: "दोनों टूटी पाइप बदली गईं" },
   ],
 };
 
@@ -27,8 +29,8 @@ export const TOWN = {
 export const FEEDS = { shanti: "main", vidyalaya: "shanti", gulmohar: "vidyalaya", lakeview: "gulmohar", saikrupa: "lakeview", ashirwad: "saikrupa", palm: "shanti", greenpark: "palm" };
 
 const claim = (day, text) => ({ day, text });
-const FIRST_CLAIM = claim(4, "Line flushed and chlorine added. Problem resolved.");
-const SECOND_CLAIM = claim(5, "Cracked pipe outside the school replaced. Line flushed.");
+const FIRST_CLAIM = claim(4, "Leaking pipe outside the school closed. Problem resolved.");
+const SECOND_CLAIM = claim(5, "Both leaking pipes replaced, lines flushed.");
 
 export const BUILDINGS = [
   {
@@ -50,31 +52,31 @@ export const BUILDINGS = [
   },
   {
     id: "gulmohar", name: "Gulmohar Residency", nameHi: "गुलमोहर रेज़िडेंसी", kind: "housing society", homes: 32, x: 360, y: 325, arrives: "06:08",
-    came: { 1: "06:08", 2: "06:09", 4: "06:17", 5: "06:08" },
+    came: { 1: "06:08", 2: "06:09", 4: "06:25", 5: "06:08" },
     neighbours: ["vidyalaya", "lakeview", "palm", "greenpark"], pipeTap: { 3: "dirty" },
-    days: { 1: [1, 2], 2: [3, 1], 3: [6, 1], 4: [3, 2], 5: [0, 6] }, ill: { 3: 4, 4: 4 },
+    days: { 1: [1, 2], 2: [3, 1], 3: [6, 1], 4: [0, 5], 5: [0, 6] }, ill: { 3: 4, 4: 4 },
     colours: ["brown"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [{ day: 2, kind: "other", text: "Our own tank was cleaned last week, so we do not think it is the tank." }],
   },
   {
     id: "lakeview", name: "Lakeview Towers", nameHi: "लेकव्यू टावर्स", kind: "housing society", homes: 40, x: 470, y: 355, arrives: "06:12",
-    came: { 2: "06:13", 4: "06:22", 5: "06:12" },
+    came: { 2: "06:13", 4: "06:30", 5: "06:12" },
     neighbours: ["gulmohar", "saikrupa"],
-    days: { 1: [0, 1], 2: [1, 1], 3: [3, 1], 4: [1, 1], 5: [0, 5] }, colours: ["yellow", "brown"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
+    days: { 1: [0, 1], 2: [1, 1], 3: [3, 1], 4: [0, 5], 5: [0, 5] }, colours: ["yellow", "brown"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [],
   },
   {
     id: "saikrupa", name: "Sai Krupa Society", nameHi: "साईं कृपा सोसाइटी", kind: "housing society", homes: 18, x: 560, y: 435, arrives: "06:16",
-    came: { 1: "06:16", 4: "06:25", 5: "06:17" },
-    neighbours: ["lakeview", "ashirwad"],
-    days: { 1: [0, 0], 2: [0, 1], 3: [2, 1], 4: [1, 2], 5: [0, 4] }, colours: ["yellow"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
+    came: { 1: "06:16", 4: "06:33", 5: "06:17" },
+    neighbours: ["lakeview", "ashirwad"], pipeTap: { 4: "dirty" },
+    days: { 1: [0, 0], 2: [0, 1], 3: [2, 1], 4: [3, 1], 5: [0, 4] }, colours: ["yellow"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [],
   },
   {
     id: "ashirwad", name: "Ashirwad Apartments", nameHi: "आशीर्वाद अपार्टमेंट्स", kind: "housing society", homes: 28, x: 650, y: 535, arrives: "06:21",
-    came: { 4: "06:30", 5: "06:21" },
-    neighbours: ["saikrupa"], chlorine: { 3: "none" },
-    days: { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [1, 1], 5: [0, 4] }, colours: ["yellow"], claims: [FIRST_CLAIM, SECOND_CLAIM],
+    came: { 4: "06:38", 5: "06:21" },
+    neighbours: ["saikrupa"], chlorine: { 3: "none", 4: "none" },
+    days: { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [3, 1], 5: [0, 4] }, colours: ["yellow"], claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [{ day: 3, kind: "other", text: "Reminder: monthly meeting on Sunday at 6 pm." }],
   },
   {

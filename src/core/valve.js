@@ -2,6 +2,7 @@
 // valve, and the morning water reaches the buildings one after the other. So once the place where
 // contamination enters is known, every building after it can close its valve before that water comes.
 // Pure functions: no page, no network, no clock.
+import { clockOf } from "./arrival.js";
 import { minutes } from "./story.js";
 
 /**
@@ -22,8 +23,20 @@ export function valvePlan({ town, place, buildings }) {
   return { first: first.id, at: first.arrives, heard: place.heard !== false, list };
 }
 
-/** One building's part of the plan: "close", "open" again after its homes closed the case, or null. */
-export function valveFor(id, plan, { message, case: state } = {}) {
+/**
+ * One building's part of the plan: "close", "open" again after its homes closed the case, or null. Where the water
+ * department has closed the leaking pipe, `news` from newsFor() says so, and `water` is from waterToday(). Then the
+ * tank waits: "wash" until the first new water has washed the pipes, or "dry" while no water comes at all.
+ */
+export function valveFor(id, plan, { message, case: state } = {}, { news = [], water } = {}) {
+  const dry = news.find((n) => n.kind === "dry");
+  const round = news.find((n) => n.kind === "round" && n.wash);
+  if (dry) {
+    return { act: "dry", mended: dry.mended };
+  }
+  if (round) {
+    return { act: "wash", by: round.by, wash: round.wash, about: water.about, until: clockOf(minutes(water.about) + round.wash) };
+  }
   const mine = plan.list.find((s) => s.id === id);
   if (mine) {
     return { act: "close", ...mine, first: plan.first, heard: plan.heard };
@@ -45,6 +58,30 @@ export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language =
     return hi
       ? "हमारे घरों ने पानी फिर से साफ़ बताया है। पहले सड़क वाले नल से थोड़ा पानी बहने दें, फिर टंकी का वाल्व खोलें।"
       : "Our homes say the water is clean again. Let the street tap run for a while first, then open the tank's valve.";
+  }
+  const washed = { en: "Have our tank emptied and washed before that.", hi: "उससे पहले हमारी टंकी खाली करके धुलवाएँ।" };
+  if (valve.act === "dry") {
+    return (hi ? [
+      "हमारी टंकी का वाल्व बंद रखें। पानी अभी नहीं आएगा।",
+      `जल विभाग ने टूटी पाइप बंद कर दी है, और किसी दूसरी पाइप से पानी हम तक नहीं आ सकता। ${valve.mended ? "पाइप आज बदली जा रही है।" : "पाइप बदले जाने तक पानी नहीं आएगा।"}`,
+      "जब तक यह पेज वाल्व खोलने को न कहे, इसे बंद रखें।", washed.hi,
+    ] : [
+      "Keep the valve of our water tank closed. No water comes for now.",
+      `The water department has closed the leaking pipe, and no other pipe reaches us. ${valve.mended ? "It is being replaced today." : "Water comes again when it is replaced."}`,
+      "Keep the valve closed until this page says to open it.", washed.en,
+    ]).join("\n");
+  }
+  if (valve.act === "wash") {
+    const by = nameOf(valve.by);
+    return (hi ? [
+      `हमारी टंकी का वाल्व ${valve.until} बजे तक बंद रखें।`,
+      `जल विभाग ने टूटी पाइप बंद कर दी है। आज का पानी ${by.hi} की तरफ़ से लगभग ${valve.about} बजे आएगा। पहले ${valve.wash} मिनट वह सिर्फ़ पाइपें धोएगा।`,
+      `${valve.until} के बाद सड़क वाले नल का पानी देखें। वह साफ़ आए, तभी वाल्व खोलें।`, washed.hi,
+    ] : [
+      `Keep the valve of our water tank closed until ${valve.until}.`,
+      `The water department has closed the leaking pipe. Today's water comes round by ${by.en} at about ${valve.about}. For the first ${valve.wash} minutes it only washes the pipes.`,
+      `After ${valve.until}, look at the water in the street tap. Open the valve only if it runs clear.`, washed.en,
+    ]).join("\n");
   }
   const { after } = valve;
   const arrives = coming ?? valve.arrives;

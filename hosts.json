@@ -1,4 +1,5 @@
 {
   "front": "https://same-pipe.vercel.app/",
-  "building": "https://same-pipe-:id.vercel.app/"
+  "building": "https://same-pipe-:id.vercel.app/",
+  "works": "https://same-pipe-waterworks.vercel.app/"
 }

@@ -1,6 +1,10 @@
-// Turns the invented town into the two files of each building's site: water.json, which anyone
-// may read, and notes.json, which only its own page and its own assistant read.
+// Turns the invented town into the files its websites publish. A building has two: water.json, which anyone
+// may read, and notes.json, which only its own page and its own assistant read. The water department has one,
+// works.json, and works it out from the buildings' files.
+import { checkedSite } from "../core/neighbours.js";
+import { areaOf, worksDays } from "../core/works.js";
 import { BUILDINGS, TOWN } from "./town.mjs";
+import { LOG, WORKS } from "./works.mjs";
 
 /** `address(id)` gives the web address of a building's folder, ending in "/". */
 export function waterFile(building, address) {
@@ -44,5 +48,16 @@ export function notesFile(building) {
     version: 1,
     note: "What happened near this building. For its own page and its own assistant. In a real town this would sit behind the building's own login.",
     id: building.id, notes: building.notes,
+  };
+}
+
+/** What the water department did on each day. `city` is city.json, which has the department's pipes in it. */
+export function worksFile(city, address) {
+  const sites = BUILDINGS.map((b) => checkedSite(waterFile(b, address), `${address(b.id)}water.json`));
+  return {
+    version: 1,
+    note: "Invented department of an invented town. Its valves, pipes and crews are simulated.",
+    id: WORKS.id, name: WORKS.name, nameHi: WORKS.nameHi, page: "./",
+    days: worksDays(areaOf(city, WORKS.tank), sites, TOWN.lastDay, LOG),
   };
 }

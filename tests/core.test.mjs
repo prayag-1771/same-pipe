@@ -159,9 +159,9 @@ test("one complaint is not an alarm", () => {
 
 test("a repair claim does not end a warning, residents do", () => {
   const four = follow(TOWN_SITES, 4).buildings;
-  assert.equal(four.gulmohar.case, "reopened");
-  assert.equal(four.gulmohar.message, "strong");
+  assert.equal(four.saikrupa.case, "reopened", "the department says resolved, and three homes still see dirty water");
   assert.equal(four.saikrupa.message, "strong");
+  assert.equal(four.gulmohar.case, "closed");
   const five = follow(TOWN_SITES, 5).buildings;
   for (const id of ["gulmohar", "lakeview", "saikrupa", "ashirwad"]) {
     assert.deepEqual(five[id], { case: "closed", message: "none" }, id);
@@ -170,7 +170,7 @@ test("a repair claim does not end a warning, residents do", () => {
 
 test("the record keeps every day as it was", () => {
   const { history } = follow(TOWN_SITES, 5);
-  assert.deepEqual(history.map((h) => [h.day, h.buildings.gulmohar.case]), [[1, "none"], [2, "open"], [3, "open"], [4, "reopened"], [5, "closed"]]);
+  assert.deepEqual(history.map((h) => [h.day, h.buildings.gulmohar.case]), [[1, "none"], [2, "open"], [3, "open"], [4, "closed"], [5, "closed"]]);
 });
 
 test("silence never closes a case", () => {
@@ -394,9 +394,8 @@ test("water on its way: a building sees the last building on its own pipe that p
 });
 
 test("when the whole supply is late, every building that waits gets the later time", () => {
-  const late = waterAt("gulmohar", 4, pressedOn(4, { shanti: "06:09", vidyalaya: "06:14" }));
+  const late = waterAt("gulmohar", 2, pressedOn(2, { shanti: "06:09", vidyalaya: "06:14" }));
   assert.deepEqual([late.state, late.about, late.late], ["coming", "06:17", 9]);
-  assert.deepEqual([waterAt("gulmohar", 4).state, waterAt("gulmohar", 4).late], ["here", 9]);
 });
 
 test("nobody pressed: the page says the usual time and does not guess", () => {

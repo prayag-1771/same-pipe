@@ -23,11 +23,13 @@ export function dayName(day, date, language = "en") {
 /** The same, for a site that says which date each of its days is. */
 export const dayAt = (site, day, language) => dayName(day, site.days.find((d) => d.day === day)?.date, language);
 
-/** One building's published facts on one day, in the shape traceDirt() takes. */
+/** One building's published facts on one day, in the shape traceDirt() takes. `tasted` is there when the water its
+ *  homes speak of came another way than usual (works.js): later, and at one building out of another street. */
 export function onDay(site, day) {
   const facts = site.days.find((d) => d.day === day) || {};
+  const { tasted } = facts;
   return {
-    id: site.id, x: site.x, y: site.y, minute: minutes(site.arrives), fedBy: site.fedBy,
+    id: site.id, x: site.x, y: site.y, minute: minutes(site.arrives) + (tasted?.later ?? 0), fedBy: tasted?.into === site.id ? tasted.by : site.fedBy,
     dirty: facts.dirty || 0, clean: facts.clean || 0, pipeTap: facts.pipeTap, chlorine: facts.chlorine, near: nearBy(site, day),
   };
 }

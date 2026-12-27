@@ -6,13 +6,13 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILDINGS } from "../src/town/town.mjs";
+import { SITES, publicAddress } from "./ports.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const hosts = JSON.parse(await readFile(path.join(ROOT, "hosts.json"), "utf8"));
 const asked = process.argv.slice(2);
-const ids = asked.length ? asked : ["front", ...BUILDINGS.map((b) => b.id)];
-const address = (id) => (id === "front" ? hosts.front : hosts.building.replace(":id", id));
+const ids = asked.length ? asked : SITES;
+const address = (id) => publicAddress(hosts, id);
 const TOGETHER = 3;
 const TRIES = 3;
 
