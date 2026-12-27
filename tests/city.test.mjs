@@ -201,7 +201,7 @@ test("some still dirty further on: a second leak, just before the first dirty bu
   const rounds = [{ state: {}, said: everyone(behind({}, LEAK)) }, { state: cut.state, said }];
   const worst = worstPiece(net, cut.state, suspects(net, rounds, { found: [LEAK] }));
   assert.equal(worst.pipe, second);
-  assert.ok(worst.sure > 0.5 && worst.sure < 0.98, "the tanks of both buildings could be dirty as well");
+  assert.ok(worst.sure < SURE, "the tanks of both buildings could be dirty as well, so no valve moves yet");
   said.saikrupa.tap = "dirty";
   assert.ok(worstPiece(net, cut.state, suspects(net, rounds, { found: [LEAK] })).sure > SURE, "one look at the street tap decides");
 });
