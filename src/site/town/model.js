@@ -21,27 +21,66 @@ const plain = (geometry) => {
   return g;
 };
 
-/** Collects painted shapes and joins them into one mesh, so a building is one draw. */
-class Parts {
+const CUBE = plain(new THREE.BoxGeometry(1, 1, 1)).attributes;
+
+/** Collects painted shapes and joins them into one, so a building is one draw. */
+export class Parts {
   constructor() {
     this.list = [];
+    this.boxes = [];
   }
 
   add(geometry, colour, x = 0, y = 0, z = 0) {
     const g = plain(geometry).translate(x, y, z);
-    const c = new THREE.Color(colour);
-    const n = g.attributes.position.count;
-    g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    const { r, g: green, b } = new THREE.Color(colour);
+    const paint = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < paint.length; i += 3) {
+      paint[i] = r;
+      paint[i + 1] = green;
+      paint[i + 2] = b;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(paint, 3));
     this.list.push(g);
     return this;
   }
 
+  /** A box, kept as seven numbers until shape() writes them all at once. */
   box(w, h, d, colour, x, y, z) {
-    return this.add(new THREE.BoxGeometry(w, h, d), colour, x, y, z);
+    this.boxes.push([w, h, d, x, y, z, colour]);
+    return this;
+  }
+
+  /** Everything collected so far as one shape. */
+  shape() {
+    const [corner, face] = [CUBE.position.array, CUBE.normal.array];
+    const one = corner.length;
+    const [position, normal, paint] = [0, 1, 2].map(() => new Float32Array(one * this.boxes.length));
+    const colour = new THREE.Color();
+    this.boxes.forEach(([w, h, d, x, y, z, c], n) => {
+      colour.set(c);
+      const at = n * one;
+      normal.set(face, at);
+      for (let i = 0; i < one; i += 3) {
+        position[at + i] = corner[i] * w + x;
+        position[at + i + 1] = corner[i + 1] * h + y;
+        position[at + i + 2] = corner[i + 2] * d + z;
+        paint[at + i] = colour.r;
+        paint[at + i + 1] = colour.g;
+        paint[at + i + 2] = colour.b;
+      }
+    });
+    if (!this.boxes.length) {
+      return mergeGeometries(this.list);
+    }
+    const boxes = new THREE.BufferGeometry();
+    boxes.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    boxes.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    boxes.setAttribute("color", new THREE.BufferAttribute(paint, 3));
+    return this.list.length ? mergeGeometries([boxes, ...this.list]) : boxes;
   }
 
   done(material) {
-    const mesh = new THREE.Mesh(mergeGeometries(this.list), material);
+    const mesh = new THREE.Mesh(this.shape(), material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
@@ -99,36 +138,39 @@ function pipeMask(plan, ways) {
   return { mask, gapAt };
 }
 
-const CUT = /* glsl */ `
-uniform sampler2D uMask; uniform vec4 uGround; uniform vec3 uPit; uniform float uOpen; uniform float uFar;
-varying vec2 vSpot;
+export const GRAIN = /* glsl */ `
 float speck(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float grain(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
-}
+}`;
+const CUT = /* glsl */ `
+uniform sampler2D uMask; uniform vec4 uGround; uniform vec3 uPit; uniform float uOpen; uniform float uFar;
+varying vec2 vSpot;
+${GRAIN}
 vec2 street() { return texture2D(uMask, (vSpot - uGround.xy) / uGround.zw).rg * vec2(${REACH.toFixed(2)}, uFar); }
 float inPit() { return uPit.z > 0.02 ? uPit.z - distance(vSpot, uPit.xy) : -9.0; }
 `;
 
-/** Adds the dug-up streets to an ordinary material. */
-function withCut(material, uniforms, code) {
+/** Adds the dug-up streets to an ordinary material. `cut` reads the mask, `code` runs for every dot. */
+export function withCut(material, uniforms, code, cut = CUT) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vSpot;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xz;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${CUT}`)
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${cut}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${code}`);
   };
+  material.customProgramCacheKey = () => cut + code;
   return material;
 }
 
 /** Straight bands of soil down the sides of a trench, along `points` pushed out by `half`. */
-function bands(lines) {
+export function bands(lines, layers = LAYERS) {
   const position = [];
   const colour = [];
   const normal = [];
-  const depths = LAYERS.map(([from, high, low], i) => [from, LAYERS[i + 1]?.[0] ?? -FLOOR, new THREE.Color(high), new THREE.Color(low)]);
+  const depths = layers.map(([from, high, low], i) => [from, layers[i + 1]?.[0] ?? -FLOOR, new THREE.Color(high), new THREE.Color(low)]);
   for (const { line, inward } of lines) {
     for (let i = 1; i < line.length; i += 1) {
       const [a, b] = [line[i - 1], line[i]];
@@ -149,7 +191,8 @@ function bands(lines) {
   return shape;
 }
 
-function besides(points, half) {
+/** Both edges of a trench, each with the direction that points into it. */
+export function besides(points, half) {
   return [-1, 1].map((side) => {
     const line = [];
     const inward = [];
@@ -165,8 +208,8 @@ function besides(points, half) {
   });
 }
 
-function ring(at, radius) {
-  const around = Array.from({ length: 33 }, (_, i) => (i / 32) * Math.PI * 2);
+export function ring(at, radius, corners = 32) {
+  const around = Array.from({ length: corners + 1 }, (_, i) => (i / corners) * Math.PI * 2);
   return { line: around.map((a) => ({ x: at.x + Math.cos(a) * radius, z: at.z + Math.sin(a) * radius })), inward: around.map((a) => ({ x: -Math.cos(a), z: -Math.sin(a) })) };
 }
 
@@ -255,7 +298,7 @@ function paintGround(plan, ways, gapAt) {
 }
 
 /** The cut face of the block, with stones in the red earth. */
-function soilFace() {
+export function soilFace() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 256;
@@ -292,7 +335,7 @@ function soilFace() {
 }
 
 /** The cut faces around the block, with the soil picture running on from one to the next. */
-function cliffs(block) {
+export function cliffs(block) {
   const position = [];
   const normal = [];
   const uv = [];
@@ -648,7 +691,7 @@ export function valves(joints, y) {
   for (const turn of [0, Math.PI / 2]) {
     parts.add(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6).rotateZ(Math.PI / 2).rotateY(turn), PAINT.band, 0, 0.96, 0);
   }
-  const mesh = new THREE.InstancedMesh(mergeGeometries(parts.list), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), joints.length);
+  const mesh = new THREE.InstancedMesh(parts.shape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), joints.length);
   joints.forEach((j, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(j.x, y, j.z)));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -696,7 +739,7 @@ export function neighbourhood(plan, gapAt, material) {
   if (spots.length) {
     group.add(parts.done(material));
   }
-  if (glow.list.length) {
+  if (glow.boxes.length) {
     const lights = glow.done(new THREE.MeshBasicMaterial({ vertexColors: true }));
     lights.castShadow = false;
     group.add(lights);

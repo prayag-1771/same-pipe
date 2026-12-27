@@ -1,6 +1,7 @@
 // Where everything of the big city stands in the model, worked out from city.json. Metres become model
-// units, every street gets its drinking water pipe and its sewer side by side, and houses and trees
-// fill the blocks. Numbers only: model.js gives them shapes, and drawing.js draws them flat.
+// units, and every street gets its drinking water pipe and its sewer side by side. fillBlocks() finds room
+// for the buildings, the small houses and the trees; that takes a second, so scripts/make_city.mjs does it once
+// and keeps the answer in drawn.json. Numbers only: model.js gives them shapes, and drawing.js draws them flat.
 import { seeded } from "../../core/pipe.js";
 
 /** Metres in one unit of the model. */
@@ -18,12 +19,12 @@ const MARGIN = 2.4;
 export const waterRadius = (mm) => 0.12 + mm / 1350;
 export const sewerRadius = (mm) => 0.24 + mm / 2400;
 
-const long = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+const long = (a, b) => Math.sqrt((b.x - a.x) ** 2 + (b.z - a.z) ** 2);
 /** How far a spot is from the stretch between two others. */
 export function toStretch(p, a, b) {
   const [dx, dz] = [b.x - a.x, b.z - a.z];
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+  return Math.sqrt((p.x - a.x - t * dx) ** 2 + (p.z - a.z - t * dz) ** 2);
 }
 const toLine = (p, line) => {
   let best = Infinity;
@@ -32,6 +33,21 @@ const toLine = (p, line) => {
   }
   return best;
 };
+
+/** The part of a line that lies between the left and the right edge. */
+function within(line, { left, right }) {
+  const inside = [];
+  line.forEach((p, i) => {
+    for (const x of i ? [left, right].filter((e) => (line[i - 1].x - e) * (p.x - e) < 0) : []) {
+      const a = line[i - 1];
+      inside.push({ x, z: a.z + ((p.z - a.z) * (x - a.x)) / (p.x - a.x) });
+    }
+    if (p.x >= left && p.x <= right) {
+      inside.push(p);
+    }
+  });
+  return inside;
+}
 
 /** One pipe between two street corners: it leaves the corner, runs along its side of the street, and comes back in. */
 function sideRun(a, b, side) {
@@ -48,14 +64,35 @@ function sideRun(a, b, side) {
   return [{ x: a.x + corner, z: a.z + corner }, beside(a, out), beside(b, -out), { x: b.x + corner, z: b.z + corner }];
 }
 
-/** `city` is city.json. Returns everything the model and the drawing need, in model units, the middle at 0. */
-export function layCity(city) {
+const EACH = { places: 2, houses: 7, trees: 5 };
+const two = (n) => Math.round(n * 100) / 100;
+
+/** The answer of fillBlocks() as short lists of numbers, for drawn.json. */
+export const packed = ({ places, houses, trees }) => ({
+  places: places.flatMap((p) => [two(p.x), two(p.z)]),
+  houses: houses.flatMap((h) => [two(h.x), two(h.z), two(h.w), two(h.d), two(h.h), two(h.turn), h.kind]),
+  trees: trees.flatMap((t) => [two(t.x), two(t.z), two(t.tree), two(t.turn), Number(t.tall)]),
+});
+
+const unpacked = (drawn, what, make) => Array.from({ length: drawn[what].length / EACH[what] }, (_, i) => make(drawn[what].slice(i * EACH[what], (i + 1) * EACH[what]), i));
+
+/** `city` is city.json, `drawn` drawn.json. Returns everything the model and the drawing need, in model units, the middle at 0. */
+export function layCity(city, drawn) {
+  const plan = layStreets(city);
+  const spots = unpacked(drawn, "places", ([x, z]) => ({ x, z }));
+  return {
+    ...plan, places: plan.places.map((p, i) => ({ ...p, ...spots[i] })),
+    houses: unpacked(drawn, "houses", ([x, z, w, d, h, turn, kind]) => ({ x, z, w, d, h, turn, kind })),
+    trees: unpacked(drawn, "trees", ([x, z, tree, turn, tall]) => ({ x, z, tree, turn, tall: Boolean(tall) })),
+  };
+}
+
+/** Everything but the spots of the buildings, houses and trees. */
+export function layStreets(city) {
   const spot = ([x, y]) => ({ x: (x - city.size.wide / 2) / METRES, z: (y - city.size.deep / 2) / METRES });
-  const random = seeded(411);
-  const between = (a, b) => a + random() * (b - a);
   const edge = { left: -city.size.wide / 2 / METRES - MARGIN, right: city.size.wide / 2 / METRES + MARGIN, back: -city.size.deep / 2 / METRES - MARGIN, front: city.size.deep / 2 / METRES + MARGIN };
   const node = new Map([...city.places, ...city.tanks].map((p) => [p.id, { id: p.id, ...spot([p.x, p.y]) }]));
-  const river = { half: city.river.wide / 2 / METRES, line: city.river.line.map(spot), lake: { ...spot([city.river.lake.x, city.river.lake.y]), rx: city.river.lake.wide / 2 / METRES, rz: city.river.lake.deep / 2 / METRES } };
+  const river = { half: city.river.wide / 2 / METRES, line: within(city.river.line.map(spot), edge), lake: { ...spot([city.river.lake.x, city.river.lake.y]), rx: city.river.lake.wide / 2 / METRES, rz: city.river.lake.deep / 2 / METRES } };
   const plant = { ...spot([city.plant.x, city.plant.y]), w: city.plant.wide / METRES, d: city.plant.deep / METRES };
   const tanks = city.tanks.map((t) => ({ ...node.get(t.id), name: t.name }));
 
@@ -89,6 +126,25 @@ export function layCity(city) {
     ...mains.map((m) => ({ points: m.points, half: 0.55 + m.radius, start: 0, end: far })),
   ];
 
+  const places = city.places.map((p) => {
+    const lane = p.kind === "lane";
+    const across = p.kind === "school" ? 6 : lane || p.homes > 44 ? 5 : 4;
+    return {
+      ...p, joint: node.get(p.id), across, w: across * 0.72 + 0.46, d: p.kind === "school" ? 2.1 : 2.3,
+      floors: p.kind === "flats" ? Math.max(2, Math.min(7, Math.round(p.homes / 9))) : 2,
+    };
+  });
+  const { left, right, back, front } = edge;
+  const cut = 1.6;
+  const block = [[left + cut, back], [right - cut, back], [right, back + cut], [right, front - cut], [right - cut, front], [left + cut, front], [left, front - cut], [left, back + cut]].map(([x, z]) => ({ x, z }));
+  return { name: city.name, edge, block, far, node, streets, pipes, sewers, mains, ways, places, tanks, river, plant };
+}
+
+/** Finds room for the buildings that answer, then for small houses and trees. `plan` is layStreets(city). */
+export function fillBlocks(plan) {
+  const { edge, streets, sewers, mains, river, tanks, plant } = plan;
+  const random = seeded(411);
+  const between = (a, b) => a + random() * (b - a);
   // ---- the buildings that answer ----
   /** Whether an upright box keeps this far from a stretch of road, river or sewer. */
   const keeps = (box, a, b, half) => {
@@ -106,12 +162,8 @@ export function layCity(city) {
     ...river.line.slice(1).map((b, i) => [river.line[i], b, river.half + 0.35]),
   ];
   const places = [];
-  for (const p of city.places) {
-    const here = node.get(p.id);
-    const lane = p.kind === "lane";
-    const across = p.kind === "school" ? 6 : lane ? 5 : p.homes > 44 ? 5 : 4;
-    const [w, d] = [across * 0.72 + 0.46, p.kind === "school" ? 2.1 : 2.3];
-    const floors = p.kind === "school" || p.kind === "clinic" ? 2 : lane ? 2 : Math.max(2, Math.min(7, Math.round(p.homes / 9)));
+  for (const p of plan.places) {
+    const { joint: here, w, d } = p;
     const near = stretches.filter(([a, b]) => toStretch(here, a, b) < 11);
     // As near to its corner as there is room, best behind it, so that it hides no pipe.
     let best = null;
@@ -131,7 +183,10 @@ export function layCity(city) {
         }
       }
     }
-    places.push({ ...p, joint: here, x: best?.x ?? here.x, z: best?.z ?? here.z - 3.4, w, d, across, floors, fits: Boolean(best) });
+    if (!best) {
+      throw new Error(`No room for ${p.name}`);
+    }
+    places.push({ ...p, x: best.x, z: best.z });
   }
 
   // ---- houses and trees that only fill the blocks ----
@@ -192,8 +247,5 @@ export function layCity(city) {
     plantTree({ x: between(edge.left, edge.right), z: between(edge.back, edge.front) }, between(0.6, 1.1));
   }
 
-  const { left, right, back, front } = edge;
-  const cut = 1.6;
-  const block = [[left + cut, back], [right - cut, back], [right, back + cut], [right, front - cut], [right - cut, front], [left + cut, front], [left, front - cut], [left, back + cut]].map(([x, z]) => ({ x, z }));
-  return { edge, block, far, node, streets, pipes, sewers, mains, ways, places, tanks, river, plant, houses, trees, spot };
+  return { places, houses, trees };
 }

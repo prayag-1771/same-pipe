@@ -1,5 +1,5 @@
 // Draws up the invented city once and writes it to src/city/city.json, so the pages, the tests and
-// the simulations all use the same pipes. The city is invented, and no pipe in it is a real one. Its
+// the simulations all use the same pipes. Where each building, house and tree stands in the model goes to drawn.json. The city is invented, and no pipe in it is a real one. Its
 // shape is taken from Nagpur: storage tanks that each feed an area of their own, a river from west to
 // east, old lanes in the middle with planned streets around them, and sewers in three zones that run
 // downhill to one treatment plant in the east.
@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { cutOff, newPipesFor, ready } from "../src/core/backup.js";
 import { drawnBy, THIS_YEAR } from "../src/core/pressure.js";
 import { seeded } from "../src/core/pipe.js";
+import { fillBlocks, layStreets, packed } from "../src/site/city/plan.js";
 import { BUILDINGS, FEEDS } from "../src/town/town.mjs";
 
 const random = seeded(20261228);
@@ -402,3 +403,4 @@ if (new Set(places.map((p) => p.id)).size !== places.length) {
   throw new Error("Two places have the same id.");
 }
 writeFileSync(fileURLToPath(new URL("../src/city/city.json", import.meta.url)), `${JSON.stringify(city)}\n`);
+writeFileSync(fileURLToPath(new URL("../src/city/drawn.json", import.meta.url)), `${JSON.stringify(packed(fillBlocks(layStreets(city))))}\n`);

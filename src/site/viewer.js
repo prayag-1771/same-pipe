@@ -39,7 +39,7 @@ export function rounded(corners, radius = 0.4, step = 0.3) {
 }
 
 /** One website asks another: light goes from `start` to `end` and comes back. */
-export function arc(start, end, group, all) {
+export function arc(start, end, group, all, thick = 0.07) {
   const far = start.distanceTo(end);
   const middle = start.clone().lerp(end, 0.5).setY(Math.max(start.y, end.y) + 2.4 + far * 0.2);
   const material = new THREE.ShaderMaterial({
@@ -55,7 +55,7 @@ export function arc(start, end, group, all) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(start, middle, end), 44, 0.07, 8), material);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(start, middle, end), 44, thick, 8), material);
   mesh.renderOrder = 3;
   group.add(mesh);
   all.add(mesh);
