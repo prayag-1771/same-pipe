@@ -219,7 +219,7 @@ PORT=8301 LOCAL=1 node server.mjs
 PORT=8302 LOCAL=1 node server.mjs
 ```
 
-The README in the .zip says how to put one online.
+Then add each one's address on the other's page, under "Is a building missing?". The README in the .zip says how to put one online.
 
 ### Put it online
 
