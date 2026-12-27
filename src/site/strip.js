@@ -2,7 +2,6 @@
 // and presses three spots in it. The photo stays in the browser. The reading is in core/strip.js.
 import { colourAt, readStrip } from "../core/strip.js";
 import { stripPhoto } from "./strip-photo.js";
-import { WORDS } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 const SPOTS = ["pad", "zero", "some"];
@@ -106,7 +105,7 @@ export class StripTest {
   }
 
   render() {
-    const w = WORDS[this.page.language];
+    const w = this.page.words;
     const { result } = this;
     $("strip-stage").hidden = !this.picture;
     $("strip-ask").textContent = this.failed ? w.stripFailed : !this.picture ? "" : result ? (this.madeUp ? w.stripMadeUp : "") : `${this.spots.length + 1}/3 ${w.stripPress[SPOTS[this.spots.length]]}`;

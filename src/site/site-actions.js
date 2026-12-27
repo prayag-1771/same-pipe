@@ -2,9 +2,14 @@
 // buttons call, so the assistant cannot do more than a visitor can.
 import { App } from "./app.js";
 import { KINDS } from "./core/notes.js";
+import { MODE, TOWN } from "./town.js";
 
 const nothing = { type: "object", properties: {}, additionalProperties: false };
-const DAY = { type: "integer", minimum: 1, maximum: 5, description: "Replay day from 1 to 5. Leave it out for the day the page shows." };
+/** A real building shows its last days, and the invented town the five days of the replay. */
+const LIVE = MODE === "live";
+const [first, last] = [TOWN.days[0].day, TOWN.days.at(-1).day];
+const RANGE = LIVE ? `Day from ${first} to ${last}. ${last} is today, ${last - 1} yesterday.` : "Replay day from 1 to 5.";
+const DAY = { type: "integer", minimum: first, maximum: last, description: `${RANGE} Leave it out for the day the page shows.` };
 
 export function registerActions(actions) {
   actions.register({
@@ -69,9 +74,9 @@ export function registerActions(actions) {
   });
   actions.register({
     name: "show_day",
-    description: "Show another day of the replay on the page, only when the visitor asks. Returns that day's advice for this building.",
+    description: "Show another day on the page, only when the visitor asks. Returns that day's advice for this building.",
     effect: "write",
-    inputSchema: { type: "object", additionalProperties: false, required: ["day"], properties: { day: { ...DAY, description: "Replay day from 1 to 5." } } },
+    inputSchema: { type: "object", additionalProperties: false, required: ["day"], properties: { day: { ...DAY, description: RANGE } } },
     execute: (args) => App.page.setDay(args.day),
   });
   actions.register({
@@ -90,6 +95,10 @@ export function registerActions(actions) {
       return App.page.writeMessage(args.for, args.language);
     },
   });
+  if (LIVE) {
+    // A real building shares the warning in its own group. This page has no way to reach the homes.
+    return;
+  }
   actions.register({
     name: "send_to_homes",
     description: "Send the page's own message to every home in this building. Only when the visitor asks to send it. In the same turn, first call website_get_water_status and pass its advice. The browser asks the visitor to confirm. The wording cannot be changed.",

@@ -1,13 +1,15 @@
+import { dayAt } from "./story.js";
+
 /** One building's facts on one day, for its own assistant and for other sites'. */
 export function ownFacts(site, day) {
   const d = site.days.find((x) => x.day === day) || {};
   return {
-    building: site.name, kind: site.kind, day, homes: site.homes, homesDirty: d.dirty || 0, homesClean: d.clean || 0,
+    building: site.name, kind: site.kind, day, ...(d.date && { date: dayAt(site, day) }), homes: site.homes, homesDirty: d.dirty || 0, homesClean: d.clean || 0,
     homesSilent: Math.max(0, site.homes - (d.dirty || 0) - (d.clean || 0)), homesWithIllness: d.ill || "none",
     colours: d.colours || [], smell: d.smell === true, streetPipeTap: d.pipeTap || "not checked",
     chlorineStrip: { none: "almost no chlorine", ok: "chlorine is there" }[d.chlorine] ?? "not tested", waterArrives: site.arrives, waterCameThisDay: d.came || "nobody here pressed that it came",
     repairClaim: d.repairClaim || "none",
-    happenedNearUs: (site.notes ?? []).filter((note) => note.day <= day).map((note) => `Day ${note.day}: ${note.text}`),
+    happenedNearUs: (site.notes ?? []).filter((note) => note.day <= day).map((note) => `${dayAt(site, note.day)}: ${note.text}`),
     page: site.page,
   };
 }
@@ -29,18 +31,19 @@ export const SETTLED = 0.75;
  *  `asked` holds the neighbours that were asked, and `alone` is the place the numbers alone gave. */
 export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [], valves = [] }) {
   const names = (keep) => town.filter((site) => keep(facts[site.id], buildings[site.id])).map((site) => site.name);
-  const known = place.kind !== "none";
+  const known = place.kind === "pipe" || place.kind === "tank";
+  const unknown = place.kind === "alone" ? "not known: no other building has answered, so it can be the street pipe or this building's own tank" : "not known: fewer than three homes say dirty";
   const [first] = place.roads;
   const settled = first?.chance >= SETTLED;
   const before = alone.roads.find((road) => road.from === first?.from);
   const said = (site) => {
-    const notes = (site?.notes ?? []).filter((note) => note.day <= day).map((note) => `Day ${note.day}: ${note.text}`);
+    const notes = (site?.notes ?? []).filter((note) => note.day <= day).map((note) => `${dayAt(site, note.day)}: ${note.text}`);
     return !site?.asked ? "did not answer" : notes.length ? notes : "nothing happened near us";
   };
   return {
     ok: true,
     day,
-    contaminationEnters: !known ? "not known: fewer than three homes say dirty" : place.kind === "tank" ? `inside ${nameOf(place.before)}'s own tank` : `in the pipe just before ${nameOf(place.before)}`,
+    contaminationEnters: !known ? unknown : place.kind === "tank" ? `inside ${nameOf(place.before)}'s own tank` : place.heard === false ? `in the street pipe, somewhere before ${nameOf(place.before)}: no building before it has said yet that its water is clean` : `in the pipe just before ${nameOf(place.before)}`,
     ...(known && { howSure: percent(place.sure) }),
     possiblePipes: place.roads.map((road) => `from ${nameOf(road.from)}, ${percent(road.chance)}`),
     homesSayingDirty: town.filter(({ id }) => facts[id].dirty).map(({ id, name }) => `${name} ${facts[id].dirty}`).join(", ") || "none",

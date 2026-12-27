@@ -4,7 +4,7 @@
 // hosts.json holds the public addresses, with :id where a building's name goes. Without it,
 // each one gets its own port on this computer, which the browser also treats as a separate site.
 import { execFile } from "node:child_process";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -67,9 +67,10 @@ async function mountScript({ page, greeting, dialogs = "{}", review = "    retur
   return source.replace(/^\/\/ TODO:.*\n\/\/ Use the URL.*\n\/\/ keeps the page.*\n\/\/ live URL mode\.\n/m, "");
 }
 
-const buildingMount = (building) => mountScript({
+const buildingMount = (building, live = false) => mountScript({
   page: "app.js",
   greeting: `नमस्ते! Tell me how your tap looks, or ask if ${building.name}'s water is safe today. I can also ask the neighbouring buildings what they know. Hindi or English is fine.`,
+  ...(!live && {
   dialogs: `{
     "send_to_homes": {
       title: "Send this message to every home?",
@@ -83,13 +84,14 @@ const buildingMount = (building) => mountScript({
       return check.ok ? { "Homes": check.homes, "Message": check.text } : { refusal: check.reason };
     }
     return {};`,
+  }),
 });
 
-async function assistantSection(building) {
+async function assistantSection(building, live = false) {
   const section = await readFile(path.join(KIT, "templates/assistant-section.html"), "utf8");
   const chips = ["ask1", "ask2", "ask3"].map((key) => `<button type="button" data-ask data-t="${key}">${WORDS.en[key]}</button>`).join("");
   let privacy = "";
-  const recorded = building.id === RECORDED
+  const recorded = live ? "" : building.id === RECORDED
     ? `<div class="recorded"><p data-t="runWhy">${WORDS.en.runWhy}</p><button type="button" id="run-play" class="button">${WORDS.en.runPlay}</button>
     <div id="run-box" hidden><p id="run-note" class="fine"></p><ol id="run-lines" class="log" aria-live="polite" tabindex="0"></ol><div id="run-answer" class="answer-box" hidden></div></div></div>`
     : `<p class="recorded"><a href="${address(RECORDED)}?run#assistant" data-t="runElsewhere">${WORDS.en.runElsewhere}</a></p>`;
@@ -174,7 +176,7 @@ async function buildSite(building) {
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true });
   await cp(appCode, out, { recursive: true });
-  for (const file of ["facts.js", "site-actions.js"]) {
+  for (const file of ["site-actions.js"]) {
     await cp(path.join(ROOT, "src/site", file), path.join(out, file));
   }
   await fonts(out);
@@ -184,22 +186,113 @@ async function buildSite(building) {
   }
 
   const partners = partnersOf(building.neighbours);
-  const page = (await readFile(path.join(ROOT, "src/site/index.html"), "utf8"))
-    .replaceAll("{{name}}", building.name).replaceAll("{{nameHi}}", building.nameHi)
-    .replace("{{assistant}}", (await assistantSection(building)).trim())
-    .replace("{{assistantFiles}}", `${early(`${building.id}_water`)}\n  ${await assistantFiles(out)}`)
-    .replaceAll("{{address}}", address(building.id)).replaceAll("{{preview}}", `${address("front")}preview.jpg`)
-    .replaceAll("{{front}}", `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`);
+  const page = (await buildingPage({
+    name: building.name, nameHi: building.nameHi, assistant: (await assistantSection(building)).trim(), files: `${early(`${building.id}_water`)}\n  ${await assistantFiles(out)}`,
+    front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`,
+  })).replaceAll("{{address}}", address(building.id));
   await Promise.all([
     writeFile(path.join(out, "index.html"), page),
-    writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "building.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
+    writeFile(path.join(out, "styles.css"), await buildingStyles()),
     writeFile(path.join(out, "site.js"), await buildingMount(building)),
-    writeFile(path.join(out, "town.js"), `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.\nexport const TOWN = ${JSON.stringify(TOWN, null, 2)};\nexport const RELAY = ${JSON.stringify(RELAY, null, 2)};\n\n/** This building, and the ones its assistant can ask. */\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(building.neighbours)};\n`),
+    writeFile(path.join(out, "town.js"), townFile({ mode: "replay", relay: RELAY, more: `/** This building, and the ones its assistant can ask. */\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(building.neighbours)};\nexport const OWN = null;\n` })),
     writeFile(path.join(out, "notes.json"), `${JSON.stringify(notesFile(building), null, 2)}\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
     writeFile(path.join(out, "favicon.svg"), ICON),
   ]);
   return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules), manifest(building, partners));
+}
+
+/** What the page and its assistant know about the town they are in. `more` names the building. */
+const townFile = ({ mode, relay, more }) => `// The replay's days, and how this site reads its neighbours. Written by scripts/build.mjs.
+export const MODE = ${JSON.stringify(mode)};
+export const TOWN = ${JSON.stringify(TOWN, null, 2)};
+export const RELAY = ${JSON.stringify(relay, null, 2)};
+/** The front page, where a building can be added. */
+export const FRONT = ${JSON.stringify(address("front"))};
+
+${more}`;
+
+/** The page of every building, with its placeholders filled in except the ones in `later`. */
+async function buildingPage({ name, nameHi, assistant, files, front }) {
+  return (await readFile(path.join(ROOT, "src/site/index.html"), "utf8")).replaceAll("\r\n", "\n")
+    .replaceAll("{{name}}", name).replaceAll("{{nameHi}}", nameHi).replace("{{assistant}}", () => assistant).replace("{{assistantFiles}}", () => files)
+    .replaceAll("{{preview}}", `${address("front")}preview.jpg`).replaceAll("{{front}}", front);
+}
+const buildingStyles = async () => [...await styles("styles.css", "building.css"), kitStyles, ...await styles("assistant.css")].join("\n");
+
+/** A building that somebody adds in the invented town: a page that reads everything from its own link. */
+async function buildNewcomer() {
+  const out = path.join(OUT, "front/new");
+  await mkdir(out, { recursive: true });
+  await Promise.all([cp(appCode, out, { recursive: true }), cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true }), fonts(out)]);
+  const assistant = `<section id="assistant" class="card assistant no-chat" aria-labelledby="assistant-heading" data-behind><h2 id="assistant-heading"></h2><p data-t="noAssistant">${WORDS.en.noAssistant}</p><ol id="ledger" hidden></ol><p><a class="button" href="${address("front")}add/?real" data-t="getWebsite">${WORDS.en.getWebsite}</a></p></section>`;
+  const page = await buildingPage({ name: "A new building", nameHi: "", assistant, files: "", front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>` });
+  await Promise.all([
+    writeFile(path.join(out, "index.html"), page.replace('  <script type="module" src="site.js"></script>\n', "").replace('  <link rel="agent-manifest" href="agent-manifest.json">\n', "").replaceAll("{{address}}", `${address("front")}new/`).replace("<head>", '<head>\n  <meta name="robots" content="noindex">')),
+    writeFile(path.join(out, "styles.css"), await buildingStyles()), writeFile(path.join(out, "favicon.svg"), ICON),
+    writeFile(path.join(out, "town.js"), townFile({ mode: "new", relay: { ...RELAY, to: "/neighbours/$1.json" }, more: `import { newcomerAddress, newcomerFile, unpacked } from "./core/newcomer.js";
+
+const building = unpacked(location.hash.slice(1));
+if (!building) {
+  // The link is damaged or cut off. The form makes a new one.
+  location.replace("../add/");
+  await new Promise(() => {});
+}
+export const HERE = building.id;
+export const NEIGHBOURS = [];
+export const OWN = { address: newcomerAddress(FRONT, building.id), water: newcomerFile(building, FRONT, TOWN.lastDay), notes: { notes: [] } };
+` })),
+  ]);
+}
+
+/** The website of a real building, for the form to hand over: the same page, with a small server that counts
+ *  the answers. The form only adds building.json. */
+async function buildParcel() {
+  const out = path.join(OUT, ".parcel");
+  await rm(out, { recursive: true, force: true });
+  await mkdir(path.join(out, "bridge"), { recursive: true });
+  await mkdir(path.join(out, "live"), { recursive: true });
+  await mkdir(path.join(out, "site"), { recursive: true });
+  const copy = (from, to) => cp(path.join(ROOT, from), path.join(out, to), { recursive: true });
+  await Promise.all([
+    cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true }), copy("src/core", "core"), cp(appCode, out, { recursive: true }), fonts(out),
+    copy("src/site/site-actions.js", "site-actions.js"), copy("src/site/bridge-actions.js", "bridge/bridge-actions.js"), copy("src/site/network.mjs", "site/network.mjs"),
+    cp(path.join(KIT, "templates/bridge/action-bridge.html"), path.join(out, "bridge/action-bridge.html")),
+    copy("src/live/house.mjs", "live/house.mjs"), copy("src/live/store.mjs", "live/store.mjs"), copy("src/live/server.mjs", "server.mjs"), copy("src/live/README.txt", "README.txt"), copy("LICENSE", "LICENSE"),
+  ]);
+  const building = { id: "{{id}}", name: "{{name}}" };
+  const page = await buildingPage({
+    name: "{{name}}", nameHi: "{{nameHi}}", assistant: (await assistantSection(building, true)).trim(), files: `${early("{{id}}_water")}\n  ${await assistantFiles(out)}`,
+    front: `<a href="${address("front")}" data-t="allEight">About Same Pipe</a>`,
+  });
+  await Promise.all([
+    writeFile(path.join(out, "live/pages.json"), JSON.stringify({ index: page.replace(/ {2}<meta property="og:url".*\n/, ""), site: await buildingMount(building, true), front: address("front"), rules: kitRules })),
+    writeFile(path.join(out, "styles.css"), await buildingStyles()), writeFile(path.join(out, "favicon.svg"), ICON),
+    writeFile(path.join(out, "package.json"), `${JSON.stringify({ name: "our-water-page", private: true, type: "module", engines: { node: ">=22" }, scripts: { start: "node server.mjs" } }, null, 2)}\n`),
+  ]);
+  const files = {};
+  for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const file = path.join(entry.parentPath, entry.name);
+      const bytes = await readFile(file);
+      const text = /\.(js|mjs|json|css|svg|html|txt|md)$|^LICENSE$/.test(entry.name);
+      files[path.relative(out, file).replaceAll("\\", "/")] = text ? bytes.toString("utf8") : { base64: bytes.toString("base64") };
+    }
+  }
+  return JSON.stringify({ files });
+}
+
+/** The form that adds a building. */
+async function buildForm() {
+  const out = path.join(OUT, "front/add");
+  await mkdir(out, { recursive: true });
+  await bundle({ entryPoints: [path.join(ROOT, "src/site/add.js")], outfile: path.join(out, "add.js"), bundle: true, format: "esm", target: "es2022", minify: true, logLevel: "warning" });
+  const settings = { front: address("front"), relay: { ...RELAY, to: "/neighbours/$1.json" }, town: TOWN.name, lastDay: TOWN.lastDay, buildings: BUILDINGS.map((b) => ({ id: b.id, address: address(b.id) })) };
+  const page = (await readFile(path.join(ROOT, "src/site/add.html"), "utf8")).replaceAll("{{front}}", address("front")).replace("{{settings}}", () => JSON.stringify(settings).replaceAll("<", "\\u003c"));
+  await Promise.all([
+    writeFile(path.join(out, "index.html"), page), writeFile(path.join(out, "add.css"), (await styles("styles.css", "add.css")).join("\n").replaceAll('url("fonts/', 'url("../fonts/')),
+    writeFile(path.join(out, "parcel.json"), await buildParcel()),
+  ]);
 }
 
 /** A pipe that branches, with the place where contamination enters. */
@@ -249,6 +342,7 @@ async function buildFront() {
       greeting: "Ask how the contamination was found, how well this works, or what one of the eight buildings reports today. I can ask a building's own assistant for you. हिन्दी में भी पूछ सकते हैं।",
     })),
   ]);
+  await Promise.all([buildNewcomer(), buildForm()]);
   const partners = partnersOf(BUILDINGS.map((b) => b.id));
   return publishNetwork(out, GUIDE, guideSource(partners, rulesFrom(kitTemplate, "website_read_case")), guideManifest(partners));
 }

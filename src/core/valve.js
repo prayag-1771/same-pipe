@@ -19,14 +19,14 @@ export function valvePlan({ town, place, buildings }) {
   const list = town.map((s) => ({ id: s.id, arrives: s.arrives, minute: minutes(s.arrives), after: minutes(s.arrives) - start, homes: s.homes }))
     .filter((s) => buildings[s.id]?.message === "strong" && s.after >= 0)
     .sort((a, b) => a.minute - b.minute || (a.id < b.id ? -1 : 1));
-  return { first: first.id, at: first.arrives, list };
+  return { first: first.id, at: first.arrives, heard: place.heard !== false, list };
 }
 
 /** One building's part of the plan: "close", "open" again after its homes closed the case, or null. */
 export function valveFor(id, plan, { message, case: state } = {}) {
   const mine = plan.list.find((s) => s.id === id);
   if (mine) {
-    return { act: "close", ...mine, first: plan.first };
+    return { act: "close", ...mine, first: plan.first, heard: plan.heard };
   }
   return message === "none" && state === "closed" ? { act: "open" } : null;
 }
@@ -49,7 +49,9 @@ export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language =
   const { after } = valve;
   const arrives = coming ?? valve.arrives;
   const at = nameOf(valve.first);
-  const when = valve.first === me
+  const when = valve.first === me && !valve.heard
+    ? { en: `Dirty water comes in the street pipe and is here at ${arrives}.`, hi: `सड़क की पाइप में गंदा पानी आ रहा है और ${arrives} बजे यहाँ पहुँचता है।` }
+    : valve.first === me
     ? { en: `Dirty water gets into the street pipe just before us and is here at ${arrives}.`, hi: `गंदा पानी हमारे ठीक पहले सड़क की पाइप में मिलता है और ${arrives} बजे यहाँ पहुँचता है।` }
     : { en: `Dirty water gets into the street pipe before ${at.en}. It is here at ${arrives}, ${after} minutes after it reaches them.`, hi: `गंदा पानी ${at.hi} से पहले सड़क की पाइप में मिलता है। उनके ${after} मिनट बाद, ${arrives} बजे, यहाँ पहुँचता है।` };
   const tank = dirtyHomes > 0

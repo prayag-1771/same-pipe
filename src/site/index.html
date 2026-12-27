@@ -66,6 +66,11 @@
     <p id="replay-title" class="replay-note"><strong data-t="replay">Replay.</strong> <span data-t="replayNote">Motipura is an invented town.</span> <span class="wide" data-t="replayOrder">The order of events follows Indore, December 2025.</span></p>
   </section>
 
+  <section class="join" id="join" aria-labelledby="join-title" hidden>
+    <div><h2 id="join-title" role="status"></h2><p id="join-why"></p></div>
+    <div class="buttons" id="join-ask"><button type="button" id="join-yes" class="button solid" data-t="joinAdd">Add it to our pipe</button><button type="button" id="join-no" class="button" data-t="joinNot">Not now</button></div>
+  </section>
+
   <main class="desk">
     <section id="today" class="advice" aria-labelledby="verdict" data-behind>
       <div id="verdict-box" role="status">
@@ -193,6 +198,17 @@
         <summary data-t="how">How the pipe is worked out</summary>
         <p data-t="howText">Water reaches buildings nearer the tank first. Each building's site shares the minute its water arrives, so the order hints at who feeds whom. Every press of “Water has come” makes these times better. The site tries 240 possible pipe maps and trusts the ones that explain the answers best. It can be wrong, so it shows how sure it is, and someone still has to test the water.</p>
       </details>
+      <div class="invite">
+        <h3 data-t="inviteTitle">Is a building missing?</h3>
+        <p data-t="inviteWhy">Every building on the pipe makes the answer surer. A new one gets its own page in a minute.</p>
+        <div class="buttons"><a id="invite-link" class="button" data-t="inviteLink">Add a building</a><a id="invite-tell" class="button" target="_blank" rel="noopener" data-t="inviteTell" data-live>Invite a neighbour on WhatsApp</a></div>
+        <form id="neighbour-form" data-live>
+          <label for="neighbour-address" data-t="neighbourAddress">A neighbour has a page already? Its address</label>
+          <div class="write"><input id="neighbour-address" maxlength="300" autocomplete="off" inputmode="url" placeholder="https://"><button type="submit" class="button" data-t="nearAdd">Add</button></div>
+        </form>
+        <p id="neighbour-note" class="note" role="status" data-live></p>
+        <ul id="neighbour-list" class="near-list" data-live></ul>
+      </div>
     </section>
     <section id="near" class="card near" aria-labelledby="near-title" data-behind>
       <h2 id="near-title" data-t="nearTitle">Did something happen near us?</h2>
@@ -200,7 +216,7 @@
       <ul id="near-list" class="near-list"></ul>
       <form id="near-form">
         <label for="near-kind" data-t="nearLabel">What happened today</label>
-        <select id="near-kind"><option value="drain" data-t="nearDrain">A drain broke or overflowed</option><option value="dug" data-t="nearDug">The road was dug up</option><option value="other" data-t="nearOther">Something else</option></select>
+        <select id="near-kind"><option value="drain" data-t="nearDrain">A drain broke or overflowed</option><option value="dug" data-t="nearDug">The road was dug up</option><option value="other" data-t="nearOther">Something else</option><option value="street-dirty" data-t="nearStreetDirty" data-live>The street tap, before our tank, is dirty</option><option value="street-clean" data-t="nearStreetClean" data-live>The street tap, before our tank, is clean</option><option value="repaired" data-t="nearRepaired" data-live>The department says the pipe is repaired</option></select>
         <label for="near-words" data-t="nearWhere">Where, in a few words</label>
         <div class="write"><input id="near-words" maxlength="200" autocomplete="off" placeholder="Road dug up outside the gate"><button type="submit" class="button solid" data-t="nearAdd">Add</button></div>
       </form>

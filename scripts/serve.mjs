@@ -17,7 +17,7 @@ for (const id of ["front", ...BUILDINGS.map((b) => b.id)].filter((b) => b !== wi
   const root = path.join(DIST, id);
   http.createServer(async (request, response) => {
     try {
-      const wanted = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/+/, "") || "index.html";
+      const wanted = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html");
       const neighbour = wanted.match(NEIGHBOUR)?.[1];
       if (neighbour && BUILDINGS.some((b) => portOf(b.id) === Number(neighbour))) {
         const answer = await fetch(`http://localhost:${neighbour}/water.json`);
@@ -28,7 +28,7 @@ for (const id of ["front", ...BUILDINGS.map((b) => b.id)].filter((b) => b !== wi
       if (!file.startsWith(root + path.sep) || !(await stat(file)).isFile()) {
         throw new Error("not found");
       }
-      const headers = { "content-type": TYPES[path.extname(file)] ? `${TYPES[path.extname(file)]}; charset=utf-8` : path.extname(file) === ".woff2" ? "font/woff2" : "application/octet-stream", "cache-control": /^(chunks|fonts)\//.test(wanted) ? "max-age=600" : "no-store" };
+      const headers = { "content-type": TYPES[path.extname(file)] ? `${TYPES[path.extname(file)]}; charset=utf-8` : path.extname(file) === ".woff2" ? "font/woff2" : "application/octet-stream", "cache-control": /^(new\/)?(chunks|fonts)\//.test(wanted) ? "max-age=600" : "no-store" };
       if (OPEN.test(wanted)) {
         headers["access-control-allow-origin"] = "*";
       }

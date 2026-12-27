@@ -39,6 +39,19 @@ Where water runs for an hour a day, everyone waits for it. So a building's page 
 
 This gives people a reason to open the page on ordinary days, so it is already in use on the day the water turns brown.
 
+### Any building can join
+
+The [form](https://same-pipe.vercel.app/add/) asks the building's name, how many homes it has, which building it stands next to and when its water comes. Then there are two ways.
+
+- **Try it in Motipura.** The new building's page opens at once in the invented town. It asks the eight buildings' websites, stands on the live model as the ninth building, and says by when to close the valve. Everything the page needs is in its link, so there is no account and nothing is stored. A neighbour's page asks its residents before it adds a newcomer.
+- **Get a real website.** The form hands over a .zip with the whole website and a small server for it. It needs Node 22 and nothing else. The server counts what the homes say, keeps the counts for 14 days, and publishes them for the neighbours. Only people who opened the building's own link can answer, and it asks for no name, flat or phone number.
+
+A building does not have to wait for its neighbours. Alone, its page counts its homes, says when the water came and writes the warning and the letter. It does not guess what it cannot know: it says that the dirt can come from the street pipe or from the building's own tank, and asks somebody to look at the street tap. Each neighbour that joins makes the place clearer, and every page has a ready message to invite one.
+
+An invented building and a real one are never worked out together.
+
+![The form: a new building, Rose Villa, next to Ashirwad Apartments, and the pipe it probably gets its water from](docs/add.jpg)
+
 ## What is on a building's page
 
 The [front page](https://same-pipe.vercel.app) is a map: find a building, see what its website says on each day, play the case, or break a pipe yourself. Below it are the method and the evidence. Its own assistant answers questions about them, and can ask any of the eight buildings' assistants for you. A building's own page is a plain tool for the people who live there, in English and Hindi, and it fits a phone.
@@ -197,6 +210,17 @@ llama-server --model gemma-4-e2b-it-qat.gguf --alias gemma4:e2b-it-qat --port 11
 
 Then open "AI model settings" on the page, type any word as the API key, and under "Advanced settings" enter the model `gemma4:e2b-it-qat` and the provider URL `http://127.0.0.1:11501/v1`. Select "Save and start".
 
+### Try two real buildings on one computer
+
+Download two websites from the form, unpack them, and start each on its own port. `LOCAL=1` lets them read each other on this computer. Without it a site only reads neighbours at public `https` addresses, or the ones its own building wrote down in the form.
+
+```
+PORT=8301 LOCAL=1 node server.mjs
+PORT=8302 LOCAL=1 node server.mjs
+```
+
+The README in the .zip says how to put one online.
+
 ### Put it online
 
 Change `hosts.json` to addresses you own and run `npm run deploy`, which gives each building its own Vercel project.
@@ -211,12 +235,14 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8103/ --loca
 node tests/cross_site.mjs
 ```
 
-The second is the challenge's own conformance check. The front page (port 8100) and every building pass it. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent, and then the front page's agent doing the same. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right.
+The second is the challenge's own conformance check. The front page (port 8100), every building, and a downloaded website pass it. Leave out `--local-site` to run it on a public address. The third opens Chrome and shows one building's agent asking the visitor for permission, then asking another building's agent, and then the front page's agent doing the same. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right.
 
 ## Where things are
 
-- `src/core/` the pipe calculation, the times water comes, the tank valves, the chlorine strip, reading answers, case rules, messages, the blind test
+- `src/core/` the pipe calculation, the times water comes, the tank valves, the chlorine strip, reading answers, case rules, messages, a new building's data, the blind test
 - `src/site/` the front page (`front.html`, `front.js`), a building's page (`index.html`, `app.js`), what their assistants may do (`front-actions.js`, `site-actions.js`), the agent networks (`network.mjs`) and the recorded run (`run.json`)
+- `src/site/add.html`, `add.js` the form that adds a building
+- `src/live/` the small server of a real building's website
 - `src/site/town/` the live town: its layout, the 3D model, and a light drawing of it for computers without a graphics card
 - `src/town/` the invented town and what each building publishes
 - `scripts/` build, serve, deploy, and turning a chat into a recorded run
@@ -230,7 +256,10 @@ The second is the challenge's own conformance check. The front page (port 8100) 
 - "The water has come" is as good as the people who press it. When nobody does, the page shows the usual time and says so.
 - A closed valve means no fresh water, so the letter asks the department for a tanker, and only buildings that are told not to drink are asked to close.
 - A strip shows chlorine, not germs, and the reading has only been tried on drawn photos.
-- It needs buildings on the same pipe to take part, and a few honest answers from each.
+- To find the place on the pipe it needs neighbouring buildings to take part, and a few honest answers from each.
+- A real building's website has been tried on one computer, with two buildings and made-up answers, and not yet in a real building. It needs a computer or a host that keeps its files. A free host that forgets files when it sleeps would forget the answers.
+- Whoever has a building's link can answer for it. The page counts one answer for each browser and never more answers than homes, and a new link needs a new key in `building.json`.
+- On a real building's website, anyone who opens it can read the notes about what happened nearby. Phone numbers are taken out of them.
 
 ## License
 

@@ -2,7 +2,7 @@
 // over the whole replayed town, with what the two neighbours' agents told counted in.
 import { TOWN } from "../town/town.mjs";
 import { valvePlan } from "../core/valve.js";
-import { traceFacts } from "./facts.js";
+import { traceFacts } from "../core/facts.js";
 import { ME, dayStory, nameOf, sites, told } from "./motipura.js";
 
 const ADVICE = { strong: "do not drink", careful: "boil first", none: "no warning" };

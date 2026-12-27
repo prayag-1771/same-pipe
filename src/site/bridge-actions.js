@@ -3,7 +3,7 @@
 // two files and nothing about the visitor.
 import { checkedSite, readPublicFile } from "../core/neighbours.js";
 import { checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
-import { ownFacts } from "../facts.js";
+import { ownFacts } from "../core/facts.js";
 import { HERE, TOWN } from "../town.js";
 
 const file = (name) => new URL(`../${name}`, import.meta.url).href;
@@ -17,7 +17,7 @@ export function registerActions(actions) {
     callerOrigins: ["*"],
     inputSchema: {
       type: "object", additionalProperties: false,
-      properties: { day: { type: "integer", minimum: 1, maximum: 5, description: "Replay day from 1 to 5. Leave it out for today." } },
+      properties: { day: { type: "integer", minimum: 1, maximum: TOWN.lastDay, description: `Day from 1 to ${TOWN.lastDay}. Leave it out for today.` } },
     },
     // The notes also go to the asking page's own code as sly_data, which no model reads or changes.
     slyData: { reads: [], writes: [nearKey(HERE)] },

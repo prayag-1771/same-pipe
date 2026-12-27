@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add your building to the pipe: Same Pipe</title>
+  <meta name="description" content="Give your building its own water page: whether the tap is safe, when the water comes, and where dirty water enters the pipe.">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:title" content="Give your building its own water page">
+  <meta property="og:image" content="{{front}}preview.jpg">
+  <link rel="icon" href="{{front}}favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{front}}add/add.css">
+  <script type="application/json" id="settings">{{settings}}</script>
+  <script type="module" src="{{front}}add/add.js"></script>
+</head>
+<body>
+  <a class="skip" href="#form">Skip to the form</a>
+  <header class="top"><p class="home"><a href="{{front}}">Same Pipe</a></p><p><a href="{{front}}">Back to the town</a></p></header>
+  <main>
+    <div class="intro">
+      <h1>Add your building</h1>
+      <p>It gets a page of its own: whether to drink the water, when the water comes, by when to close the tank valve, and the letter to the water department.</p>
+    </div>
+    <form id="form" class="sheet-card" novalidate>
+      <fieldset class="ways">
+        <legend>What do you want to do?</legend>
+        <label><input type="radio" name="way" value="try" checked> <span><b>Try it in Motipura</b> The invented town. Your page opens at once and asks the neighbours' websites.</span></label>
+        <label><input type="radio" name="way" value="real"> <span><b>Get a real website</b> For your own building. You download it, and it counts your homes' answers.</span></label>
+      </fieldset>
+
+      <h2>The building</h2>
+      <div class="row">
+        <p class="field"><label for="name">Name</label><input id="name" maxlength="40" autocomplete="off" required aria-describedby="name-wrong"><span class="wrong" id="name-wrong"></span></p>
+        <p class="field"><label for="nameHi">Name in Hindi <small>if you like</small></label><input id="nameHi" maxlength="40" autocomplete="off" lang="hi"></p>
+      </div>
+      <div class="row">
+        <p class="field"><label for="kind">It is a</label><select id="kind"><option>housing society</option><option>school</option><option>hospital</option><option>hostel</option><option>building</option></select></p>
+        <p class="field"><label for="homes" id="homes-label">Homes</label><input id="homes" type="number" min="1" max="5000" step="1" inputmode="numeric" required aria-describedby="homes-wrong"><span class="wrong" id="homes-wrong"></span></p>
+        <p class="field only-real"><label for="town">Area and town</label><input id="town" maxlength="60" autocomplete="off"></p>
+      </div>
+
+      <h2>Where it stands on the pipe</h2>
+      <p class="field only-real"><label for="beside">A neighbour's water page <small>leave it empty if you are the first</small></label><input id="beside" maxlength="300" autocomplete="off" inputmode="url" placeholder="https://" aria-describedby="beside-said"><span class="said" id="beside-said" role="status"></span></p>
+      <div class="row place">
+        <p class="field only-try"><label for="near">Next to</label><select id="near"></select></p>
+        <p class="field"><label for="metres">Metres away</label><input id="metres" type="number" min="10" max="2000" step="10" value="90" inputmode="numeric"></p>
+        <p class="field"><label for="direction">To the</label><select id="direction"><option value="north">north</option><option value="northeast">north-east</option><option value="east">east</option><option value="southeast">south-east</option><option value="south" selected>south</option><option value="southwest">south-west</option><option value="west">west</option><option value="northwest">north-west</option></select></p>
+      </div>
+      <p class="field time"><label for="arrives">The water usually comes at</label><input id="arrives" type="time" required aria-describedby="arrives-hint arrives-wrong"><span class="hint" id="arrives-hint">About is enough. The daily “Water has come” button corrects it.</span><span class="wrong" id="arrives-wrong"></span></p>
+    </form>
+
+    <section class="sheet-card result" aria-labelledby="result-title">
+      <h2 id="result-title">On the pipe</h2>
+      <svg id="plan" class="where" viewBox="0 0 600 420" role="img" aria-labelledby="feeds"></svg>
+      <p id="feeds" role="status"></p>
+      <div id="done-try">
+        <a class="button solid" id="open">Open my building's page</a>
+        <div class="after-open">
+          <h3>Tell a neighbour</h3>
+          <p>Its page asks its own residents before anything is added.</p>
+          <div class="buttons"><a class="button" id="ask-neighbour" target="_blank" rel="noopener"></a><a class="button" id="share" target="_blank" rel="noopener">Share on WhatsApp</a></div>
+        </div>
+      </div>
+      <div id="done-real" hidden>
+        <button type="button" class="button solid" id="download">Download my website</button>
+        <p id="download-note" class="hint" role="status"></p>
+        <ol class="steps">
+          <li>Unpack the file on a computer with <a href="https://nodejs.org">Node 22</a> that stays on, or on a host that keeps files.</li>
+          <li>Run <code>node server.mjs</code>. It shows the link for your homes. Only people with that link can answer.</li>
+          <li>On your page, invite the neighbours. Alone it still counts your homes, times the water and writes the letter. With neighbours it also finds the place on the pipe.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <footer><p>Nothing you type here is sent anywhere. The page is made in your browser. Motipura and its eight buildings are invented.</p></footer>
+</body>
+</html>

@@ -5,7 +5,7 @@ import { usualMinutes, waterToday, withUsualTimes } from "../src/core/arrival.js
 import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.js";
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
-import { caseAfterRepair, circle, follow, onDay, whereItEnters } from "../src/core/story.js";
+import { caseAfterRepair, circle, follow, onDay, placeFor, whereItEnters } from "../src/core/story.js";
 import { colourAt, readStrip } from "../src/core/strip.js";
 import { dirtyBelow, trials } from "../src/core/trial.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../src/core/valve.js";
@@ -14,7 +14,7 @@ import { tryPresses } from "./sim_presses.mjs";
 import { trySome } from "./sim_strip.mjs";
 import { FEEDS } from "../src/town/town.mjs";
 import { checkedNotes, nearBy } from "../src/core/notes.js";
-import { ownFacts, stillToAsk, traceFacts } from "../src/site/facts.js";
+import { ownFacts, stillToAsk, traceFacts } from "../src/core/facts.js";
 import { WORDS } from "../src/site/words.js";
 import { notesFile, waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
@@ -257,6 +257,19 @@ const storyOf = (sites, day) => {
   const place = whereItEnters(trace);
   return { trace, buildings, place, plan: valvePlan({ town: sites, place, buildings }) };
 };
+test("in the replay every place is carried by a building before it that reported clean water", () => {
+  for (let day = 1; day <= 5; day += 1) {
+    const sites = withUsualTimes(TOWN_SITES, day);
+    const { trace } = follow(sites, day);
+    const facts = Object.fromEntries(sites.map((s) => [s.id, onDay(s, day)]));
+    for (const { id } of sites) {
+      const { heard, ...place } = placeFor(id, trace, facts);
+      assert.equal(heard, place.kind === "none" ? undefined : true, `day ${day}, ${id}`);
+      assert.deepEqual(place, whereItEnters(trace));
+    }
+  }
+});
+
 /** The town after one building dipped a chlorine strip on `day`. */
 const withStrip = (id, day, chlorine) => TOWN_SITES.map((s) => (s.id === id ? { ...s, days: s.days.map((d) => (d.day === day ? { ...d, chlorine } : d)) } : s));
 

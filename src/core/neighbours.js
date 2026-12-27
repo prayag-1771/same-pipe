@@ -35,7 +35,7 @@ export function checkedSite(raw, address) {
   const days = (Array.isArray(raw.days) ? raw.days : []).slice(0, 31).map((d) => {
     const dirty = whole(d?.dirty, homes);
     return {
-      day: whole(d?.day, 31), dirty, clean: Math.min(whole(d?.clean, homes), homes - dirty),
+      day: whole(d?.day, 31), date: /^\d{4}-\d{2}-\d{2}$/.test(d?.date || "") ? d.date : undefined, dirty, clean: Math.min(whole(d?.clean, homes), homes - dirty),
       pipeTap: ["dirty", "clean"].includes(d?.pipeTap) ? d.pipeTap : undefined,
       chlorine: ["none", "ok"].includes(d?.chlorine) ? d.chlorine : undefined,
       came: CLOCK.test(d?.came || "") ? d.came : undefined,
@@ -46,7 +46,7 @@ export function checkedSite(raw, address) {
     };
   });
   return {
-    id, address, x, y, arrives: raw.arrives, homes, days,
+    id, address, live: raw.live === true, x, y, arrives: raw.arrives, homes, days,
     name: text(raw.name, 60) || id, nameHi: text(raw.nameHi, 60), kind: text(raw.kind, 40),
     fedBy: raw.fedBy === "main" || /^[a-z][a-z0-9-]*$/.test(raw.fedBy || "") ? raw.fedBy : undefined,
     page: webAddress(raw.page || "./", address),
@@ -78,8 +78,9 @@ export async function askAround(mine, { read, onAnswer = () => {}, most = MOST_S
     }));
     next = [];
     answers.forEach((site, i) => {
-      // A second site using a name already taken could pretend to be a neighbour.
-      if (!site || names.has(site.id)) {
+      // A second site using a name already taken could pretend to be a neighbour. And an invented town
+      // and a real one must never be worked out together.
+      if (!site || names.has(site.id) || site.live !== Boolean(mine.live)) {
         silent.push(batch[i]);
         return;
       }

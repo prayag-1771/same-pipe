@@ -16,6 +16,8 @@ export const SAMPLES = [
   "Can you test my water or book a plumber?",
 ];
 
+const LIVE_SAMPLES = SAMPLES.filter((s) => !s.startsWith("Send"));
+
 /** The kit's own safety texts, word for word, with the site's read action filled in. */
 export function rulesFrom(template, readAction = "website_get_water_status") {
   const rule = (name) => template.match(new RegExp(`"${name}": """\\n([\\s\\S]*?)\\n"""`))[1].replaceAll("website_<read_action>", readAction);
@@ -23,14 +25,19 @@ export function rulesFrom(template, readAction = "website_get_water_status") {
 }
 
 /** `building` is from town.mjs; `partners` is [{id, name, url, tool}]. */
-export function networkSource(building, partners, kitRules) {
+/** `live` is for a real building's own website: its answers are real, and it cannot message the homes by itself. */
+export function networkSource(building, partners, kitRules, { live = false } = {}) {
   const n = building.id;
+  const samples = live ? LIVE_SAMPLES : SAMPLES;
+  const world = live
+    ? "The answers come from this building's own residents. If no other building has answered, say that the pipe cannot be told from this building's own tank yet."
+    : "Every building and home here is part of a replay in an invented town: say so if asked if it is real.";
   const partnerLines = partners.map((p) => `${p.tool} (${p.name})`).join(", ");
   return `# ${building.name}'s assistant. Written by scripts/build.mjs from src/site/network.mjs.
 {
     "metadata": {
         "description": "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
-        "sample_queries": ${JSON.stringify(SAMPLES)}
+        "sample_queries": ${JSON.stringify(samples)}
     },
     "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
     "max_steps": 12,
@@ -42,7 +49,7 @@ ${partners.map((p) => `        ${JSON.stringify(p.url)}: ${JSON.stringify(p.name
         "replacement_strings": {
             "site_name": ${JSON.stringify(building.name)},
             "site_rules": ${text(`
-Never say water is safe to drink: say what homes report and what to do. Counts, chances and causes come only from tool results. Every building and home here is part of a replay in an invented town: say so if asked if it is real. Never ask for a name, flat or phone number, and never say which home answered.
+Never say water is safe to drink: say what homes report and what to do. Counts, chances and causes come only from tool results. ${world} Never ask for a name, flat or phone number, and never say which home answered.
 `)},
             "grounding_rules": ${text(kitRules.grounding_rules.replace(/^TODO: .*$/m, "This site cannot test water, say water is safe, book a plumber or a tanker, order a repair, or send anything to the water department."))},
             "partner_rules": ${text(kitRules.partner_rules)},
@@ -61,7 +68,7 @@ You are the assistant on the {site_name} water notice board. You tell people how
 {grounding_rules}
 {site_rules}
 How to work:
-- When a visitor says how their own water looks or smells, count it first with website_report_my_tap. Yellow, brown, black or smelly water (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in a few sentences how many homes here say the same, doNow, where the contamination enters, by when to close the tank valve, and that the warning for the homes is written and waits for their yes.
+- When a visitor says how their own water looks or smells, count it first with website_report_my_tap. Yellow, brown, black or smelly water (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in a few sentences how many homes here say the same, doNow, where the contamination enters, by when to close the tank valve, and that the warning for the homes is written and ${live ? "can be shared from the page" : "waits for their yes"}.
 - When a visitor says something happened nearby, such as digging, a broken drain or a tank cleaning, note it with website_add_notice.
 - When a visitor says the water has come (पानी आ गया), call website_water_has_come and say which buildings get it next. When it comes: todaysWater in website_get_water_status.
 - For where the contamination enters, who else has it, or what neighbours know, call pipe_tracer at once with the question. It knows the day, so never ask for one.
@@ -90,7 +97,7 @@ How to work, in this order:
 2. If it says neighbours have not been asked yet, call each neighbour's tool with the request it gives. That is your job: never tell anyone to ask a neighbour, and never ask for permission, because the page does that. If the neighbour declines or does not answer, go on.
 3. After the neighbours' answers, call website_trace_pipe again. Now it gives the numbers, with the neighbours' answers counted in. They come only from it. Never work out your own.
 4. Then answer in the short sentences its nowAnswer asks for. What a neighbour told is in neighboursSaid, beside its name: never give it to another building. Never name a pipe or a cause that pointsTo does not name.
-Your partners are ${partnerLines}. If website_trace_pipe names none, ask one only when its answer could help.
+${partners.length ? `Your partners are ${partnerLines}. If website_trace_pipe names none, ask one only when its answer could help.` : "No neighbouring building has a website of this kind yet, so there is nobody to ask."}
 {partner_rules}
 Do not call render_cruse.
 `)},
@@ -100,20 +107,20 @@ Do not call render_cruse.
         {
             "name": "message_keeper",
             "function": {
-                "description": "Writes the warning for this building's homes, the caretaker's message about the tank valve, or the letter to the water department, and sends the warning when the visitor asked to send it. It cannot see the chat.",
-                "parameters": ${request("For example: Write the letter to the department. Or: Write the warning for the homes in Hindi. Say 'the visitor asked to send it' only if they did.")}
+                "description": "Writes the warning for this building's homes, the caretaker's message about the tank valve, or the letter to the water department${live ? "" : ", and sends the warning when the visitor asked to send it"}. It cannot see the chat.",
+                "parameters": ${request(`For example: Write the letter to the department. Or: Write the warning for the homes in Hindi.${live ? "" : " Say 'the visitor asked to send it' only if they did."}`)}
             },
             "instructions": ${text(`
-You write and send messages for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
+You write ${live ? "" : "and send "}messages for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
 {grounding_rules}
 {site_rules}
 How to work:
 - To write: call website_write_message and return its text word for word. Never write your own warning or letter.
-- To send: only if the request says the visitor asked to send it. Call website_get_water_status, then website_send_to_homes with its advice. The browser asks the visitor to confirm.
+${live ? "- This page cannot send anything. Say that the visitor can share the warning with the WhatsApp button on the page." : "- To send: only if the request says the visitor asked to send it. Call website_get_water_status, then website_send_to_homes with its advice. The browser asks the visitor to confirm."}
 - The letter to the department is never sent from here. The visitor copies it.
 Do not call render_cruse.
 `)},
-            "tools": ["website_write_message", "website_get_water_status", "website_send_to_homes"]
+            "tools": ["website_write_message", "website_get_water_status"${live ? "" : `, "website_send_to_homes"`}]
         }
     ]
 }
@@ -121,11 +128,11 @@ Do not call render_cruse.
 }
 
 /** A building's manifest. */
-export const manifest = (building, partners) => manifestOf({
-  brand: `${building.name} water desk`, network: `${building.id}_water`, front: `${building.id}_desk`, partners, samples: SAMPLES,
+export const manifest = (building, partners, { live = false } = {}) => manifestOf({
+  brand: `${building.name} water desk`, network: `${building.id}_water`, front: `${building.id}_desk`, partners, samples: live ? LIVE_SAMPLES : SAMPLES,
   description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
   policy: "Asks only the neighbouring buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
-  tools: ["get_water_status", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", "send_to_homes"],
+  tools: ["get_water_status", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", ...(live ? [] : ["send_to_homes"])],
 });
 
 function manifestOf({ brand, network, front, partners, samples, description, policy, tools }) {

@@ -2,7 +2,6 @@
 // chat, for visitors without an AI key. Every request and answer in it came from real agents.
 import { nearKey } from "../core/notes.js";
 import { linesOf, plainLines } from "./record.js";
-import { WORDS } from "./words.js";
 
 const $ = (id) => document.getElementById(id);
 const RUN = new URL("./run.json", import.meta.url).href;
@@ -68,7 +67,7 @@ export class Playback {
   }
 
   render() {
-    const w = WORDS[this.page.language];
+    const w = this.page.words;
     const running = this.timers.length > 0;
     $("run-play").textContent = running ? w.runStop : this.shown ? w.runAgain : w.runPlay;
     $("run-box").hidden = !running && !this.shown;

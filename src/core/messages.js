@@ -41,6 +41,15 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
       ? { en: "No trouble has been reported on your pipe.", hi: "आपकी पाइप पर कोई शिकायत नहीं है।" }
       : { en: "Dirty water has been reported nearby, but the answers say it is not on your pipe.", hi: "पास में गंदे पानी की शिकायत है, पर जवाबों के अनुसार वह आपकी पाइप पर नहीं है।" };
   }
+  if (place.kind === "alone") {
+    return {
+      en: `${homes.en} No other building on our pipe has answered yet, so it can be the street pipe or our own tank. Look at the street tap, before the tank: if its water is clean, it is our tank.`,
+      hi: `${homes.hi} हमारी पाइप की किसी और इमारत ने अभी जवाब नहीं दिया, इसलिए गंदगी सड़क की पाइप में भी हो सकती है और हमारी टंकी में भी। टंकी से पहले सड़क वाला नल देखें: वहाँ पानी साफ़ है तो गड़बड़ हमारी टंकी में है।`,
+    };
+  }
+  if (place.kind === "tank" && place.before === me && place.heard === false) {
+    return { en: `${homes.en} The street tap, before our tank, is clean, so look at our own roof tank first.`, hi: `${homes.hi} टंकी से पहले सड़क वाले नल का पानी साफ़ है, इसलिए पहले अपनी छत की टंकी देखें।` };
+  }
   if (place.kind === "tank" && place.before === me) {
     return { en: `${homes.en} The buildings around you are clean, so look at your own roof tank first.`, hi: `${homes.hi} आस-पास की इमारतों में पानी साफ़ है, इसलिए पहले अपनी छत की टंकी देखें।` };
   }
@@ -50,6 +59,11 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
       const strip = facts.chlorine === "none"
         ? { en: " A test strip here found almost no chlorine, which fits.", hi: " यहाँ टेस्ट स्ट्रिप में क्लोरीन भी लगभग नहीं मिली।" } : { en: "", hi: "" };
       return { en: `Nobody here has complained yet. But your water comes down the same pipe, after ${at.en}, where homes already say it is dirty.${strip.en}`, hi: `यहाँ अभी किसी ने शिकायत नहीं की। लेकिन आपका पानी उसी पाइप से, ${at.hi} के बाद आता है, जहाँ घर पानी को गंदा बता चुके हैं।${strip.hi}` };
+    }
+    if (place.before === me && place.heard === false) {
+      return facts.pipeTap === "dirty"
+        ? { en: `${homes.en} The street tap, before our tank, is dirty too, so it comes in the street pipe. No building before us has said yet that its water is clean, so nobody knows how far back it starts.`, hi: `${homes.hi} टंकी से पहले सड़क वाले नल का पानी भी गंदा है, यानी गंदगी सड़क की पाइप से आ रही है। हमसे पहले की किसी इमारत ने अभी पानी साफ़ नहीं बताया, इसलिए पता नहीं कि यह कितनी पीछे से आ रही है।` }
+        : { en: `${homes.en} It most likely comes in the street pipe. No building before us has said yet that its water is clean, so nobody knows how far back it starts.`, hi: `${homes.hi} गंदगी शायद सड़क की पाइप से आ रही है। हमसे पहले की किसी इमारत ने अभी पानी साफ़ नहीं बताया, इसलिए पता नहीं कि यह कितनी पीछे से आ रही है।` };
     }
     return place.before === me
       ? { en: `${homes.en} The buildings before you on the pipe are clean, so the contamination enters just before you.`, hi: `${homes.hi} पाइप पर आपसे पहले की इमारतों में पानी साफ़ है, यानी गंदगी आपके ठीक पहले मिल रही है।` }
@@ -65,22 +79,25 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf }) {
  * The letter for the water department. It has counts and places, never a name, a flat or a
  * phone number. `rows` are the buildings on the dirty stretch.
  */
-export function departmentLetter({ place, rows, roads, notes, names, day, town, closed = 0 }) {
+export function departmentLetter({ place, rows, roads, notes, names, day, town, closed = 0, dayOf = (d) => `Day ${d}` }) {
   const lines = [
     "To the Executive Engineer, Water Supply",
     "",
-    `Subject: Sewage may be entering the drinking water pipe before ${names(place.before)}, ${town}`,
+    place.kind === "alone" ? `Subject: Dirty drinking water at ${names(place.before)}, ${town}` : `Subject: Sewage may be entering the drinking water pipe before ${names(place.before)}, ${town}`,
     "",
-    `Day ${day}: what residents say about their taps, in the ${rows.length === 1 ? "building" : `${rows.length} buildings`} on this stretch of pipe:`,
+    `${dayOf(day)}: what residents say about their taps, in the ${rows.length === 1 ? "building" : `${rows.length} buildings`}${place.kind === "alone" ? "" : " on this stretch of pipe"}:`,
     ...rows.map((r) => `- ${r.name} (water arrives ${r.arrives}): ${r.dirty + r.clean ? `${r.dirty} ${r.dirty === 1 ? "home" : "homes"} dirty, ${r.clean} clean` : "no answers yet"}${r.chlorine === "none" ? ", almost no chlorine on a test strip" : ""}`),
     "",
-    place.kind === "tank"
-      ? `The buildings around ${names(place.before)} are clean, so its own roof tank is the likely cause.`
+    place.kind === "alone" ? "No other building on this pipe has reported yet, so it can be the street pipe or this building's own tank."
+      : place.kind === "tank"
+      ? `${place.heard === false ? "The street tap outside is clean" : `The buildings around ${names(place.before)} are clean`}, so its own roof tank is the likely cause.`
+      : place.heard === false
+      ? `It most likely comes in the street pipe. No building before ${names(place.before)} has said yet that its water is clean, so the dirty stretch may start further back.`
       : `Buildings that get water earlier are clean. Everything points to the stretch just before ${names(place.before)}.`,
     ...(roads.length ? [`Pipes to check first: ${roads.map((r) => `${r.name} to ${names(place.before)} (${Math.round(r.chance * 100)}%)`).join(", ")}.`] : []),
-    ...(notes.length ? ["", "What buildings wrote on their own sites:", ...notes.map((n) => `- ${n.name}, day ${n.day}: ${n.text}`)] : []),
+    ...(notes.length ? ["", "What buildings wrote on their own sites:", ...notes.map((n) => `- ${n.name}, ${dayOf(n.day).replace(/^Day/, "day")}: ${n.text}`)] : []),
     "",
-    "Please test the water on this stretch and open the pipe there. Residents will check their taps after the repair. The case closes when they say the water is clean.",
+    `Please test the water ${place.kind === "alone" ? "in the street pipe outside the building" : "on this stretch and open the pipe there"}. Residents will check their taps after the repair. The case closes when they say the water is clean.`,
     ...(closed > 0 ? ["", `Until then, ${closed === 1 ? "the building on this stretch is" : `the ${closed} buildings on this stretch are`} asked to keep the valves of their tanks closed. Please send them drinking water by tanker.`] : []),
     "",
     "This letter has no names, flat numbers or phone numbers. We can arrange access to any building on request.",

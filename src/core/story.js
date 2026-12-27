@@ -14,6 +14,15 @@ export function minutes(clock) {
   return hours * 60 + mins;
 }
 
+/** A day's name. In the replay days have numbers, at a real building dates. */
+export function dayName(day, date, language = "en") {
+  const hi = language === "hi";
+  return date ? new Date(`${date}T12:00:00Z`).toLocaleDateString(hi ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : `${hi ? "दिन" : "Day"} ${day}`;
+}
+
+/** The same, for a site that says which date each of its days is. */
+export const dayAt = (site, day, language) => dayName(day, site.days.find((d) => d.day === day)?.date, language);
+
 /** One building's published facts on one day, in the shape traceDirt() takes. */
 export function onDay(site, day) {
   const facts = site.days.find((d) => d.day === day) || {};
@@ -85,6 +94,33 @@ export function whereItEnters(trace) {
   }
   const [best, second] = [...byPlace.values()].sort((a, b) => b.sure - a.sure);
   return { ...best, second: second && second.sure >= 0.15 ? { kind: second.kind, before: second.before, sure: second.sure } : null };
+}
+
+/**
+ * The place, as far as the answers carry it. `facts` are from onDay(), by id.
+ * While no other building has answered, nobody can tell the street pipe from this building's own tank.
+ * Only a look at the street tap, before the tank, can. And while no building before the place has said
+ * that its water is clean, the dirt may come from further back: then `heard` is false.
+ */
+export function placeFor(id, trace, facts) {
+  const place = whereItEnters(trace);
+  if (place.kind === "none") {
+    return place;
+  }
+  const others = Object.values(facts).filter((f) => f.id !== id && f.dirty + f.clean > 0);
+  if (!others.length && !facts[id]?.pipeTap) {
+    return { ...place, kind: "alone", roads: [], second: null };
+  }
+  if (place.kind === "tank") {
+    return { ...place, heard: others.some((f) => f.clean > 0) };
+  }
+  const way = [];
+  for (let at = trace.feeders[place.before]?.from; at && at !== "main" && !way.includes(at); at = trace.feeders[at]?.from) {
+    way.push(at);
+  }
+  return way.some((at) => facts[at]?.clean > 0)
+    ? { ...place, heard: true }
+    : { ...place, heard: false, sure: trace.entries.filter((e) => e.kind === "pipe").reduce((sum, e) => sum + e.chance, 0) };
 }
 
 /** How likely it is that contamination enters on the one pipe from `after` to `before`. */
