@@ -31,8 +31,8 @@ export const ASK_WORDS = {
     askedThen: (name, at, says, looked) => `At ${at} ${name} asked how our water is. Our secretary answered at ${looked}: ${says === "clean" ? "clear" : "dirty"}.`, askedOnly: (name, at) => `At ${at} ${name} asked how our water is.`,
     phoneSame: "The same question on the secretary's phone", phoneTitle: "The secretary's phone", phoneWhy: "When another building asks and our website has no answer from the last two days, the question goes to the secretary's phone. One press answers it.",
     phoneBody: "Look at the tap at your gate and press once.", phoneButtons: { clean: "Clear", dirty: "Brown" }, phoneThanks: "Thank you. Your answer is counted.", messenger: { whatsapp: "WhatsApp", telegram: "Telegram" },
-    phoneAlways: "Phone notification, always", phoneAlso: "Also by", phoneOn: "Turn on notifications on this device", phoneOff: "Turn off", phoneIsOn: "Notifications are on for this device.",
-    phoneOpenOnly: "On while this page is open. This browser's push service is switched off.", phoneRefused: "This browser does not allow notifications here.", phoneFailed: "That did not work. Please try again.",
+    phoneAlways: "Phone notification, always", phoneAlso: "Also by", phoneOn: "Turn on notifications on this device", phoneOff: "Turn off", phoneTurning: "One moment…", phoneIsOn: "Notifications are on for this device.",
+    phoneOpenOnly: "On while this page is open. This browser's push service does not answer.", phoneRefused: "This browser does not allow notifications here.", phoneFailed: "That did not work. Please try again.",
     phoneScan: "Open this page on a phone",
 
     nowhere: "Nothing points to one place yet. Every answer makes it surer.",
@@ -70,8 +70,8 @@ export const ASK_WORDS = {
     askedThen: (name, at, says, looked) => `${at} बजे ${name} ने पूछा कि हमारा पानी कैसा है। हमारे सचिव ने ${looked} बजे बताया: ${says === "clean" ? "साफ़" : "गंदा"}।`, askedOnly: (name, at) => `${at} बजे ${name} ने पूछा कि हमारा पानी कैसा है।`,
     phoneSame: "यही सवाल सचिव के फ़ोन पर", phoneTitle: "सचिव का फ़ोन", phoneWhy: "जब कोई इमारत पूछे और हमारी वेबसाइट के पास पिछले दो दिनों का जवाब न हो, तो सवाल सचिव के फ़ोन पर जाता है। जवाब एक बार दबाने से हो जाता है।",
     phoneBody: "गेट वाला नल देखें और एक बार दबाएँ।", phoneButtons: { clean: "साफ़", dirty: "भूरा" }, phoneThanks: "धन्यवाद। आपका जवाब गिन लिया।", messenger: { whatsapp: "WhatsApp", telegram: "Telegram" },
-    phoneAlways: "फ़ोन पर सूचना, हमेशा", phoneAlso: "साथ में", phoneOn: "इस फ़ोन या कंप्यूटर पर सूचना चालू करें", phoneOff: "बंद करें", phoneIsOn: "इस फ़ोन या कंप्यूटर पर सूचना चालू है।",
-    phoneOpenOnly: "जब तक यह पेज खुला है, सूचना आएगी। इस ब्राउज़र की push सेवा बंद है।", phoneRefused: "यह ब्राउज़र यहाँ सूचना नहीं दिखाने देता।", phoneFailed: "यह नहीं हुआ। फिर से कोशिश करें।",
+    phoneAlways: "फ़ोन पर सूचना, हमेशा", phoneAlso: "साथ में", phoneOn: "इस फ़ोन या कंप्यूटर पर सूचना चालू करें", phoneOff: "बंद करें", phoneTurning: "एक पल…", phoneIsOn: "इस फ़ोन या कंप्यूटर पर सूचना चालू है।",
+    phoneOpenOnly: "जब तक यह पेज खुला है, सूचना आएगी। इस ब्राउज़र की push सेवा जवाब नहीं दे रही।", phoneRefused: "यह ब्राउज़र यहाँ सूचना नहीं दिखाने देता।", phoneFailed: "यह नहीं हुआ। फिर से कोशिश करें।",
     phoneScan: "यह पेज फ़ोन पर खोलें",
 
     nowhere: "अभी किसी एक जगह का पता नहीं चलता। हर जवाब से भरोसा बढ़ता है।",

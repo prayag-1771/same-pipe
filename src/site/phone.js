@@ -26,13 +26,17 @@ export function phonePicture({ w, name, asker, clock, also, press = null }) {
   ];
 }
 
+/** So long the page waits for the browser's push service. Some networks and browsers never answer. */
+const PATIENCE_MS = 10_000;
+
 /** Whether this browser can show notifications at all. */
 export const canNotify = () => "Notification" in window && "serviceWorker" in navigator;
 
 /**
  * Turn the notifications on for this device. `key` is the building's public key, and `tell` hands the server what the
  * browser gave. Gives how it went, as one of the page's own sentences: "phoneIsOn", "phoneOpenOnly" when the browser
- * has no push service, so that a notification comes only while the page is open, or "phoneRefused".
+ * has no push service, so that a notification comes only while the page is open, or "phoneRefused". A push service
+ * that answers late still counts: the server then says that this device is on.
  */
 export async function turnOn({ key, tell }) {
   if (!canNotify() || (await Notification.requestPermission()) !== "granted") {
@@ -40,14 +44,13 @@ export async function turnOn({ key, tell }) {
   }
   const worker = await navigator.serviceWorker.register("./sw.js");
   await navigator.serviceWorker.ready;
-  try {
+  const subscribe = async () => {
     // One from an earlier try-out was made for another key.
-    await (await worker.pushManager?.getSubscription())?.unsubscribe();
+    await (await worker.pushManager.getSubscription())?.unsubscribe();
     const subscription = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     return (await tell(subscription.toJSON())) ? "phoneFailed" : "phoneIsOn";
-  } catch {
-    return "phoneOpenOnly";
-  }
+  };
+  return Promise.race([subscribe().catch(() => "phoneOpenOnly"), new Promise((done) => setTimeout(done, PATIENCE_MS, "phoneOpenOnly"))]);
 }
 
 export async function turnOff() {

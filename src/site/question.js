@@ -4,6 +4,8 @@ import { $, make } from "./parts.js";
 import { canNotify, drawAddress, phonePicture, showHere, turnOff, turnOn } from "./phone.js";
 
 const KEPT = "same-pipe:messengers";
+/** How `on` says that this device gets the question. */
+const ON = ["phoneIsOn", "phoneOpenOnly"];
 const GLASS = { clean: { water: "clean" }, smell: { water: "dirty", smell: true } };
 /** What a press on a glass says about the water. */
 export const glassOf = (sample) => GLASS[sample] ?? { water: "dirty", colour: sample };
@@ -48,8 +50,11 @@ export class Question {
       });
     }
     $("phone-on").addEventListener("click", async () => {
+      const off = ON.includes(this.on);
+      this.on = off ? null : "phoneTurning";
       $("phone-on").disabled = true;
-      this.on = this.on && this.on !== "phoneRefused" && this.on !== "phoneFailed" ? await this.silence() : await turnOn({ key: this.key, tell: this.tell }).catch(() => "phoneFailed");
+      this.again();
+      this.on = off ? await this.silence() : await turnOn({ key: this.key, tell: this.tell }).catch(() => "phoneFailed");
       $("phone-on").disabled = false;
       this.again();
     });
@@ -93,8 +98,8 @@ export class Question {
   render({ w, language, name, me, question, live, clock, phone, example, address, notice }) {
     const waits = live && question && !question.says;
     this.key = phone?.key;
-    if (phone?.on && !this.on) {
-      this.on = "phoneIsOn";
+    if (phone?.on && this.on !== "phoneTurning") {
+      this.on = "phoneIsOn"; // Also when the push service answered late.
     }
     if (waits && this.phase === null && this.asked !== `${question.by} ${question.at}`) {
       this.asked = `${question.by} ${question.at}`;
@@ -144,8 +149,7 @@ export class Question {
     for (const box of document.querySelectorAll("[data-also]")) {
       box.checked = this.also.includes(box.dataset.also);
     }
-    const on = ["phoneIsOn", "phoneOpenOnly"].includes(this.on);
-    $("phone-on").textContent = on ? w.phoneOff : w.phoneOn;
+    $("phone-on").textContent = ON.includes(this.on) ? w.phoneOff : w.phoneOn;
     $("phone-on").hidden = !canNotify() || !this.key;
     $("phone-state").textContent = this.on ? w[this.on] : canNotify() ? "" : w.phoneRefused;
     // On this computer only: no phone could open that address.
