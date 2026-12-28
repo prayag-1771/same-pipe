@@ -173,6 +173,13 @@ async function publishNetwork(out, network, source, about) {
   return report;
 }
 
+/** What a phone needs to show the question of another building: the worker behind the notifications, and a name and an
+ *  icon for the home screen, without which an iPhone shows none. Without `start_url` it opens the page it was added from. */
+const phoneFiles = (out, name) => Promise.all([
+  cp(path.join(ROOT, "src/site/sw.js"), path.join(out, "sw.js")), cp(path.join(ROOT, "src/site/icon.png"), path.join(out, "icon.png")),
+  writeFile(path.join(out, "app.webmanifest"), `${JSON.stringify({ name, short_name: name, display: "standalone", background_color: "#e4ebe4", theme_color: "#ffffff", icons: [{ src: "icon.png", sizes: "256x256", type: "image/png" }] }, null, 2)}\n`),
+]);
+
 /** The site's small server for try-outs, as one file for Vercel, with everything it needs to know in it. */
 async function buildRound(id, out) {
   const { open, facts } = roundOf(id, address);
@@ -193,10 +200,8 @@ async function buildSite(building) {
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true });
   await cp(appCode, out, { recursive: true });
-  for (const file of ["site-actions.js"]) {
-    await cp(path.join(ROOT, "src/site", file), path.join(out, file));
-  }
-  await fonts(out);
+  await cp(path.join(ROOT, "src/site/site-actions.js"), path.join(out, "site-actions.js"));
+  await Promise.all([fonts(out), phoneFiles(out, building.name)]);
   await cp(path.join(ROOT, "src/site/bridge-actions.js"), path.join(out, "bridge/bridge-actions.js"));
   if (building.id === RECORDED) {
     await cp(path.join(ROOT, "src/site/run.json"), path.join(out, "run.json"));
@@ -249,7 +254,7 @@ async function buildNewcomer() {
   const assistant = `<section id="assistant" class="card assistant no-chat" aria-labelledby="assistant-heading" data-behind><h2 id="assistant-heading"></h2><p data-t="noAssistant">${WORDS.en.noAssistant}</p><ol id="ledger" hidden></ol><p><a class="button" href="${address("front")}add/?real" data-t="getWebsite">${WORDS.en.getWebsite}</a></p></section>`;
   const page = await buildingPage({ name: "A new building", nameHi: "", assistant, files: "", front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>` });
   await Promise.all([
-    writeFile(path.join(out, "index.html"), page.replace('  <script type="module" src="site.js"></script>\n', "").replace('  <link rel="agent-manifest" href="agent-manifest.json">\n', "").replaceAll("{{address}}", `${address("front")}new/`).replace("<head>", '<head>\n  <meta name="robots" content="noindex">')),
+    writeFile(path.join(out, "index.html"), page.replace('  <script type="module" src="site.js"></script>\n', "").replace(/ {2}<link rel="(manifest|apple-touch-icon)".*\n/g, "").replace('  <link rel="agent-manifest" href="agent-manifest.json">\n', "").replaceAll("{{address}}", `${address("front")}new/`).replace("<head>", '<head>\n  <meta name="robots" content="noindex">')),
     writeFile(path.join(out, "styles.css"), await buildingStyles()), writeFile(path.join(out, "favicon.svg"), ICON),
     writeFile(path.join(out, "town.js"), townFile({ mode: "new", relay: { ...RELAY, to: "/neighbours/$1.json" }, more: `import { newcomerAddress, newcomerFile, unpacked } from "./core/newcomer.js";
 
@@ -279,7 +284,7 @@ async function buildParcel() {
     cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true }), copy("src/core", "core"), cp(appCode, out, { recursive: true }), fonts(out),
     copy("src/site/site-actions.js", "site-actions.js"), copy("src/site/bridge-actions.js", "bridge/bridge-actions.js"), copy("src/site/network.mjs", "site/network.mjs"),
     cp(path.join(KIT, "templates/bridge/action-bridge.html"), path.join(out, "bridge/action-bridge.html")),
-    copy("src/live/house.mjs", "live/house.mjs"), copy("src/live/store.mjs", "live/store.mjs"), copy("src/live/server.mjs", "server.mjs"), copy("src/live/README.txt", "README.txt"), copy("LICENSE", "LICENSE"),
+    phoneFiles(out, "{{name}}"), copy("src/live/house.mjs", "live/house.mjs"), copy("src/live/store.mjs", "live/store.mjs"), copy("src/live/server.mjs", "server.mjs"), copy("src/live/README.txt", "README.txt"), copy("LICENSE", "LICENSE"),
   ]);
   const building = { id: "{{id}}", name: "{{name}}" };
   const page = await buildingPage({

@@ -1,5 +1,8 @@
 import { dayAt } from "./story.js";
 
+/** Where the contamination enters while the answers do not show it, in words for an assistant. */
+export const TOO_FEW = "not known yet: too few signs. It takes three, and each home that says dirty is one, like a dirty tap at a gate";
+
 /** One building's facts on one day, for its own assistant and for other sites'. */
 export function ownFacts(site, day) {
   const d = site.days.find((x) => x.day === day) || {};
@@ -33,7 +36,7 @@ export const SETTLED = 0.75;
 export function traceFacts({ day, town, facts, buildings, place, alone = place, nameOf, silent, asked = [], valves = [], department = [] }) {
   const names = (keep) => town.filter((site) => keep(facts[site.id], buildings[site.id])).map((site) => site.name);
   const known = place.kind === "pipe" || place.kind === "tank";
-  const unknown = place.kind === "alone" ? "not known: no other building has answered, so it can be the street pipe or this building's own tank" : "not known: fewer than three homes say dirty";
+  const unknown = place.kind === "alone" ? "not known: no other building has answered, so it can be the street pipe or this building's own tank" : TOO_FEW;
   const [first] = place.roads;
   const settled = first?.chance >= SETTLED;
   const before = alone.roads.find((road) => road.from === first?.from);

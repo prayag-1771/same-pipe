@@ -1,20 +1,20 @@
 // What the assistant can do on this page. Every action calls the method the page's own
 // buttons call, so the assistant cannot do more than a visitor can.
-import { App } from "./app.js";
+import { App, COUNTED } from "./app.js";
 import { KINDS } from "./core/notes.js";
 import { MODE, TOWN } from "./town.js";
 
 const nothing = { type: "object", properties: {}, additionalProperties: false };
-/** A real building shows its last days, and the invented town the five days of the replay. */
 const LIVE = MODE === "live";
 const [first, last] = [TOWN.days[0].day, TOWN.days.at(-1).day];
-const RANGE = LIVE ? `Day from ${first} to ${last}. ${last} is today, ${last - 1} yesterday.` : "Replay day from 1 to 5.";
+/** A real building and a try-out show the days up to today, and the replay its five days. */
+const RANGE = COUNTED ? `Day from ${first} to ${last}. ${last} is today, ${last - 1} yesterday.` : "Replay day from 1 to 5.";
 const DAY = { type: "integer", minimum: first, maximum: last, description: `${RANGE} Leave it out for the day the page shows.` };
 
 export function registerActions(actions) {
   actions.register({
     name: "get_water_status",
-    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives and whether today's water has come or is on its way, what happened near it, such as digging, drains or tanks, any repair claim, whether the tank's valve must be closed and by when, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
+    description: "Read this building's own water facts for a day: homes saying dirty, clean or silent, colour, smell, illness, when water arrives and whether today's water has come or is on its way, what happened near it, such as digging, drains or tanks, any repair claim, whether another building asked how the water is, what happened by itself after a report, whether the tank's valve must be closed and by when, and today's advice with the reason. Changes nothing. Call it before answering about this building, and again in each turn that needs it.",
     effect: "read",
     inputSchema: { type: "object", additionalProperties: false, properties: { day: DAY } },
     execute: (args) => App.page.waterStatus(args.day),
@@ -39,6 +39,7 @@ export function registerActions(actions) {
         colour: { type: "string", enum: ["yellow", "brown", "black"], description: "Only if they said it." },
         smell: { type: "boolean", description: "True only if they said it smells." },
         ill: { type: "boolean", description: "True only if they said someone at home is ill." },
+        gate: { type: "boolean", description: "True only if they looked at the tap at the building's gate, before its own tank, for example because another building asked." },
       },
     },
     execute: (args) => App.page.reportMyTap(args),

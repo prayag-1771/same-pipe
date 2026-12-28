@@ -121,7 +121,7 @@ export class Plates {
         } else if (p.size.w) {
           taken.push({ x, y, w: p.size.w, h: p.size.h });
         }
-        const ease = (was, to) => atOnce ? to : was === undefined ? 0 : was + (to - was) * 0.2;
+        const ease = (was, to) => (atOnce || was === undefined ? to : was + (to - was) * 0.2);
         p.lift = ease(p.lift, y - spot.y);
         p.shift = ease(p.shift, x - spot.x);
         p.node.style.transform = `translate(-50%, -100%) translate(${(spot.x + p.shift).toFixed(1)}px, ${(spot.y + p.lift).toFixed(1)}px)`;

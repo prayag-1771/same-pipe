@@ -12,6 +12,8 @@
   <meta property="og:url" content="{{address}}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="app.webmanifest">
   <link rel="agent-manifest" href="agent-manifest.json">
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
@@ -44,6 +46,7 @@
     <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.500 3a5.200 5.200 0 0 1 6 6.800l-3.300-.6-1.700-1.700.6-3.200zM13 8.200l2.800 2.800-8.700 8.700a2 2 0 0 1-2.800-2.800zM4 3.500l2.200-.5 5 5-1.700 1.700-5-5zM14.800 13.300l5.700 5.700-1.900 1.900-5.700-5.700z"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></symbol>
     <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zm3 7v1.800h6V10zm0 4v1.800h6V14z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v12h8V5zm3 13.500v1.500h2v-1.500z" fill-rule="evenodd"/></symbol>
   </defs></svg>
 
   <a class="skip" href="#today" data-t="skip">Skip to today's water</a>
@@ -62,11 +65,24 @@
     </div>
   </header>
 
+  <section class="live" id="live" aria-labelledby="live-title" hidden>
+    <p class="live-now"><b id="live-title" data-t="liveNow">Live</b> <span id="live-clock"></span></p>
+    <p id="live-say" role="status"></p>
+    <p class="live-note" data-t="liveNote">The websites really ask each other. The town is invented.</p>
+    <div class="buttons"><button type="button" id="live-back" class="button solid" data-t="liveBack" hidden>Back to now</button><button type="button" id="live-again" class="button" data-t="liveAgain">Start again</button><a id="live-story" class="button" href="?day=3" data-t="liveStory">See all five days</a></div>
+  </section>
+
   <section class="replay" aria-labelledby="replay-title">
     <button type="button" class="play" id="play"><svg aria-hidden="true"><use href="#i-play"/></svg><span class="visually-hidden" data-t="play">Play the five days</span></button>
     <ol id="days" class="days"></ol>
     <p id="happened" class="happened"></p>
     <p id="replay-title" class="replay-note"><strong data-t="replay">Replay.</strong> <span data-t="replayNote">Motipura is an invented town.</span> <span class="wide" data-t="replayOrder">The order of events follows Indore, December 2025.</span></p>
+    <a id="try-live" class="button solid" href="./" data-t="tryLive">Try it yourself</a>
+  </section>
+
+  <section class="join asked-us" id="asked-us" aria-labelledby="asked-text" hidden>
+    <div><h2 id="asked-text" role="status"></h2></div>
+    <button type="button" id="asked-answer" class="button solid" data-t="askAnswer">Answer</button>
   </section>
 
   <section class="join" id="join" aria-labelledby="join-title" hidden>
@@ -75,6 +91,12 @@
   </section>
 
   <main class="desk">
+    <div class="first">
+    <section class="card acted" id="acted" aria-labelledby="acted-title" data-behind hidden>
+      <h2 id="acted-title" data-t="actedTitle" tabindex="-1">What happened by itself</h2>
+      <ol id="acted-steps" aria-live="polite"></ol>
+      <p id="acted-next" hidden><span data-t="stepNext">Tomorrow the homes are asked again.</span> <a id="acted-next-link" data-t="stepNextLink">See the next morning</a></p>
+    </section>
     <section id="today" class="advice" aria-labelledby="verdict" data-behind>
       <div id="verdict-box" role="status">
         <div class="advice-head">
@@ -111,6 +133,7 @@
         <a id="why" class="button" href="#assistant" data-t="why">Ask the neighbours' assistants why</a>
       </div>
     </section>
+    </div>
 
     <section id="tap" class="card tap" aria-labelledby="tap-title" data-behind>
       <h2 id="tap-title" data-t="tapTitle">How is your tap today?</h2>
@@ -124,11 +147,6 @@
         <button type="button" class="glass" data-sample="brown" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gBrown">Brown</span></button>
         <button type="button" class="glass" data-sample="smell" aria-pressed="false"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gSmell">Clear but smells</span></button>
       </div>
-      <section class="acted" aria-labelledby="acted-title" id="acted" hidden>
-        <h3 id="acted-title" data-t="actedTitle">What this page did by itself</h3>
-        <ol id="acted-steps" aria-live="polite"></ol>
-        <button type="button" id="acted-read" class="button solid" data-t="actRead">Read the warning and send it</button>
-      </section>
       <label class="tick" hidden><input type="checkbox" id="tap-ill"> <span data-t="ill">Someone at home has loose motions, vomiting or fever</span></label>
       <form id="tap-form">
         <label for="words" data-t="orSay">Or say it in your own words, in Hindi or English</label>
@@ -219,6 +237,22 @@
         <ul id="neighbour-list" class="near-list" data-live></ul>
       </div>
     </section>
+    <section id="phone" class="card phone-card" aria-labelledby="phone-title" data-behind hidden>
+      <div>
+        <h2 id="phone-title" data-t="phoneTitle">The secretary's phone</h2>
+        <p data-t="phoneWhy">When another building asks and our website has no answer from the last two days, the question goes to the secretary's phone. One press answers it.</p>
+        <fieldset class="messengers">
+          <label class="tick"><input type="checkbox" checked disabled> <span data-t="phoneAlways">Phone notification, always</span></label>
+          <label class="tick" data-demo><input type="checkbox" data-also="whatsapp" checked> <span>WhatsApp</span></label>
+          <label class="tick" data-demo><input type="checkbox" data-also="telegram" checked> <span>Telegram</span></label>
+        </fieldset>
+        <div class="buttons"><button type="button" id="phone-on" class="button solid" data-t="phoneOn">Turn on notifications on this device</button></div>
+        <p id="phone-state" class="note" role="status"></p>
+        <div class="phone-scan" id="phone-scan" hidden><div id="phone-code"></div><p data-t="phoneScan">Open this page on a phone</p></div>
+        <p class="fine" data-t="phoneFine" data-demo>The notification is real. WhatsApp and Telegram are drawn here: a building needs its own account for them.</p>
+      </div>
+      <div class="phone" id="phone-picture"></div>
+    </section>
     <section id="near" class="card near" aria-labelledby="near-title" data-behind>
       <h2 id="near-title" data-t="nearTitle">Did something happen near us?</h2>
       <p data-t="nearWhy">Digging, a broken drain, a tank cleaning. The neighbours' assistants ask for this, because it can show which pipe to open.</p>
@@ -255,6 +289,22 @@
       <p id="copy-note" class="note" role="status"></p>
     </section>
   </main>
+
+  <dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
+    <div class="ask-main">
+      <h2 id="ask-title" tabindex="-1"></h2>
+      <p id="ask-text" role="status"></p>
+      <div class="glasses" id="ask-glasses" role="group" aria-labelledby="ask-title">
+        <button type="button" class="glass" data-gate="clean"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gClear">Clear</span></button>
+        <button type="button" class="glass" data-gate="yellow"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gYellow">Yellow</span></button>
+        <button type="button" class="glass" data-gate="brown"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gBrown">Brown</span></button>
+        <button type="button" class="glass" data-gate="smell"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gSmell">Clear but smells</span></button>
+      </div>
+      <p id="ask-problem" class="note" role="alert"></p>
+      <div class="buttons"><button type="button" id="ask-later" class="plain" data-t="askLater">Not now</button><button type="button" id="ask-done" class="button solid" data-t="askDone" hidden>Close</button></div>
+    </div>
+    <div class="ask-phone" id="ask-phone"><p data-t="phoneSame">The same question on the secretary's phone</p><div class="phone" id="ask-picture"></div></div>
+  </dialog>
 
   <dialog id="strip" aria-labelledby="strip-title">
     <div class="strip-head"><h2 id="strip-title" data-t="stripTitle">Check the chlorine with a photo</h2><button type="button" id="strip-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>

@@ -5,14 +5,16 @@ import { waterToday, withUsualTimes } from "../core/arrival.js";
 import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { neighbourFile } from "../core/building.js";
+import { recordOf } from "../core/ask.js";
 import { newcomerAddress, newcomerFile, unpacked } from "../core/newcomer.js";
 import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
-import { HOMES_FOR_ALARM } from "../core/pipe.js";
+import { ROUND_DAY, inRound, pageInRound } from "../core/round.js";
+import { stepsOf } from "../core/steps.js";
 import { chanceOfPipe, dayAt, dayName, follow, minutes, onDay, placeFor } from "../core/story.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../core/valve.js";
 import { checkedWorks, newsFor, withWorks } from "../core/works.js";
 import { Ledger, askInChat } from "./chat.js";
-import { ownFacts, stillToAsk, traceFacts } from "../core/facts.js";
+import { TOO_FEW, ownFacts, stillToAsk, traceFacts } from "../core/facts.js";
 import { House } from "./house.js";
 import { closedWords, newsWords } from "./news.js";
 import { shuffledPanes } from "./panes.js";
@@ -20,8 +22,12 @@ import { openTown } from "./town/open.js";
 import { coatOf } from "./town/paint.js";
 import { modelView } from "./town/view.js";
 import { Playback } from "./playback.js";
+import { Progress, stepSentence } from "./progress.js";
+import { Question } from "./question.js";
+import { pageHere, roundHere, startRound } from "./round.js";
 import { StripTest } from "./strip.js";
 import { WORDS } from "./words.js";
+import { ASK_WORDS, ROUND_WORDS } from "./words-ask.js";
 import { LIVE_WORDS } from "./words-live.js";
 import { FRONT, HERE as ME, MODE, NEIGHBOURS, OWN, RELAY, TOWN, WORKS } from "./town.js";
 
@@ -41,12 +47,24 @@ const ASK_EVERY = 5 * 60 * 1000;
 const MORNING_SECONDS = 7;
 /** On a real building's page the answers are real, and its own server counts them. */
 const LIVE = MODE === "live";
-const SAID = { en: LIVE ? { ...WORDS.en, ...LIVE_WORDS.en } : WORDS.en, hi: LIVE ? { ...WORDS.hi, ...LIVE_WORDS.hi } : WORDS.hi };
+/** The code of the try-out this page is in (core/round.js), or null on the recorded days. There a server counts too. */
+const ROUND = MODE === "replay" && typeof location !== "undefined" ? roundHere() : null;
+export const COUNTED = LIVE || ROUND !== null;
+if (ROUND) {
+  Object.assign(TOWN, { days: TOWN.days.slice(0, ROUND_DAY), today: ROUND_DAY, lastDay: ROUND_DAY });
+}
+const wordsIn = (language) => ({ ...WORDS[language], ...ASK_WORDS[language], ...(LIVE && LIVE_WORDS[language]), ...(ROUND && ROUND_WORDS[language]) });
+const SAID = { en: wordsIn("en"), hi: wordsIn("hi") };
+/** In a try-out the page looks again this often: while somebody is awaited, while nobody is, and when nobody has done
+ *  anything for a long time. In milliseconds, like the times after the last change up to which the first two hold. */
+const LOOK_EVERY = { soon: 2500, calm: 9000, rare: 60000 };
+const STILL_SOON = 4 * 60 * 1000;
+const STILL_CALM = 12 * 60 * 1000;
 const NOWHERE = { kind: "none", sure: 0, before: null, roads: [] };
 /** What this browser remembers between visits. */
 const KEPT = { mine: {}, near: {}, strips: {}, street: {}, valve: {}, came: {}, joined: {} };
 /** The mark beside each thing the water department tells. */
-const NEWS_MARKS = { look: "tap", drink: "can", dry: "valve", round: "pipe", repaired: "tools", wash: "drop", give: "can", through: "pipe", dig: "tools" };
+const NEWS_MARKS = { look: "tap", drink: "can", dry: "valve", wait: "valve", round: "pipe", repaired: "tools", wash: "drop", give: "can", through: "pipe", dig: "tools" };
 
 /** A new element with classes and text. Text is set as text: names come from other sites. */
 function make(tag, className, ...children) {
@@ -111,9 +129,12 @@ export class App {
     this.joined = {};
     /** A building that asks to join, from the link that opened the page. */
     this.wanting = null;
-    /** What the page did by itself after a report: [{key, values}]. */
-    this.acted = [];
-    this.turns = 0;
+    /** The time of day in a try-out, and the secretary's phone, both as our server gave them. */
+    this.clock = "";
+    this.phone = null;
+    /** What the last look at all the websites gave, and when one last brought something new. */
+    this.seen = "";
+    this.changedAt = Date.now();
     this.sent = {};
     /** What the town's card shows: "whole", or "leak" for the place where the contamination enters. */
     this.view = "whole";
@@ -129,6 +150,7 @@ export class App {
     this.told = {};
     this.version = 0;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.progress = new Progress({ calm: this.calm, again: () => this.render() });
   }
 
   // ---- what the page knows ----------------------------------------------------------
@@ -169,14 +191,15 @@ export class App {
   town(told = this.told) {
     return withUsualTimes(withWorks(this.sites.map((site, i) => (i > 0 ? { ...site, ...told[site.id] } : {
       ...site,
-      // A real building's server has already counted what this visitor told.
-      ...(!LIVE && {
+      // A server has already counted what this visitor told.
+      ...(!COUNTED && {
       notes: [...this.written, ...Object.entries(this.near).flatMap(([day, notes]) => notes.map((note) => ({ day: Number(day), ...note })))],
       days: site.days.map((d) => {
         const { water } = this.mine[d.day] ?? {};
-        return { ...d, dirty: d.dirty + (water === "dirty" ? 1 : 0), clean: d.clean + (water === "clean" ? 1 : 0), chlorine: this.strips[d.day] ?? d.chlorine, came: this.came[d.day] ?? d.came, pipeTap: this.street[d.day] ?? d.pipeTap };
+        const reported = d.reported ?? (water === "dirty" ? this.came[d.day] ?? d.came ?? site.arrives : undefined);
+        return { ...d, dirty: d.dirty + (water === "dirty" ? 1 : 0), clean: d.clean + (water === "clean" ? 1 : 0), chlorine: this.strips[d.day] ?? d.chlorine, came: this.came[d.day] ?? d.came, pipeTap: this.street[d.day] ?? d.pipeTap, ...(reported && { reported }) };
       }) }),
-      ...(LIVE && { notes: this.written }),
+      ...(COUNTED && { notes: this.written }),
     })), this.works), this.day);
   }
 
@@ -193,7 +216,8 @@ export class App {
       const why = reasonFor({ me: this.me.id, place, facts: facts[this.me.id], level: mine.message, caseState: mine.case, nameOf: this.bothNames, news });
       const plan = valvePlan({ town, place, buildings });
       const water = waterToday({ sites: town, day: this.day, id: this.me.id, feeders: trace.feeders });
-      this.worked = { version: this.version, town, trace, buildings, history, facts, place, alone, mine, why, plan, water, news, valve: valveFor(this.me.id, plan, mine, { news, water }) };
+      const steps = stepsOf({ sites: town, me: this.me.id, day: this.day, place, trace, works: this.works, message: mine.message });
+      this.worked = { version: this.version, town, trace, buildings, history, facts, place, alone, mine, why, plan, water, news, steps, valve: valveFor(this.me.id, plan, mine, { news, water }) };
     }
     return this.worked;
   }
@@ -211,11 +235,11 @@ export class App {
 
   /** Where the contamination enters and what to do with the tank valve, in words for the assistant. */
   entry(place) {
-    return place.kind === "none" ? "not known: fewer than three homes say dirty" : place.kind === "alone" ? "not known: no other building has answered, so it can be the street pipe or this building's own tank" : `${place.kind}${place.heard === false && place.kind === "pipe" ? ", somewhere" : ""} before ${this.name(place.before, "en")}`;
+    return place.kind === "none" ? TOO_FEW : place.kind === "alone" ? "not known: no other building has answered, so it can be the street pipe or this building's own tank" : `${place.kind}${place.heard === false && place.kind === "pipe" ? ", somewhere" : ""} before ${this.name(place.before, "en")}`;
   }
 
   valveNow(valve) {
-    return !valve ? "nothing to do" : valve.act === "open" ? "can be opened again" : valve.act === "dry" ? "keep it closed: no water comes until the pipe is replaced" : valve.act === "wash" ? `keep it closed until ${valve.until}: until then the new water only washes the pipes` : this.isShut() ? "closed, keep it closed" : this.coming() ? `close it now: dirty water is on its way and comes at about ${this.coming()}` : `close it before ${valve.arrives} tomorrow, when dirty water comes`;
+    return !valve ? "nothing to do" : valve.act === "open" ? "can be opened again" : valve.act === "dry" ? "keep it closed: no water comes until the pipe is replaced" : valve.act === "wait" ? "keep it closed: no water comes until the water department starts the backup supply" : valve.act === "wash" ? `keep it closed until ${valve.until}: until then the new water only washes the pipes` : this.isShut() ? "closed, keep it closed" : this.coming() ? `close it now: dirty water is on its way and comes at about ${this.coming()}` : `close it before ${valve.arrives} tomorrow, when dirty water comes`;
   }
 
   /** The time today's water is expected here, while it is still on its way, or null. */
@@ -230,6 +254,7 @@ export class App {
     const compared = `${Math.abs(late) > ODD_TIME ? "not at its usual time" : late === 0 ? "as usual" : `${Math.abs(late)} minutes ${late > 0 ? "later" : "earlier"} than usual`}${way ? `, because it comes round by ${this.name(way.by, "en")}` : ""}`;
     const at = seen && `it came to ${this.name(seen.id, "en")} at ${seen.came}`;
     return {
+      stopped: "no water comes at the moment: the leaking pipe is closed, and the water department has not started the backup supply yet",
       here: `came at ${about}, ${compared}`, coming: `on its way: ${at}, and should be here at about ${about}${way ? `, ${compared}` : ""}`,
       after: `should be here already: ${at}`, waiting: `nobody on the pipe has pressed yet that it came. It usually comes at ${about}`,
     }[state];
@@ -254,6 +279,24 @@ export class App {
     return this.today().news.map((n) => (n.kind === "drink" ? `Until our homes say that the tap is clean, they get drinking water here: ${water(n)}.` : this.newsWords(n, "en").join(". ")));
   }
 
+  /** How the asking between the websites went, for the assistant: finished sentences, in the order things happened. */
+  stepWords() {
+    return this.today().steps.filter((s) => s.kind !== "ready").map((s) => stepSentence(s, SAID.en, (id) => this.name(id, "en"), this.me.id));
+  }
+
+  /** The question of another building on the day shown: {by, at, says?, looked?}, or null. */
+  questionHere() {
+    const day = this.published(this.me);
+    const record = day.question && recordOf({ days: [day] }, this.day);
+    return day.question ? { ...day.question, ...(record && { says: record.says, looked: day.looked ?? day.question.at }) } : null;
+  }
+
+  /** The same in words, for the assistant. */
+  questionWords({ by, at, says, looked }) {
+    const name = this.name(by, "en");
+    return says ? SAID.en.askedThen(name, at, says, looked) : `${SAID.en.askUs(name)} Nobody here has answered yet.`;
+  }
+
   /** What the water department did on the day shown. */
   worksToday() {
     return this.works?.days.find((d) => d.day === this.day) ?? null;
@@ -276,6 +319,8 @@ export class App {
       ...ownFacts(this.town()[0], this.day),
       todaysWater: this.waterWords(),
       tankValve: this.valveNow(valve),
+      ...(this.today().steps.length > 0 && { whatHappenedByItself: this.stepWords() }),
+      ...(this.questionHere() && { anotherBuildingAsked: this.questionWords(this.questionHere()) }),
       ...(this.today().news.length > 0 && { fromTheWaterDepartment: this.worksWords() }),
       advice: mine.message, ...this.drinking(mine, why), reason: why.en, reasonHindi: why.hi, case: mine.case,
       contaminationEnters: this.entry(place),
@@ -339,8 +384,9 @@ export class App {
     return { from: percent(first?.chance ?? 0), to: percent(first ? chanceOfPipe(trace, first.from, place.before) : 0) };
   }
 
-  /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. */
-  async reportMyTap({ water, colour, smell, ill, words }) {
+  /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. `gate` says that it is the
+   *  tap at the building's gate, before its own tank: that is what another building's question asks for. */
+  async reportMyTap({ water, colour, smell, ill, words, gate }) {
     let answer = { water, colour: colour || null, smell: smell === true, ill: ill === true };
     if (!water && words) {
       answer = readAnswer(words);
@@ -353,7 +399,11 @@ export class App {
     if (answer.water === "clean" && (answer.colour || answer.smell)) {
       answer.water = "dirty";
     }
-    const refused = await this.tell("tap", { water: answer.water, colour: answer.colour, smell: answer.smell, ill: answer.ill });
+    if (COUNTED && this.day !== TOWN.today) {
+      this.setDay(TOWN.today); // A server counts an answer for today.
+    }
+    const quiet = !this.today().steps.length;
+    const refused = await this.tell("tap", { water: answer.water, colour: answer.colour, smell: answer.smell, ill: answer.ill, ...(gate && { gate }) });
     if (refused) {
       this.say("tap", refused.problem);
       return refused;
@@ -363,10 +413,8 @@ export class App {
     this.remember();
     this.changed();
     const { mine, why, facts, place, valve } = this.today();
-    if (answer.water === "dirty") {
-      this.takeOver("actCounted");
-    } else {
-      this.dropActed();
+    if (answer.water === "dirty" && !gate) {
+      this.showAnswers(quiet && this.today().steps.length > 0);
     }
     // Facts and nothing to do next: a small model reads an instruction in here out to the visitor.
     return {
@@ -391,13 +439,13 @@ export class App {
       return refused;
     }
     this.notes.came = null;
-    this.came[this.key] = LIVE ? this.published(this.me).came : at ?? this.today().water.about;
+    this.came[this.key] = COUNTED ? this.published(this.me).came : at ?? this.today().water.about;
     this.remember();
     this.changed();
     const { water, valve } = this.today();
     return {
       ok: true, todaysWater: this.waterWords(), nextBuildings: water.next.map(({ id, about }) => `${this.name(id, "en")} at about ${about}`),
-      ...(valve?.act === "close" && { tankValve: this.isShut() ? "closed" : "this water is dirty: close the valve now" }), ...(valve?.act === "wash" && { tankValve: this.valveNow(valve) }), ...(!LIVE && { note: "Replay: the press stays in this browser." }),
+      ...(valve?.act === "close" && { tankValve: this.isShut() ? "closed" : "this water is dirty: close the valve now" }), ...(valve?.act === "wash" && { tankValve: this.valveNow(valve) }), ...(!COUNTED && { note: "Replay: the press stays in this browser." }),
     };
   }
 
@@ -412,9 +460,14 @@ export class App {
     this.changed();
   }
 
-  /** Somebody looked at the street tap, before our tank, as the water department asked. It is what tells a
-   *  dirty street pipe from a dirty tank of our own. `null` takes the answer back. */
-  lookedAtStreet(water) {
+  /** Somebody looked at the street tap, before our tank. It is what tells a dirty street pipe from a dirty tank of
+   *  our own. `null` takes the answer back. */
+  async lookedAtStreet(water) {
+    const refused = await this.tell("street", { water });
+    if (refused) {
+      this.say("tap", refused.problem);
+      return;
+    }
     if (water) {
       this.street[this.key] = water;
     } else {
@@ -435,7 +488,7 @@ export class App {
     this.remember();
     this.changed();
     if (level === "none") {
-      this.takeOver("actStrip");
+      this.showAnswers(false);
     }
   }
 
@@ -445,62 +498,30 @@ export class App {
     }
     delete this.strips[this.key];
     this.remember();
-    this.dropActed();
     this.changed();
   }
 
   /**
-   * One report is enough. The page asks every neighbour again, works out where the dirt enters and
-   * when it comes, and writes the messages, all by itself. It stops where a person has to decide:
-   * nothing is sent. Asking an assistant in another building needs a yes too, so that stays a button.
+   * One report is enough: from here on everything goes by itself. In a try-out and at a real building our server asks
+   * all the other websites, and what they publish comes back step by step (core/steps.js). On the recorded days the page
+   * only reads them again. It stops where a person has to decide: nothing is sent to the homes. `first` brings the list
+   * of steps into view.
    */
-  async takeOver(first) {
-    this.turns += 1;
-    const turn = this.turns;
-    const { me } = this;
-    const did = (key, ...values) => {
-      this.acted.push({ key, values });
-      this.render();
-    };
-    this.acted = [];
-    did(first, this.today().facts[me.id].dirty, me.homes);
-    did("actAsking");
+  async showAnswers(first) {
+    if (first) {
+      $("acted").scrollIntoView({ block: "start", behavior: this.calm ? "auto" : "smooth" });
+    }
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
-    // The answers are often there at once. The lines wait a moment, so people can read along.
     await Promise.all([this.askNeighbours(true), this.pause(1600)]);
+    if (ROUND) {
+      await this.askNeighbours(true); // By now the others have taken the question.
+    }
     this.showAsking(false);
-    if (turn !== this.turns) {
-      return;
-    }
-    this.acted.pop();
-    did("actAsked", this.sites.length - 1);
-    await this.pause(700);
-    const { place, trace, mine, valve } = this.today();
-    const at = place.before && this.name(place.before);
-    const steps = [
-      place.kind === "none" ? ["actFew", Math.max(1, HOMES_FOR_ALARM - trace.homesDirty)] : place.kind === "alone" ? ["actAlone"] : [place.kind === "tank" ? "actTank" : place.heard ? "actFound" : "actBefore", at, percent(place.sure)],
-      valve?.act === "close" && ["actValve", valve.arrives],
-      valve?.act === "wash" && ["actWash", this.name(this.today().news.find((n) => n.kind === "round").pipe.from), valve.until],
-      valve?.act === "dry" && ["actDry"],
-      mine.message === "none" ? ["actClean"] : ["actReady", me.homes],
-    ].filter(Boolean);
-    for (const step of steps) {
-      if (turn !== this.turns) {
-        return;
-      }
-      did(...step);
-      await this.pause(700);
-    }
   }
 
   pause(ms) {
     return new Promise((done) => setTimeout(done, this.calm ? 0 : ms));
-  }
-
-  dropActed() {
-    this.turns += 1;
-    this.acted = [];
   }
 
   /** Whether our tank valve is closed on the day shown. */
@@ -530,9 +551,11 @@ export class App {
       return;
     }
     delete this.mine[this.key];
-    this.dropActed();
     this.remember();
     this.changed();
+    if (ROUND) {
+      await this.askNeighbours(true);
+    }
   }
 
   /** Note something that happened near this building today. It can settle which pipe it is. */
@@ -547,7 +570,7 @@ export class App {
     if (refused) {
       return { ...refused, field: "text" };
     }
-    if (LIVE) {
+    if (COUNTED) {
       return { ok: true, day: this.day, noted: words };
     }
     this.near[this.day] = [...today, { kind: KINDS.includes(kind) ? kind : "other", text: words }];
@@ -624,11 +647,12 @@ export class App {
       return { ok: false, field: "day", reason: `Choose a day from ${TOWN.days[0].day} to ${TOWN.lastDay}.` };
     }
     this.day = day;
-    this.dropActed();
     this.asked.clear();
     this.notes = {};
     this.askToSend(false);
-    this.changed();
+    this.version += 1;
+    this.progress.showAll(this.today().steps);
+    this.render();
     const { mine, why } = this.today();
     return { ok: true, day, ...(!LIVE && { happened: TOWN.days.find((d) => d.day === day).what }), advice: mine.message, reason: why.en, case: mine.case };
   }
@@ -645,10 +669,14 @@ export class App {
     if (TOWN.days.some((d) => d.day === day)) {
       this.day = day;
     }
-    document.documentElement.dataset.mode = MODE;
-    if (LIVE) {
-      this.server = new House(location.host + location.pathname);
-      this.takeHome(await this.server.home());
+    document.documentElement.dataset.mode = ROUND ? "round" : MODE;
+    if (COUNTED) {
+      this.server = new House(location.host + location.pathname, ROUND ? `./live/${ROUND}/` : "./");
+      const home = await this.server.home().catch((error) => ROUND && this.noRound(error));
+      if (!home) {
+        return new Promise(() => {}); // The page is on its way to another address.
+      }
+      this.takeHome(home);
     } else {
       const [me, own] = OWN ? [OWN.water, OWN.notes] : await Promise.all([readPublicFile(HERE), readPublicFile(OWN_NOTES)]);
       this.sites = [checkedSite(me, OWN?.address ?? HERE)];
@@ -662,6 +690,28 @@ export class App {
     }
     // Without a Hindi name both are the same, and one is enough.
     document.querySelector(".nameplate").classList.toggle("same", english.textContent === hindi.textContent);
+    if (!ROUND) {
+      this.recall();
+    }
+    this.hearJoin();
+    this.changed();
+    await this.askNeighbours();
+    // What happened before the page was opened stands there at once.
+    this.opened = true;
+    this.progress.showAll(this.today().steps);
+    this.render();
+    this.keepLooking();
+    // The town is heavy, so it loads last, and on a phone only when it is about to be seen.
+    new IntersectionObserver((entries, eye) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        eye.disconnect();
+        this.raiseTown();
+      }
+    }, { rootMargin: "500px 0px" }).observe($("stage"));
+  }
+
+  /** What this browser remembers from earlier visits. */
+  recall() {
     for (const [kept, empty] of Object.entries(KEPT)) {
       try {
         this[kept] = JSON.parse(localStorage.getItem(this.memoryKey(kept))) || { ...empty };
@@ -674,41 +724,77 @@ export class App {
     if (LIVE) {
       this.valve = this.shared;
     }
-    this.hearJoin();
-    this.changed();
-    await this.askNeighbours();
-    setInterval(() => document.hidden || this.askNeighbours(true), ASK_EVERY);
-    // The town is heavy, so it loads last, and on a phone only when it is about to be seen.
-    new IntersectionObserver((entries, eye) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        eye.disconnect();
-        this.raiseTown();
-      }
-    }, { rootMargin: "500px 0px" }).observe($("stage"));
   }
 
-  /** What our own server says about this building: everybody's answers, counted together. */
-  takeHome({ water, notes, valve, days, needsKey }) {
-    this.sites = [checkedSite(water, HERE), ...this.sites.slice(1)];
+  /** This try-out cannot be played. If it is over, or this computer's clock is wrong, a new one begins, by the server's
+   *  clock. Without a server the page shows the recorded days. */
+  noRound({ status, answer }) {
+    if (status === 410 && Number.isFinite(answer?.now) && !sessionStorage.getItem("same-pipe:again")) {
+      sessionStorage.setItem("same-pipe:again", "1");
+      startRound(answer.now);
+      location.reload();
+    } else {
+      location.replace(`./?day=${ROUND_DAY}`);
+    }
+  }
+
+  /** Look at all the websites again by itself. At a real building every few minutes, and in a try-out as soon as
+   *  somebody is awaited. A hidden page does not ask, unless it has to show the question for a browser that cannot be
+   *  reached otherwise. */
+  async keepLooking() {
+    sessionStorage.removeItem("same-pipe:again");
+    document.addEventListener("visibilitychange", () => document.hidden || this.wake?.());
+    for (;;) {
+      await new Promise((done) => {
+        this.wake = done;
+        setTimeout(done, this.nextLook());
+      });
+      if (!document.hidden || this.question?.on === "phoneOpenOnly") {
+        await this.askNeighbours(true);
+      }
+    }
+  }
+
+  nextLook() {
+    if (!ROUND) {
+      return ASK_EVERY;
+    }
+    const still = Date.now() - this.changedAt;
+    const awaited = this.today().steps.some((s) => s.open) || (this.questionHere() && !this.questionHere().says);
+    return awaited && still < STILL_SOON ? LOOK_EVERY.soon : still < STILL_CALM ? LOOK_EVERY.calm : LOOK_EVERY.rare;
+  }
+
+  /** What our own server says about this building: everybody's answers, counted together. `mine` is what this browser
+   *  told, where the server keeps it. */
+  takeHome({ water, address, notes, valve, days, needsKey, mine, clock, phone }) {
+    this.sites = [checkedSite(water, address ?? HERE), ...this.sites.slice(1)];
     this.written = notes;
     this.valve = this.shared = valve ? { since: valve } : {};
     this.locked = needsKey && !this.server.key;
-    if (JSON.stringify(TOWN.days) !== JSON.stringify(days)) {
+    this.clock = clock ?? "";
+    this.phone = phone ?? null;
+    if (mine) {
+      const today = (value) => (value === undefined ? {} : { [this.keyOf(TOWN.today)]: value });
+      Object.assign(this, { mine: today(mine.tap), came: today(mine.came), strips: today(mine.strip), street: today(mine.street) });
+    }
+    if (!ROUND && JSON.stringify(TOWN.days) !== JSON.stringify(days)) {
       // Midnight has passed, or the page has just opened.
       TOWN.days = days;
       $("days").replaceChildren();
     }
   }
 
-  /** Tell our own server. In the invented town there is none, and nothing is refused. */
+  /** Tell our own server. On the recorded days there is none, and nothing is refused. */
   async tell(what, said) {
-    if (!LIVE) {
+    if (!COUNTED) {
       return null;
     }
     const { home, problem, reason } = await this.server.tell(what, said);
     if (home) {
       this.takeHome(home);
+      this.changedAt = Date.now();
       this.changed();
+      this.wake?.();
       return null;
     }
     return { ok: false, problem, reason };
@@ -738,10 +824,10 @@ export class App {
     const w = this.words;
     const { valve } = this.today();
     $("clock").textContent = time;
-    $("reaches").hidden = !["close", "wash", "dry"].includes(valve?.act);
-    if (valve?.act === "wash" || valve?.act === "dry") {
+    $("reaches").hidden = !["close", "wash", "dry", "wait"].includes(valve?.act);
+    if (["wash", "dry", "wait"].includes(valve?.act)) {
       const left = valve.act === "wash" ? minutesLeft(minutes(valve.about), minutes(time)) : 0;
-      $("reaches").textContent = valve.act === "dry" ? w.newNone : left ? w.newIn(left) : w.newWashes;
+      $("reaches").textContent = valve.act === "dry" ? w.newNone : valve.act === "wait" ? w.newWaits : left ? w.newIn(left) : w.newWashes;
       $("reaches").dataset.level = "none";
     }
     if (valve?.act === "close") {
@@ -755,19 +841,24 @@ export class App {
   async askNeighbours(quiet = false) {
     this.asking = !quiet;
     let read = (address) => (this.joined[address] ? structuredClone(this.joined[address]) : readPublicFile(address.replace(new RegExp(RELAY.from), RELAY.to)));
-    if (LIVE) {
+    let department = () => this.askWorks();
+    if (COUNTED) {
       // Our own server reads the neighbours, so their sites never hear from a visitor's browser.
       const [home, town] = await Promise.all([this.server.home(), this.server.town()]).catch(() => []);
-      if (!home) {
+      const seen = JSON.stringify([home?.water, home?.notes, home?.valve, home?.mine, town]);
+      if (!home || seen === this.seen) {
+        this.clock = home?.clock ?? this.clock;
         this.asking = false;
-        this.changed();
+        this.render();
         return;
       }
+      [this.seen, this.changedAt] = [seen, Date.now()];
       this.takeHome(home);
-      read = async (address) => town.answers[address] ?? Promise.reject(new Error("did not answer"));
+      read = async (address) => (this.joined[address] ? structuredClone(this.joined[address]) : town.answers[address] ?? Promise.reject(new Error("did not answer")));
+      department = async () => checkedWorks(town.works, inRound(WORKS?.page ?? location.href, ROUND));
     }
     const known = this.sites;
-    const [works, { sites, silent }] = await Promise.all([this.askWorks(), askAround({ ...this.me, neighbours: [...this.me.neighbours, ...Object.keys(this.joined)] }, {
+    const [works, { sites, silent }] = await Promise.all([department(), askAround({ ...this.me, neighbours: [...this.me.neighbours, ...Object.keys(this.joined)] }, {
       read,
       onAnswer: (site) => {
         // The first time, buildings light up on the map as they answer.
@@ -803,6 +894,9 @@ export class App {
   }
 
   remember() {
+    if (ROUND) {
+      return; // What was told in a try-out is kept by its server.
+    }
     try {
       Object.keys(KEPT).forEach((kept) => localStorage.setItem(this.memoryKey(kept), JSON.stringify(this[kept])));
     } catch {
@@ -823,6 +917,7 @@ export class App {
     $("language-en").setAttribute("aria-pressed", String(this.language === "en"));
     $("language-hi").setAttribute("aria-pressed", String(this.language === "hi"));
     this.renderDays(w);
+    this.renderLive(w);
     this.renderSign(w);
     this.renderWorks(w);
     this.renderValve(w);
@@ -836,6 +931,7 @@ export class App {
     this.renderNear(w);
     this.renderJoin(w);
     this.renderInvite(w);
+    this.renderQuestion(w);
     $("assistant-heading").textContent = w.askTitle(this.name(this.me.id));
     this.playback?.render();
     this.stage?.show(this.townView());
@@ -867,6 +963,36 @@ export class App {
     $("play").querySelector("span").textContent = this.playing ? w.pause : w.play;
   }
 
+  /** The bar at the top of a try-out: the time, and what happens next. */
+  renderLive(w) {
+    $("live").hidden = !ROUND;
+    if (!ROUND) {
+      return;
+    }
+    const { steps } = this.today();
+    const has = (kind) => steps.some((s) => s.kind === kind);
+    const asker = !steps.length && this.sites.slice(1).find((s) => this.published(s).reported);
+    const question = this.questionHere();
+    // Until somebody reports bad water, the glasses come first.
+    document.documentElement.toggleAttribute("data-begin", !steps.length && !asker && this.day === TOWN.today);
+    $("live-clock").textContent = this.clock;
+    $("live-back").hidden = this.day === TOWN.today;
+    $("live-say").textContent = this.day !== TOWN.today ? w.liveOlder(this.dayName(this.day))
+      : asker ? [w.liveOther(this.name(asker.id), this.published(asker).reported), question ? "" : w.liveKnown(this.name(asker.id))].join(" ").trim()
+      : !steps.length ? w.liveStart : has("started") || has("dry") ? w.liveDone : has("waits") ? w.liveOver : steps.some((s) => s.kind === "people" && s.open) ? w.liveWaits : w.liveAsked;
+  }
+
+  /** The question of another building, and the secretary's phone. */
+  renderQuestion(w) {
+    const question = this.questionHere();
+    const asker = question && this.sites.find((s) => s.id === question.by);
+    this.question.render({
+      w, name: (id) => this.name(id), me: this.me.id, question: asker ? question : null, live: COUNTED && this.day === TOWN.today, clock: this.clock || $("clock").textContent, phone: this.phone,
+      example: this.sites[1]?.id ?? this.me.id, address: ROUND ? pageHere(ROUND) : this.homesLink(),
+      notice: asker && { title: w.askUs(this.name(asker.id)), body: w.phoneBody, clean: w.phoneButtons.clean, dirty: w.phoneButtons.dirty, thanks: w.phoneThanks, page: ROUND ? pageHere(ROUND) : location.href, tell: new URL(`${this.server?.base ?? "./"}api/tap`, location.href).href, said: { who: this.server?.who, key: this.server?.key } },
+    });
+  }
+
   /** The sign at the top: may we drink it, why, and what to do. */
   renderSign(w) {
     const { mine, why, place } = this.today();
@@ -892,7 +1018,7 @@ export class App {
       return;
     }
     $("works-link").textContent = (this.language === "hi" && this.works.nameHi) || this.works.name;
-    $("works-link").href = `${WORKS.page}?day=${this.day}`;
+    $("works-link").href = ROUND ? pageInRound(WORKS.page, ROUND) : `${WORKS.page}?day=${this.day}`;
     $("works-news").replaceChildren(...news.map((n) => {
       const [title, text] = this.newsWords(n);
       const mark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -936,7 +1062,7 @@ export class App {
   renderValve(w) {
     const { valve } = this.today();
     const shut = this.isShut();
-    const waits = valve?.act === "wash" || valve?.act === "dry";
+    const waits = ["wash", "dry", "wait"].includes(valve?.act);
     const show = waits || valve?.act === "close" || (valve?.act === "open" && shut);
     $("valve").hidden = !show;
     this.tick();
@@ -945,8 +1071,8 @@ export class App {
     }
     const closing = waits || valve.act === "close";
     $("valve").dataset.state = !closing ? "open" : shut ? "shut" : "close";
-    $("valve-title").textContent = !closing ? w.valveOpen : shut ? w.valveShut : valve.act === "wash" ? w.valveWash(valve.until) : valve.act === "dry" ? w.valveDry : w.valveClose(this.coming() ?? valve.arrives);
-    $("valve-why").textContent = valve.act === "dry" ? w.valveDryWhy : valve.act === "wash" ? (shut ? w.valveWaits(valve.until) : w.valveWashWhy(valve.about, valve.wash)) : !closing ? w.valveOpenWhy : shut ? w.valveShutWhy(valve.arrives) : valve.after ? w.valveWhy(this.name(valve.first), valve.after) : valve.heard ? w.valveFirst : w.valveStreet;
+    $("valve-title").textContent = !closing ? w.valveOpen : shut ? w.valveShut : valve.act === "wash" ? w.valveWash(valve.until) : valve.act === "dry" ? w.valveDry : valve.act === "wait" ? w.valveWait : w.valveClose(this.coming() ?? valve.arrives);
+    $("valve-why").textContent = valve.act === "dry" ? w.valveDryWhy : valve.act === "wait" ? w.valveWaitWhy : valve.act === "wash" ? (shut ? w.valveWaits(valve.until) : w.valveWashWhy(valve.about, valve.wash)) : !closing ? w.valveOpenWhy : shut ? w.valveShutWhy(valve.arrives) : valve.after ? w.valveWhy(this.name(valve.first), valve.after) : valve.heard ? w.valveFirst : w.valveStreet;
     $("valve-turn").textContent = !closing ? w.valveOpened : shut ? w.valveUndo : w.valveDone;
     $("valve-turn").classList.toggle("solid", !(closing && shut));
     const { text } = this.writeMessage("caretaker");
@@ -956,19 +1082,21 @@ export class App {
 
   /** Whether today's water has come, and the button for whoever sees it first. */
   renderWater(w) {
-    const { state, usual, about, late, seen, next, way } = this.today().water;
+    const { state, usual, about, late, seen, next, way, before } = this.today().water;
     const { valve } = this.today();
+    // While our pipe is closed, or on the day another way starts, the morning's water was the one from before.
+    const earlier = before ? w.waterBefore(before) : "";
     const round = way && w.waterRound(this.name(way.by), late);
     const odd = Math.abs(late) > ODD_TIME && w.waterOdd(usual);
     const mine = this.came[this.key];
     const came = seen && w.waterCameTo(this.name(seen.id), seen.came);
     $("water").dataset.state = state;
-    $("water-title").textContent = w.water[state](about);
-    $("water-why").textContent = {
+    $("water-title").textContent = state === "stopped" ? w.waterStopped : w.water[state](about);
+    $("water-why").textContent = state === "stopped" ? `${earlier} ${valve?.act === "dry" ? "" : w.waterWaits}`.trim() : {
       here: [odd || round || w.waterLate(late), valve?.act === "dry" ? w.waterStops : valve?.act === "close" && !this.isShut() ? w.waterDirty : ""].filter(Boolean).join(" "),
-      coming: `${came} ${odd || round || (late ? w.waterAllLate(late) : "")}`.trim(), after: came, waiting: round || w.waterFirst,
+      coming: `${came} ${odd || round || (late ? w.waterAllLate(late) : "")}`.trim(), after: came, waiting: [earlier, round || w.waterFirst].filter(Boolean).join(" "),
     }[state];
-    $("water-come").hidden = state === "here";
+    $("water-come").hidden = ["here", "stopped"].includes(state);
     $("water-mine").hidden = !mine;
     if (document.activeElement !== $("water-at")) {
       $("water-at").value = mine ?? "";
@@ -986,21 +1114,30 @@ export class App {
     $("water-fine").textContent = this.notes.came ? w[this.notes.came] : w.waterFine;
   }
 
-  /** What the page did by itself after the last report, line by line. */
+  /** What happened by itself after our report, step by step. A page that has just opened waits until all have answered. */
   renderActed(w) {
-    $("acted").hidden = !this.acted.length;
-    // Lines that already stand there are left alone, so only the new one moves in.
-    const list = $("acted-steps");
-    this.acted.forEach(({ key, values }, i) => {
-      const line = make("li", key === "actAsking" ? "busy" : "", w[key](...values)), old = list.children[i];
-      if (!old) {
-        list.append(line);
-      } else if (old.textContent !== line.textContent) {
-        old.replaceWith(line);
-      }
+    const { steps } = this.today();
+    this.progress.render(this.opened ? steps : [], {
+      w, name: (id) => this.name(id), me: this.me.id,
+      page: ROUND && ((id) => (id === "works" ? pageInRound(WORKS.page, ROUND) : this.sites.find((s) => s.id === id)?.page)),
+      act: {
+        answer: ROUND && (() => this.letThemAnswer()), look: (water) => this.lookedAtStreet(water), next: ROUND && `./?day=${ROUND_DAY + 1}`,
+        read: () => {
+          $("warn").scrollIntoView({ block: "center", behavior: this.calm ? "auto" : "smooth" });
+          $("send").focus({ preventScroll: true });
+        },
+      },
     });
-    [...list.children].slice(this.acted.length).forEach((line) => line.remove());
-    $("acted-read").hidden = this.acted.at(-1)?.key !== "actReady";
+  }
+
+  /** In a try-out the other buildings' secretaries are invented, and can answer by themselves. */
+  async letThemAnswer() {
+    const refused = await this.server.ask("others");
+    if (refused) {
+      this.say("tap", refused.problem);
+      return;
+    }
+    await this.askNeighbours(true);
   }
 
   renderTap(w) {
@@ -1037,9 +1174,13 @@ export class App {
   renderPipe(w) {
     const { trace, place, alone, facts, town } = this.today();
     const roads = place.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2);
+    // The water department has the pipe map, so what it found stands above what the answers alone show.
+    const shut = place.kind === "pipe" && this.worksToday()?.closed.find((p) => p.to === place.before);
     let answer = w.nowhere;
     if (this.asking) {
       answer = w.asking;
+    } else if (shut) {
+      answer = w.entersPipe(this.name(shut.from), this.name(shut.to), percent(shut.sure));
     } else if (place.kind === "alone") {
       answer = w.onlyUs;
     } else if (place.kind !== "none") {
@@ -1050,15 +1191,14 @@ export class App {
     const told = this.toldToday().filter((id) => alone.roads.some((r) => r.from === id));
     const shown = told.length ? alone.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2).map(({ from, chance }) => ({ from, before: chance, chance: chanceOfPipe(trace, from, place.before) })) : roads;
     $("roads-box").hidden = this.asking || shown.length < 2;
-    $("roads-title").textContent = told.length ? w.roadsAsked(told.map((id) => this.name(id)).join(w.and)) : w.roadsTwo;
+    $("roads-title").textContent = told.length ? w.roadsAsked(told.map((id) => this.name(id)).join(w.and)) : shut ? w.roadsMap : w.roadsTwo;
     $("roads").replaceChildren(...shown.map((r) => {
       const pipe = make("i", "road-pipe", make("b"), r.before === undefined ? null : make("u"));
       pipe.style.setProperty("--share", String(r.chance));
       pipe.style.setProperty("--before", String(r.before ?? 0));
       return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), pipe, make("strong", "reading", `${percent(r.chance)}%`), r.before === undefined ? null : make("small", "", w.before(percent(r.before))));
     }));
-    const shut = place.kind === "pipe" && shown.length > 1 && this.worksToday()?.closed.find((p) => p.to === place.before);
-    $("roads-works").hidden = this.asking || !shut;
+    $("roads-works").hidden = this.asking || !shut || !told.length || shown.length < 2;
     $("roads-works").textContent = shut ? w.roadsWorks(this.name(shut.from)) : "";
     const somewhere = ["pipe", "tank"].includes(place.kind);
     $("looks").hidden = !somewhere;
@@ -1079,7 +1219,7 @@ export class App {
       const known = place.kind !== "none";
       const chance = make("span", "chance", known ? make("i") : null, !known ? w.noChance : trace.chance[s.id] < 0.01 ? w.rare : `${percent(trace.chance[s.id])}%`);
       chance.style.setProperty("--dirt", String(trace.chance[s.id]));
-      const lines = rows([make("td", "", s.arrives), name, make("td", "", w.homesSaid(facts[s.id].dirty, facts[s.id].clean)), make("td", "", chance)],
+      const lines = rows([make("td", "", s.arrives), name, make("td", "", this.newestAnswer(w, s)), make("td", "", chance)],
         [facts[s.id].chlorine && w.chlorineSaid[facts[s.id].chlorine], ...notesUpTo(s, this.day).map((n) => `${this.dayName(n.day)}: ${n.text}`)].filter(Boolean), ours ? "mine" : "");
       lines.forEach((line) => {
         line.addEventListener("pointerenter", () => this.stage?.plates.hover(s.id));
@@ -1087,6 +1227,12 @@ export class App {
       });
       return lines;
     }));
+  }
+
+  /** What a building's homes say today, or their last answer while it is still used. */
+  newestAnswer(w, site) {
+    const record = recordOf(site, this.day);
+    return record?.ago && record.dirty + record.clean ? `${w.homesSaid(record.dirty, record.clean)}, ${w.ago[record.ago]}` : w.homesSaid(...["dirty", "clean"].map((kind) => this.today().facts[site.id][kind]));
   }
 
   renderPapers(w) {
@@ -1161,13 +1307,13 @@ export class App {
 
   /** The link that lets our homes answer. A real building's link has its key in it. */
   homesLink() {
-    return `${location.origin}${location.pathname}${LIVE && this.server.key ? `?key=${this.server.key}` : ""}${MODE === "new" ? location.hash : "#tap"}`;
+    return `${ROUND ? pageHere(ROUND) : `${location.origin}${location.pathname}${LIVE && this.server.key ? `?key=${this.server.key}` : ""}`}${MODE === "new" ? location.hash : "#tap"}`;
   }
 
   /** Another building's page, on the day shown here. A page made from a link keeps its link whole. */
   pageOf(site) {
     const url = new URL(site.page);
-    if (!LIVE) {
+    if (!COUNTED) {
       url.searchParams.set("day", this.day);
     }
     return url.href;
@@ -1232,7 +1378,7 @@ export class App {
   async join(yes) {
     const { address, file } = this.wanting;
     if (yes) {
-      const refused = await this.tell("neighbour", { address });
+      const refused = LIVE ? await this.tell("neighbour", { address }) : null;
       if (refused) {
         this.wanting = null;
         this.say("join", refused.problem === "notSaved" ? "joinFailed" : refused.problem);
@@ -1246,6 +1392,7 @@ export class App {
     this.wanting = null;
     this.say("join", yes ? "joinDone" : null);
     if (yes) {
+      this.seen = "";
       await this.askNeighbours(true);
     }
   }
@@ -1298,8 +1445,9 @@ export class App {
     const { facts } = this.today();
     $("house-name").textContent = this.name(id);
     const seen = this.today().town.find((s) => s.id === id);
-    const { came } = this.published(seen);
-    $("house-said").textContent = `${w.arrivesAt(seen.arrives)}. ${came ? `${w.cameToday(came)} ` : ""}${w.thHomes}: ${w.homesSaid(facts[id].dirty, facts[id].clean)}.`;
+    const { came, question, looked } = this.published(seen);
+    const asked = question && (looked ? w.questionDone(question.at, looked) : w.questionSent(question.at));
+    $("house-said").textContent = `${w.arrivesAt(seen.arrives)}. ${came ? `${w.cameToday(came)} ` : ""}${w.thHomes}: ${w.homesSaid(facts[id].dirty, facts[id].clean)}.${asked ? ` ${asked}.` : ""}`;
     $("house-notes").replaceChildren(...notesUpTo(seen, this.day).map((n) => make("blockquote", "", `${this.dayName(n.day)}: ${n.text}`)));
     $("house-link").href = this.pageOf(site);
     $("house-link").hidden = id === this.me.id;
@@ -1364,7 +1512,7 @@ export class App {
     $("language-en").addEventListener("click", () => this.setLanguage("en"));
     $("language-hi").addEventListener("click", () => this.setLanguage("hi"));
     $("play").addEventListener("click", () => this.playDays());
-    this.playback = $("run-play") ? new Playback(this) : null;
+    this.playback = $("run-play") ? new Playback(this, ROUND && "./?run") : null;
     this.listenToTown();
     this.ledger = new Ledger($("ledger"));
     document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
@@ -1415,10 +1563,19 @@ export class App {
       await this.waterHasNotCome();
       $("water-come").focus({ preventScroll: true });
     });
-    $("acted-read").addEventListener("click", () => {
-      $("warn").scrollIntoView({ block: "center", behavior: this.calm ? "auto" : "smooth" });
-      $("send").focus({ preventScroll: true });
+    this.question = new Question({
+      again: () => this.render(),
+      answer: async (said) => {
+        const answer = await this.reportMyTap({ ...said, gate: true });
+        return answer.ok ? null : answer;
+      },
+      tell: (subscription) => this.tell("phone", { subscription, language: this.language }),
     });
+    $("live-again").addEventListener("click", () => {
+      startRound(Date.now());
+      location.reload();
+    });
+    $("live-back").addEventListener("click", () => this.setDay(TOWN.today));
 
     $("send").addEventListener("click", () => this.askToSend(true));
     $("send-no").addEventListener("click", () => this.askToSend(false, $("send")));

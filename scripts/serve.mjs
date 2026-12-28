@@ -12,7 +12,7 @@ import { SITES, localAddress, portOf } from "./ports.mjs";
 import { roundOf } from "./rounds.mjs";
 
 const DIST = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "dist");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
 const OPEN = /^(water|works|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
 const MOST_BYTES = 10000;
 const NEIGHBOUR = /^neighbours\/(\d+|works)\.json$/;

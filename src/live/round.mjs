@@ -195,7 +195,7 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
     const page = `${pageInRound(sites[id], code)}#ask`;
     const sent = await Promise.all(list.map(async (phone) => {
       const words = PHONE[phone.language === "hi" ? "hi" : "en"](phone.language === "hi" && asker.nameHi ? asker.nameHi : asker.name);
-      return [phone.endpoint, await notify(phone, { ...words, page, tell: `${at(id, code)}api/tap`, who: phone.who }, keys, { contact: sites[id], fetch })];
+      return [phone.endpoint, await notify(phone, { ...words, page, tell: `${at(id, code)}api/tap`, said: { who: phone.who } }, keys, { contact: sites[id], fetch })];
     }));
     const gone = sent.filter(([, how]) => how === "gone").map(([endpoint]) => endpoint);
     if (gone.length) {

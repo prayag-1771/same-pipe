@@ -22,11 +22,12 @@ function english(tag, ...children) {
 }
 
 export class Playback {
-  constructor(page) {
+  /** `elsewhere` is the address where the recording can be played, when this page shows another morning. */
+  constructor(page, elsewhere = null) {
     this.page = page;
     this.timers = [];
     this.shown = 0;
-    $("run-play").addEventListener("click", () => (this.timers.length ? this.stop() : this.play()));
+    $("run-play").addEventListener("click", () => (elsewhere ? location.assign(elsewhere) : this.timers.length ? this.stop() : this.play()));
   }
 
   async play() {
