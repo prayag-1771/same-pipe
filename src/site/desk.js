@@ -107,7 +107,7 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
         `${first.name}'s website asked all the others at once.`, had && `${many(had, "website")} had an answer from the last two days.`,
         asked && `${asked === 1 ? "One had none, so its secretary was" : `${asked} had none, so their secretaries were`} asked on the phone.`, asked && !asking.open && `${asked === 1 ? "One press was" : "One press each was"} enough.`,
       ].filter(Boolean).join(" ")],
-      head: "What each website says", table: answers.map((a) => [a.name, `${a.record ? a.record.says === "dirty" ? "Dirty" : "Clean" : "Nothing yet"}, ${howKnown(a)}`, a.record?.says === "dirty"]),
+      head: "What each website says", table: answers.map((a) => [a.name, `${a.record ? a.record.says === "dirty" ? "Dirty" : "Clean" : "Nothing yet"}, ${howKnown(a)}`, a.record?.says ?? "none"]),
       marks: answers.filter((a) => a.reported || a.question).map((a) => label(`q ${a.id}`, a.record?.says === "dirty" ? "leak" : a.record ? "good" : "care", a.reported ? "Reported it" : a.record ? `Pressed: ${a.record.says}` : "Asked, waiting", { place: a.id })),
     });
   }
@@ -169,7 +169,7 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
     const step = run.steps.findLast((s) => s.kind === "ways" && s.best && s.places.includes(waiting[0]));
     const link = step.best.open[0];
     add({
-      id: "start", kind: "start", level: "alarm", look: `pipe:${link}`, title: "Start the backup supply", small: `${many(start.homes, "home")} ${start.homes === 1 ? "waits" : "wait"} for one click`,
+      id: "start", kind: "start", level: "alarm", look: `pipe:${link}`, title: `Water can come round by ${place(start.by)}`, small: `${many(start.homes, "home")} ${start.homes === 1 ? "waits" : "wait"} for one click`,
       text: [`One click opens the backup pipe from ${place(start.by)} to ${place(start.into)}. Of the ways that pass every check, it is the shortest. It washes the pipes first, for ${many(step.best.wash, "minute")}.`],
       rows: [["Backup pipe", `${whole(net.all.get(link).metres)} m`], ["Weakest tap then", `${one(step.best.lowest.metres)} m, needs ${LEAST_PRESSURE}`], ["Pressure at night", `${one(step.best.highest.metres)} m, limit ${one(step.best.highest.takes)}`]],
       head: "Backup pipes tried", table: waysTried(desk, step), marks: [label("start", "care", "Waits for your click", { pipe: link })], bands: [strip(desk, link, 0.95, LINE.way)],

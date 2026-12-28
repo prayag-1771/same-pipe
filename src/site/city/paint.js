@@ -97,6 +97,61 @@ export function bandMaterial({ look, colour, strong = 1, wide = 1.5 }) {
   });
 }
 
+/** A pale layer over the whole picture. What is drawn after it stands out. */
+export function paleness() {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, uniforms: { uStrong: { value: 0 }, uColour: { value: new THREE.Color(0xd9e4d6) } },
+    vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform float uStrong; uniform vec3 uColour; void main() { gl_FragColor = vec4(uColour, uStrong * 0.7);\n#include <colorspace_fragment>\n}",
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 5;
+  return mesh;
+}
+
+/**
+ * Lines over everything else, for the pipes somebody points out: first a white rim under all of them, then their colour.
+ * With `runs`, a soft light runs along them the way the water goes. `strong` is the value that shows and hides them.
+ */
+export function litLines(lines, colour, { runs, strong }) {
+  const [position, side, uv, index] = [[], [], [], []];
+  for (const points of lines) {
+    const { shape } = band(points, 1, 0.3);
+    const first = position.length / 3;
+    const at = shape.attributes.position.array;
+    for (let i = 0; i < at.length; i += 6) {
+      const half = [0, 1, 2].map((k) => (at[i + 3 + k] - at[i + k]) / 2);
+      position.push(...at.slice(i, i + 6));
+      side.push(...half.map((h) => -h), ...half);
+    }
+    uv.push(...shape.attributes.uv.array);
+    index.push(...[...shape.index.array].map((i) => i + first));
+    shape.dispose();
+  }
+  const whole = new THREE.BufferGeometry();
+  whole.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  whole.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 3));
+  whole.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  whole.setIndex(index);
+  return [[0xffffff, 1.65, 0], [colour, 1, runs ? 1 : 0]].map(([paint, rim, run], i) => {
+    const mesh = new THREE.Mesh(whole, new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uStrong: strong, uColour: { value: new THREE.Color(paint) }, uWide: { value: 1 }, uRim: { value: rim }, uRun: { value: run } },
+      // The lines were made one unit wide. How wide they look depends on how far away the city is.
+      vertexShader: "attribute vec3 aSide; uniform float uWide; varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + aSide * (uWide - 1.0), 1.0); }",
+      fragmentShader: /* glsl */ `uniform float uTime; uniform float uStrong; uniform vec3 uColour; uniform float uRun; varying vec2 vUv;
+        void main() {
+          float light = uRun * pow(0.5 + 0.5 * sin(vUv.x * 0.7 - uTime * 4.2), 3.0);
+          gl_FragColor = vec4(mix(uColour, vec3(1.0), light * 0.34), uStrong * smoothstep(1.0, 0.9, abs(vUv.y - 0.5) * 2.0));
+          #include <colorspace_fragment>
+        }`,
+    }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 6 + i;
+    return mesh;
+  });
+}
+
 /** Rain over the city: thin leaning lines that fall. Raise `uStrong` to let it rain. */
 export function rainfall({ edge }, drops = 2600) {
   const line = new THREE.PlaneGeometry(0.05, 1.7);

@@ -141,7 +141,7 @@ test("two dirty street taps close the pipe, and one alone does not", () => {
   const first = second({ gulmohar: "dirty" });
   assert.equal(first.shut, 0);
   assert.equal(job(first, "look").ask, "lakeview");
-  assert.deepEqual(titles(second({ gulmohar: "dirty", lakeview: "dirty" })).slice(0, 2), ["Start the backup supply", "Closed: Saraswati School to Gulmohar Residency"]);
+  assert.deepEqual(titles(second({ gulmohar: "dirty", lakeview: "dirty" })).slice(0, 2), ["Water can come round by Green Park", "Closed: Saraswati School to Gulmohar Residency"]);
 });
 
 test("a clean street tap means the building's own tank, and no valve moves", () => {

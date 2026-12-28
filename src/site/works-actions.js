@@ -1,5 +1,6 @@
 // What the assistant of the water department's desk can do here. Every action calls what the page's own buttons call.
-// It turns no valve and sends nobody: the valves are simulated and follow their rule by themselves.
+// It closes no valve and sends nobody: the valves are simulated and follow their rule by themselves. The backup supply
+// starts with the same click as on the page, after the visitor confirmed it.
 import { TOWN } from "./town.js";
 import { App } from "./works.js";
 
@@ -19,6 +20,13 @@ export function registerActions(actions) {
     effect: "write",
     inputSchema: { type: "object", additionalProperties: false, required: ["day"], properties: { day: { type: "integer", minimum: 1, maximum: TOWN.lastDay, description: RANGE } } },
     execute: (args) => App.page.showDay(args.day),
+  });
+  actions.register({
+    name: "start_backup_supply",
+    description: "Start the backup supply that waits on the live desk, only when the visitor asks for it. It opens the backup pipe the desk names, so the homes behind the closed pipe get water another way. The browser asks the visitor to confirm. Returns the desk afterwards, or why nothing waits.",
+    effect: "irreversible",
+    inputSchema: { type: "object", additionalProperties: false, properties: {} },
+    execute: () => App.page.startSupply(),
   });
   actions.register({
     name: "record_test",

@@ -39,6 +39,8 @@
         <section class="panel on" id="today">
           <p class="where" id="today-when">Asking the buildings’ websites</p>
           <h2 id="today-says">The duty desk</h2>
+          <div class="supply" id="start" hidden><button type="button" class="button solid" data-start>Start the backup supply</button><p id="start-says" role="status"></p></div>
+          <div class="supply" id="quiet" hidden><p>This desk is live. Report bad water on a building’s website, and what all the others answer arrives here.</p><a class="button solid" id="quiet-open" target="_blank" rel="noopener">Open a building</a></div>
           <ul class="jobs" id="jobs"></ul>
           <div class="taken" id="taken" hidden><p id="taken-says"></p><button type="button" class="button" id="taken-back">Take it back</button></div>
           <p class="fine" id="today-from">This desk reads what {{count}} buildings’ websites publish and works out which pipe leaks. Pipes, valves and crews are simulated.</p>
@@ -49,8 +51,10 @@
           <h2 id="job-title"></h2>
           <div id="job-text"></div>
           <div class="pipe-bar" id="job-bar" hidden></div>
+          <div class="act" id="job-start" hidden><button type="button" class="button solid" data-start>Start the backup supply</button></div>
           <div class="act pair-act" id="job-test" hidden><button type="button" class="button" data-result="dirty">Dirty there</button><button type="button" class="button" data-result="clean">Clean there</button></div>
           <div class="act pair-act" id="job-tap" hidden><button type="button" class="button" data-tap="dirty">It is dirty</button><button type="button" class="button" data-tap="clean">It is clean</button></div>
+          <div class="act"><a class="button" id="job-site" target="_blank" rel="noopener" hidden>Open its website</a></div>
           <p class="fine" id="job-only" hidden></p>
           <dl id="job-rows"></dl>
           <ul class="tags" id="job-tags"></ul>
@@ -95,10 +99,13 @@
         </section>
       </div>
       <div class="days box" id="bar">
+        <p class="live-now" id="live-now" hidden>Live <b id="live-clock"></b></p>
         <div id="days" role="group" aria-label="Day"></div>
+        <a class="as-button" id="live-days" href="./?day=3" hidden>See all five days</a>
+        <button type="button" id="live-new">Live desk</button>
         <div class="view" role="group" aria-label="View"><button type="button" data-zoom="1.4" aria-label="Closer">+</button><button type="button" data-zoom="0.7" aria-label="Farther">−</button><button type="button" id="view-area">Tank Road</button><button type="button" id="view-whole">Whole city</button></div>
       </div>
-      <p class="legend"><span class="clean">water</span> <span class="dry">empty</span> <span class="spare">backup pipe</span> <span class="sewer">sewer</span></p>
+      <div class="legend" id="legend" role="group" aria-label="Show one kind of pipe"><button type="button" class="clean" data-lit="clean">water</button><button type="button" class="dry" data-lit="dry">empty</button><button type="button" class="spare" data-lit="spare">backup pipe</button><button type="button" class="sewer" data-lit="sewer">sewer</button></div>
       <nav class="more box" aria-label="More"><a href="#log">Log</a><a href="#rules">Rules</a><a href="#assistant">Ask</a><a href="{{front}}">About</a></nav>
     </section>
 

@@ -4,6 +4,7 @@
 import { Ledger, askInChat } from "./chat.js";
 import { caseFacts, tableFacts } from "./guide.js";
 import { nameOf as siteName, sites } from "./motipura.js";
+import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
 import { $, make, writeRows, writeSteps } from "./parts.js";
 
@@ -430,6 +431,7 @@ function listen() {
   document.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => showFrame(now.at)));
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => stage?.zoom(Number(b.dataset.zoom))));
   document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
+  listenToStrip($("legend"), () => stage);
   press("view-whole", () => stage?.look("whole"));
   press("play", play);
   press("step-back", () => turn(-1));

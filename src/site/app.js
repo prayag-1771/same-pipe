@@ -24,7 +24,7 @@ import { modelView } from "./town/view.js";
 import { Playback } from "./playback.js";
 import { Progress, stepSentence } from "./progress.js";
 import { Question } from "./question.js";
-import { pageHere, roundHere, startRound } from "./round.js";
+import { keepLooking, nextLook, pageHere, roundHere, startRound } from "./round.js";
 import { StripTest } from "./strip.js";
 import { WORDS } from "./words.js";
 import { ASK_WORDS, ROUND_WORDS } from "./words-ask.js";
@@ -55,11 +55,6 @@ if (ROUND) {
 }
 const wordsIn = (language) => ({ ...WORDS[language], ...ASK_WORDS[language], ...(LIVE && LIVE_WORDS[language]), ...(ROUND && ROUND_WORDS[language]) });
 const SAID = { en: wordsIn("en"), hi: wordsIn("hi") };
-/** In a try-out the page looks again this often: while somebody is awaited, while nobody is, and when nobody has done
- *  anything for a long time. In milliseconds, like the times after the last change up to which the first two hold. */
-const LOOK_EVERY = { soon: 2500, calm: 9000, rare: 60000 };
-const STILL_SOON = 4 * 60 * 1000;
-const STILL_CALM = 12 * 60 * 1000;
 const NOWHERE = { kind: "none", sure: 0, before: null, roads: [] };
 /** What this browser remembers between visits. */
 const KEPT = { mine: {}, near: {}, strips: {}, street: {}, valve: {}, came: {}, joined: {} };
@@ -741,27 +736,10 @@ export class App {
   /** Look at all the websites again by itself. At a real building every few minutes, and in a try-out as soon as
    *  somebody is awaited. A hidden page does not ask, unless it has to show the question for a browser that cannot be
    *  reached otherwise. */
-  async keepLooking() {
+  keepLooking() {
     sessionStorage.removeItem("same-pipe:again");
-    document.addEventListener("visibilitychange", () => document.hidden || this.wake?.());
-    for (;;) {
-      await new Promise((done) => {
-        this.wake = done;
-        setTimeout(done, this.nextLook());
-      });
-      if (!document.hidden || this.question?.on === "phoneOpenOnly") {
-        await this.askNeighbours(true);
-      }
-    }
-  }
-
-  nextLook() {
-    if (!ROUND) {
-      return ASK_EVERY;
-    }
-    const still = Date.now() - this.changedAt;
-    const awaited = this.today().steps.some((s) => s.open) || (this.questionHere() && !this.questionHere().says);
-    return awaited && still < STILL_SOON ? LOOK_EVERY.soon : still < STILL_CALM ? LOOK_EVERY.calm : LOOK_EVERY.rare;
+    const awaited = () => this.today().steps.some((s) => s.open) || (this.questionHere() && !this.questionHere().says);
+    this.wake = keepLooking(() => (ROUND ? nextLook({ changedAt: this.changedAt, awaited: awaited() }) : ASK_EVERY), () => this.askNeighbours(true), { hiddenToo: () => this.question?.on === "phoneOpenOnly" });
   }
 
   /** What our own server says about this building: everybody's answers, counted together. `mine` is what this browser

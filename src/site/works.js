@@ -1,21 +1,35 @@
 // The page of the water department's duty desk. It reads what the buildings' websites publish, shows the day's jobs at
-// the side and in the city, and takes down a look at a street tap or a crew's test. What the answers mean, and every
+// the side and in the city, and takes down a look at a street tap or a crew's test. In a try-out (core/round.js) it
+// follows the answers as they come, and one click here starts the backup supply. What the answers mean, and every
 // sentence and number, comes from desk.js.
-import { readAll } from "../core/neighbours.js";
+import { checkedSite, readAll } from "../core/neighbours.js";
+import { ROUND_DAY, pageInRound } from "../core/round.js";
 import { Ledger, askInChat } from "./chat.js";
+import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
 import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled, testWords } from "./desk.js";
+import { House } from "./house.js";
 import { $, make, writeRows, writeSteps } from "./parts.js";
+import { keepLooking, nextLook, roundIn, startRound } from "./round.js";
 import { BUILDINGS, LOG, TOWN, WORKS } from "./town.js";
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** On a phone the city is above the box, so what opens in the box is shown from the top of the page. */
 const PHONE = matchMedia("(max-width: 999px)");
-/** While the page is open, the websites are asked again this often. */
+/** On the recorded days the websites are asked again this often while the page is open. */
 const AGAIN_MS = 5 * 60_000;
+/** The code of the try-out this desk is in, or null on the recorded days. */
+const ROUND = roundIn();
+/** In a try-out the desk's own server reads the websites and turns the valves. */
+const server = ROUND && new House(WORKS.id, `live/${ROUND}/`);
+const DAYS = ROUND ? TOWN.days.filter((d) => d.day <= ROUND_DAY) : TOWN.days;
+/** The building whose page opens when somebody wants to report bad water. */
+const FIRST = BUILDINGS.find((b) => b.id === "gulmohar") ?? BUILDINGS[0];
 const page = $("city");
 const panels = [...document.querySelectorAll(".panel")];
 const ICONS = {
+  asked: "M4 4h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm15 5h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-2-2v-1.500h7a3 3 0 0 0 3-3z",
+  start: "M10.700 2.500h2.600v9h-2.600zM7 5.300l1.500 2.200a6 6 0 1 0 7 0L17 5.300a8.600 8.600 0 1 1-10 0z",
   answers: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   closed: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM6 10.500h12v3H6z",
   round: "M3 5h2v10H3zM19 9h2v10h-2zM6 7h7a2 2 0 0 1 2 2v2h3v6h-7a2 2 0 0 1-2-2v-2H6z",
@@ -31,7 +45,7 @@ let desk = null;
 let stage = null;
 let today = null;
 /** What is on screen, and what somebody wrote down here: `taps` by day, `tests` by pipe. */
-const now = { day: TOWN.today, panel: "today", job: null, place: null, pipe: null, taps: {}, tests: {}, sites: [], silent: [], read: null, built: 0, plan: null };
+const now = { day: ROUND ? ROUND_DAY : TOWN.today, panel: "today", job: null, place: null, pipe: null, taps: {}, tests: {}, sites: [], silent: [], read: null, built: 0, plan: null, clock: "", seen: "", changedAt: Date.now() };
 const nameOf = (id) => BUILDINGS.find((b) => b.id === id)?.name ?? id;
 
 // ---- the city --------------------------------------------------------------------------------------------------
@@ -69,7 +83,11 @@ function draw(where) {
 
 const toTop = () => page.scrollIntoView({ behavior: CALM ? "auto" : "smooth" });
 
-function open(id, where) {
+function open(id, where, { quiet = false } = {}) {
+  if (quiet) {
+    draw();
+    return;
+  }
   if (PHONE.matches && id !== now.panel) {
     toTop();
   }
@@ -89,14 +107,15 @@ function work() {
   $("n-shut").textContent = today.shut;
   $("n-dirty").textContent = world.whole(today.homes.dirty);
   $("n-dry").textContent = world.whole(today.homes.dry);
-  $("days").replaceChildren(...TOWN.days.map(({ day }) => {
+  $("days").replaceChildren(...(ROUND ? [] : DAYS).map(({ day }) => {
     const button = make("button", { type: "button", textContent: `Day ${day}` });
     button.setAttribute("aria-pressed", String(day === now.day));
     button.addEventListener("click", () => showDay(day));
     return button;
   }));
-  $("today-when").textContent = `Day ${now.day}${today.turned ? `, valves turned at ${today.turned}` : ""}`;
+  $("today-when").textContent = [ROUND && now.day === ROUND_DAY ? "This morning" : `Day ${now.day}`, today.turned && `valves closed at ${today.turned}`, today.approved && `backup supply started at ${today.approved}`].filter(Boolean).join(", ");
   $("today-says").textContent = today.headline;
+  writeStart();
   $("jobs").replaceChildren(...today.jobs.map((job) => {
     const button = make("button", { type: "button" }, icon(job.kind), make("b", { textContent: job.title }), make("span", { textContent: job.small }));
     button.dataset.level = job.level;
@@ -114,6 +133,55 @@ function work() {
     return row;
   }));
   $("read-at").textContent = `${now.sites.length} of ${BUILDINGS.length} websites answered${now.read ? ` at ${now.read}` : ""}.${now.silent.length ? ` No answer from ${now.silent.map(nameOf).join(", ")}.` : ""}`;
+}
+
+/** The one click that starts the backup supply, while it is waited for. Before anybody reported bad water, where to do that. */
+function writeStart() {
+  const { start } = today;
+  const homes = start && `${world.many(start.homes, "home")} ${start.homes === 1 ? "waits" : "wait"}. Water then comes round by ${world.net.at.get(start.by).name}.`;
+  $("start").hidden = !start;
+  $("start-says").textContent = start ? homes : "";
+  document.querySelectorAll("[data-start]").forEach((b) => { b.disabled = false; b.textContent = "Start the backup supply"; });
+  const quiet = Boolean(ROUND) && !today.shut && !today.answers.some((a) => a.reported);
+  $("quiet").hidden = !quiet;
+  if (quiet) {
+    $("today-says").textContent = "No report yet this morning";
+  }
+  $("live-clock").textContent = now.clock;
+}
+
+/** One click, and the backup pipe opens. */
+async function startSupply() {
+  document.querySelectorAll("[data-start]").forEach((b) => { b.disabled = true; b.textContent = "Starting…"; });
+  const failed = await server.ask("start");
+  await look();
+  if (failed && today.start) {
+    writeStart();
+    $("start-says").textContent = "That did not work. Please press again.";
+  }
+  return !failed;
+}
+
+/** In a try-out: read what is new, and show it. What somebody has open stays open, unless a valve turned. */
+async function look() {
+  const stand = () => [today.shut, Boolean(today.start), today.approved].join();
+  const before = stand();
+  if (!(await read())) {
+    $("live-clock").textContent = now.clock;
+    return;
+  }
+  work();
+  writeLog();
+  if (stand() !== before) {
+    open("today", "round");
+    stage?.run(3);
+  } else if (now.panel === "job" && today.jobs.some((j) => j.id === now.job.id)) {
+    openJob(now.job.id, { quiet: true });
+  } else if (now.panel === "place") {
+    openPlace(now.place, { quiet: true });
+  } else {
+    draw();
+  }
 }
 
 function icon(kind) {
@@ -138,26 +206,29 @@ function showDay(day) {
   }
 }
 
-function openJob(id) {
+function openJob(id, { quiet = false } = {}) {
   const job = today.jobs.find((j) => j.id === id);
   now.job = job;
-  $("job-back").textContent = `Day ${now.day}: ${today.headline}`;
+  $("job-back").textContent = `${ROUND ? "This morning" : `Day ${now.day}`}: ${today.headline}`;
   $("job-title").textContent = job.title;
   $("job-text").replaceChildren(...job.text.map((textContent) => make("p", { textContent })));
   writeRows($("job-rows"), job.rows);
   $("job-tags").replaceChildren(...job.tags.map((textContent) => make("li", { textContent })));
-  writeSteps($("job-table"), { closed: "found", round: "ways" }[job.kind] ?? job.kind, job.head, job.table);
+  writeSteps($("job-table"), { closed: "found", round: "ways", start: "ways" }[job.kind] ?? job.kind, job.head, job.table);
+  $("job-start").hidden = job.kind !== "start";
   $("job-bar").hidden = !job.test;
   if (job.test) {
     writeBar(job.test);
   }
   $("job-test").hidden = !job.test || job.test.next === null;
-  $("job-tap").hidden = !job.ask;
-  $("job-only").hidden = !job.ask && job.kind !== "test";
-  $("job-only").textContent = "This is a replay, so what you press stays on this screen.";
+  $("job-tap").hidden = !job.ask || Boolean(ROUND);
+  $("job-site").hidden = !job.ask || !ROUND;
+  $("job-site").href = (ROUND && job.ask && today.answers.find((a) => a.id === job.ask)?.page) || "";
+  $("job-only").hidden = (!job.ask || Boolean(ROUND)) && job.kind !== "test";
+  $("job-only").textContent = `${ROUND ? "The crew is simulated" : "This is a replay"}, so what you press stays on this screen.`;
   $("job-again").hidden = job.kind !== "test" || !job.test.tests.length;
   $("job-new").hidden = !job.better;
-  open("job", job.look);
+  open("job", job.look, { quiet });
 }
 
 /** The closed pipe as a line: what is left to search in red, the tests as numbered dots, and where to test now. */
@@ -191,7 +262,7 @@ function writeTest(pipe, dirty) {
   openJob(`test ${pipe}`);
 }
 
-function openPlace(id) {
+function openPlace(id, { quiet = false } = {}) {
   const p = world.net.at.get(id);
   const a = today.answers.find((x) => x.id === id);
   now.place = id;
@@ -205,9 +276,9 @@ function openPlace(id) {
   ]);
   $("place-site").hidden = !a;
   if (a) {
-    $("place-site").href = `${a.page}?day=${now.day}`;
+    $("place-site").href = ROUND ? a.page : `${a.page}?day=${now.day}`;
   }
-  open("place", `place:${id}`);
+  open("place", `place:${id}`, { quiet });
 }
 
 function openPipe(id) {
@@ -251,7 +322,7 @@ function openPlan({ built = now.built, where = "whole" } = {}) {
 
 /** The log: what the homes said each day and what followed, without anything somebody wrote down here. */
 function writeLog() {
-  $("log-days").replaceChildren(...TOWN.days.map(({ day }) => {
+  $("log-days").replaceChildren(...DAYS.map(({ day }) => {
     const d = deskDay(desk, now.sites, day);
     const said = d.answers.filter((a) => a.dirty + a.clean);
     const dirty = said.reduce((n, a) => n + a.dirty, 0);
@@ -280,8 +351,20 @@ class Page {
 
   async showDay(day) {
     await loading;
+    if (ROUND && day !== ROUND_DAY) {
+      return { ok: false, reason: "This desk follows one morning as it happens. The five recorded days are on the page \"See all five days\".", address: new URL(`./?day=${day}`, location.href).href };
+    }
     showDay(day);
     return this.facts();
+  }
+
+  /** The click that starts the backup supply, for a visitor who asks the assistant for it. */
+  async startSupply() {
+    await loading;
+    if (!today.start) {
+      return { ok: false, reason: today.approved ? `The backup supply was started at ${today.approved}.` : ROUND ? "No backup supply waits to be started. First a building has to report bad water, and the leaking pipe has to be found." : "These are the recorded days. On the live desk the backup supply starts with one click.", ...(!ROUND && { liveDesk: new URL("./", location.href).href }) };
+    }
+    return (await startSupply()) ? { ...this.facts(), started: true } : { ok: false, reason: "The desk's server did not answer. Nothing was started." };
   }
 
   /** What the crew saw at the spot the desk named, in the pipe that is closed now. */
@@ -303,6 +386,9 @@ class Page {
     const place = placeCalled(desk, building);
     if (!place || !desk.net.at.has(place.id)) {
       return { ok: false, reason: `No building called "${building}" gets its water from the Tank Road tank.` };
+    }
+    if (ROUND) {
+      return { ok: false, reason: `In a live try-out the building tells it itself, on its own website: one press on the glass that looks like its street tap.`, website: today.answers.find((a) => a.id === place.id)?.page };
     }
     if (today.shut || today.jobs.some((j) => j.id === "open")) {
       return { ok: false, reason: `The leaking pipe is already found on day ${now.day}. A look at a street tap helps on day 2.` };
@@ -360,11 +446,27 @@ export const App = { page: new Page() };
 
 // ---- the start -------------------------------------------------------------------------------------------------------------
 
-/** Ask every building's website for its file. */
+/** Ask every building's website for its file. In a try-out the desk's own server does it. Tells whether anything is new. */
 async function read() {
+  const at = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (ROUND) {
+    const town = await server.town().catch(() => null);
+    now.clock = town?.clock ?? now.clock;
+    const seen = town && JSON.stringify([town.answers, town.silent, town.log]);
+    if (!town || seen === now.seen) {
+      return false;
+    }
+    const sites = Object.entries(town.answers).map(([address, file]) => checkedSite(file, address)).filter((s) => s && BUILDINGS.some((b) => b.id === s.id));
+    Object.assign(now, { sites, silent: BUILDINGS.filter((b) => !sites.some((s) => s.id === b.id)).map((b) => b.id), read: at(), seen, changedAt: Date.now(), log: town.log });
+    if (desk) {
+      desk.log = town.log;
+    }
+    return true;
+  }
   let come = 0;
   const { sites, silent } = await readAll(BUILDINGS, { onAnswer: () => { come += 1; if (!today) { $("today-when").textContent = `${come} of ${BUILDINGS.length} websites have answered`; } } });
-  Object.assign(now, { sites, silent, read: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) });
+  Object.assign(now, { sites, silent, read: at(), log: LOG });
+  return true;
 }
 
 function listen() {
@@ -384,6 +486,13 @@ function listen() {
     const at = list.findIndex((x) => x.id === now.job.better);
     openPlan({ built: at + 1, where: world.thingToBuild(world.net, list[at]).look });
   });
+  document.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("click", startSupply));
+  press("live-new", () => {
+    const here = new URL(`${location.origin}${location.pathname}`);
+    history.replaceState(null, "", here);
+    startRound(Date.now());
+    location.reload();
+  });
   press("taken-back", () => { delete now.taps[now.day]; work(); tabs.today(); });
   press("read-again", async () => {
     $("read-again").disabled = true;
@@ -394,6 +503,7 @@ function listen() {
     $("read-again").disabled = false;
   });
   press("place-close", () => openPipe(pipeBefore(desk, now.place)));
+  listenToStrip($("legend"), () => stage);
   press("view-area", () => stage?.look(today.look));
   press("view-whole", () => stage?.look("whole"));
   ["price", "valve", "money"].forEach((id) => $(id).addEventListener("input", () => openPlan()));
@@ -402,15 +512,29 @@ function listen() {
 
 async function begin() {
   const [loaded] = await Promise.all([import("./city/world.js"), read()]);
+  if (ROUND && !now.seen) {
+    // The server does not know this try-out any more, or there is no server here. The recorded days need none.
+    location.replace(`./?day=${ROUND_DAY}`);
+    await new Promise(() => {});
+  }
   world = { ...loaded, calm: loaded.calmView(loaded.net) };
-  desk = openDesk(world.city, { tank: WORKS.tank, log: LOG });
+  desk = openDesk(world.city, { tank: WORKS.tank, log: now.log });
   const day = Number(new URLSearchParams(location.search).get("day"));
-  now.day = TOWN.days.some((d) => d.day === day) ? day : TOWN.today;
+  now.day = ROUND ? ROUND_DAY : DAYS.some((d) => d.day === day) ? day : TOWN.today;
+  page.dataset.mode = ROUND ? "live" : "replay";
+  $("live-now").hidden = $("live-days").hidden = !ROUND;
+  $("live-new").textContent = ROUND ? "Start again" : "Live desk";
+  $("quiet-open").href = ROUND ? pageInRound(FIRST.address.replace(/water\.json$/, ""), ROUND) : "";
+  $("quiet-open").textContent = `Open ${FIRST.name}`;
   listen();
   work();
   writeLog();
   page.classList.add("live");
   open("today");
+  if (ROUND) {
+    keepLooking(() => nextLook({ changedAt: now.changedAt, awaited: today.answers.some((a) => a.reported) && !today.approved }), look);
+    return;
+  }
   setInterval(async () => {
     if (!document.hidden) {
       await read();
@@ -424,7 +548,7 @@ const loading = begin();
 loading.then(async () => {
   await document.fonts.load("600 13px Inter");
   await openCity($("stage"), world.plan, {
-    still: CALM, onPick: (id) => id && (world.net.at.has(id) ? openPlace(id) : openPipe(id)),
+    still: CALM, onPick: (id) => id && (world.net.at.has(id) ? openPlace(id) : today.jobs.some((j) => j.id === "start" && j.look === `pipe:${id}`) ? openJob("start") : openPipe(id)),
     use: (opened) => { stage = opened; stage.nameOf = (id) => world.inShort(world.net, id); draw(today.look); stage.run(3); },
   });
 }).catch((error) => console.warn("The city could not start. The box at the side works without it.", error));

@@ -8,9 +8,10 @@ import { PAINT } from "../town/paint.js";
 import { freeSpace } from "../town/plates.js";
 import { tubes, waterMaterial } from "../town/water.js";
 import { FOV, Viewer, arc, ease, radians, rounded } from "../viewer.js";
+import { LIT, pipesOf } from "./lit.js";
 import { Marks } from "./marks.js";
 import { bridges, buildings, cityGround, cityTrees, corners, smallHouses, streetValves, treatment } from "./model.js";
-import { band, bandMaterial, rainfall, sewerMaterial } from "./paint.js";
+import { band, bandMaterial, litLines, paleness, rainfall, sewerMaterial } from "./paint.js";
 import { SEWER_Y, SIDE, WATER_Y } from "./plan.js";
 import { ASIDE, along, lineOf, openSide, spotOn } from "./spots.js";
 
@@ -180,7 +181,32 @@ export class CityStage extends Viewer {
       this.water.front = BEHIND;
     }
     this.writeMarks();
+    if (this.lit) {
+      this.pointOut(this.lit);
+    }
     this.stir();
+  }
+
+  /** Light up one kind of pipe and pale everything else, or null for the city as it is. Returns what pipesOf() finds. */
+  pointOut(kind) {
+    const found = kind && this.view ? pipesOf(this.plan, this.view, kind) : null;
+    const on = Boolean(found?.count);
+    this.lit = kind;
+    this.holder.toggleAttribute("data-lit", on);
+    if (!this.pale) {
+      this.pale = paleness();
+      this.shining = new THREE.Group();
+      this.scene.add(this.pale, this.shining);
+    }
+    const { uStrong } = this.pale.material.uniforms;
+    if (on) {
+      this.shining.traverse((n) => { n.geometry?.dispose(); n.material?.dispose(); });
+      this.shining.clear();
+      this.shining.add(...litLines(found.lines, LIT[kind], { runs: kind === "clean" || kind === "dirty", strong: uStrong }));
+    }
+    gsap.killTweensOf(uStrong);
+    gsap.to(uStrong, { value: on ? 1 : 0, duration: this.still ? 0 : 0.25, onUpdate: () => this.stir(), onComplete: () => this.stir() });
+    return found;
   }
 
   /** Put the water of this step into the pipes. What stood there before stays until the new water arrives. */
@@ -656,6 +682,12 @@ export class CityStage extends Viewer {
     this.sky.intensity = 0.9 - 0.12 * water.rain;
     for (const mesh of this.bands.values()) {
       mesh.material.uniforms.uTime.value = this.still ? 0.3 : time;
+    }
+    if (this.pale) {
+      this.pale.visible = this.shining.visible = this.pale.material.uniforms.uStrong.value > 0.01;
+      // From far away the lit lines are drawn wider, or nobody would see them.
+      const wide = Math.max(0.55, Math.min(1.7, this.cam.dist / 130));
+      this.shining.children.forEach(({ material: { uniforms } }) => { uniforms.uWide.value = wide * uniforms.uRim.value; uniforms.uTime.value = this.still ? 0 : time; });
     }
     // Close to a street the clouds would only be in the way, so they rise and go.
     const near = smooth(0.62, 0.92, this.cam.dist / this.far);

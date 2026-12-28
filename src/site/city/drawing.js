@@ -2,6 +2,7 @@
 // CityStage: show, run, ask, look, zoom, turnBy, dispose, and takes the same views.
 import { PAINT, css } from "../town/paint.js";
 import { freeSpace } from "../town/plates.js";
+import { LIT, pipesOf } from "./lit.js";
 import { Marks } from "./marks.js";
 import { along, lineOf, parts, spotOn } from "./spots.js";
 
@@ -89,6 +90,10 @@ export class CityDrawing {
     ground.append(...plan.tanks.flatMap((t) => [draw("circle", { cx: t.x, cy: t.z, r: 1.7, fill: css(PAINT.tower), stroke: CLEAN, "stroke-width": 0.5 })]));
     this.valves = layer();
     this.asked = layer();
+    const { edge } = plan;
+    this.pale = draw("rect", { class: "pale", x: edge.left - 40, y: edge.back - 40, width: edge.right - edge.left + 80, height: edge.front - edge.back + 80, fill: "#d9e4d6" });
+    this.shining = draw("g", { "pointer-events": "none" });
+    world.append(this.pale, this.shining);
   }
 
   show(view) {
@@ -114,7 +119,19 @@ export class CityDrawing {
       this.valves.append(draw("circle", { cx: at.x, cy: at.z, r: 1.3, fill: view.street.wet ? "rgba(91,69,38,.55)" : "none", stroke: "#5b4526", "stroke-width": 0.16 }));
     }
     this.write();
+    if (this.lit) {
+      this.pointOut(this.lit);
+    }
     this.see(this.eyes);
+  }
+
+  /** Light up one kind of pipe and pale everything else, or null for the city as it is. Returns what pipesOf() finds. */
+  pointOut(kind) {
+    const found = kind && this.view ? pipesOf(this.plan, this.view, kind) : null;
+    this.lit = kind;
+    this.holder.toggleAttribute("data-lit", Boolean(found?.count));
+    this.shining.replaceChildren(...(found?.count ? [["#fff", 1.9], [css(LIT[kind]), 1.15]] : []).flatMap(([stroke, wide]) => found.lines.map((points) => round(points, { stroke, "stroke-width": wide }))));
+    return found;
   }
 
   /** A drawing shows the end of each step at once. */
