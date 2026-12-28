@@ -58,15 +58,15 @@ function drawable({ marks = [], bands = [], look }, what) {
 // ---- the five days ----------------------------------------------------------------------------------------------
 
 test("the desk on each of the five days", () => {
-  assert.deepEqual(DAYS.map((d) => d.headline), ["No pipe is closed", "One street tap to look at", "1 leaking pipe closed", "2 leaking pipes closed", "All pipes are open again"]);
+  assert.deepEqual(DAYS.map((d) => d.headline), ["No pipe is closed", "No pipe is closed", "1 leaking pipe closed", "2 leaking pipes closed", "All pipes are open again"]);
   assert.deepEqual(DAYS.map((d) => d.jobs.map((j) => j.kind)), [
     ["answers"],
-    ["look", "answers"],
-    ["closed", "round", "drink", "test"],
-    ["answers", "closed", "round", "drink", "mended", "mended"],
-    ["answers", "tank"],
+    ["answers"],
+    ["closed", "round", "drink", "test", "asked"],
+    ["answers", "closed", "round", "drink", "mended", "mended", "asked"],
+    ["asked", "answers", "tank"],
   ]);
-  assert.deepEqual(DAYS.map((d) => [d.shut, d.homes.dirty, d.homes.dry]), [[0, 1, 0], [0, 4, 0], [1, 12, 0], [2, 6, 46], [0, 4, 0]]);
+  assert.deepEqual(DAYS.map((d) => [d.shut, d.homes.dirty, d.homes.dry]), [[0, 0, 0], [0, 0, 0], [1, 2, 0], [2, 6, 46], [0, 4, 0]]);
   assert.equal(job(DAYS[2], "closed").title, "Closed: Saraswati School to Gulmohar Residency");
   assert.equal(job(DAYS[3], "answers").title, "The right pipe was closed");
   assert.equal(job(DAYS[3], "closed").title, "Closed: Lakeview Towers to Sai Krupa Society");
@@ -74,11 +74,41 @@ test("the desk on each of the five days", () => {
   assert.equal(job(DAYS[4], "tank").title, "Green Park has to wash its own tank");
 });
 
+test("the backup supply is one click: the button says what it does, and the click changes only that", () => {
+  const before = deskDay(openDesk(city, { tank: WORKS.tank, log: { ...LOG, approved: {} } }), SITES, 3);
+  assert.deepEqual(before.start, { homes: 118, by: "greenpark", into: "gulmohar" });
+  assert.deepEqual([before.jobs[0].kind, before.jobs[0].small, before.level], ["start", "118 homes wait for one click", "alarm"]);
+  assert.deepEqual([before.shut, before.approved, before.homes.dry], [1, undefined, 118], "the valves have closed without it");
+  assert.equal(job(before, "round"), undefined);
+  assert.doesNotMatch(job(before, "drink").text.join(" "), /No backup pipe reaches/);
+  drawable(before, "before the click");
+  before.jobs.forEach((j) => drawable(j, j.title));
+  spoken(before).forEach((text) => assert.doesNotMatch(text, /undefined|NaN|null/, text));
+  const after = DAYS[2];
+  assert.deepEqual([after.start, after.approved, after.homes.dry], [null, "06:18", 0]);
+  assert.match(job(after, "round").text[0], /started it at 06:18 with one click/);
+  assert.deepEqual(DAYS.map((d) => d.start), [null, null, null, null, null], "nothing else ever waits for a click");
+});
+
+test("the desk shows how each website came to its answer, and who has not pressed yet", () => {
+  const { small, table } = job(DAYS[2], "asked");
+  assert.equal(small, "Its website asked the other 7, and all have answered");
+  const say = Object.fromEntries(table.map(([name, how]) => [name, how]));
+  assert.equal(say["Shanti Kunj"], "Clean, its homes answered yesterday");
+  assert.equal(say["Lakeview Towers"], "Dirty, secretary asked at 06:10, pressed at 06:14");
+  assert.equal(say["Gulmohar Residency"], "Dirty, a home reported it at 06:10");
+  const open = SITES.map((s) => (["lakeview", "palm"].includes(s.id) ? { ...s, days: s.days.map((d) => (d.day === 3 ? { ...d, dirty: 0, clean: 0, pipeTap: undefined, looked: undefined } : d)) } : s));
+  const waiting = deskDay(desk, open, 3);
+  assert.deepEqual([waiting.shut, waiting.jobs[0].kind, waiting.jobs[0].small], [0, "asked", "2 of 7 websites still wait for a secretary"]);
+  assert.match(job(DAYS[4], "asked").title, /^Green Park reported bad water at 06:19/);
+});
+
 test("the desk says the same as the file the department publishes", () => {
   for (const d of DAYS) {
     const published = works.days.find((x) => x.day === d.day);
     assert.equal(d.shut, published.closed.length, `day ${d.day}`);
     assert.equal(d.turned, published.turned, `day ${d.day}`);
+    assert.equal(d.approved, published.approved, `day ${d.day}`);
     assert.deepEqual(d.jobs.filter((j) => j.kind === "drink").flatMap((j) => j.table.map(([name]) => name)).sort(), Object.entries(published.buildings).filter(([, b]) => b.from?.length || b.tanker).map(([id]) => BUILDINGS.find((b) => b.id === id).name).sort(), `day ${d.day}: who gets drinking water`);
     assert.deepEqual(d.jobs.filter((j) => j.kind === "mended").map((j) => j.pipe), published.repaired.map((p) => `${p.from}>${p.to}`), `day ${d.day}: what was replaced`);
   }
@@ -98,17 +128,24 @@ test("every number is finished and every label, line and look has its spot", () 
 
 // ---- what somebody writes down ------------------------------------------------------------------------------------
 
-test("two dirty street taps on day 2 close the pipe a day earlier, and one alone does not", () => {
-  assert.equal(job(day(2), "look").ask, "gulmohar");
-  const first = day(2, { taps: { gulmohar: "dirty" } });
+/** Two mornings on which mostly the homes of Gulmohar say dirty, and nobody has looked at a tap at the gate. */
+const TWO = {
+  1: { shanti: [0, 2], vidyalaya: [0, 2], gulmohar: [1, 2], lakeview: [0, 1], palm: [0, 1], greenpark: [0, 1] },
+  2: { shanti: [0, 3], vidyalaya: [0, 3], gulmohar: [3, 1], lakeview: [1, 1], saikrupa: [0, 1], palm: [0, 2], greenpark: [0, 2] },
+};
+const only = SITES.map((s) => ({ ...s, days: s.days.map((d) => { const [dirty, clean] = TWO[d.day]?.[s.id] ?? [0, 0]; return { day: d.day, dirty, clean }; }) }));
+const second = (taps = {}) => deskDay(openDesk(city, { tank: WORKS.tank, log: { ...LOG, approved: {} } }), only, 2, { taps });
+
+test("two dirty street taps close the pipe, and one alone does not", () => {
+  assert.equal(job(second(), "look").ask, "gulmohar");
+  const first = second({ gulmohar: "dirty" });
   assert.equal(first.shut, 0);
   assert.equal(job(first, "look").ask, "lakeview");
-  const second = day(2, { taps: { gulmohar: "dirty", lakeview: "dirty" } });
-  assert.deepEqual(titles(second).slice(0, 2), ["Closed: Saraswati School to Gulmohar Residency", "Water comes round by Green Park"]);
+  assert.deepEqual(titles(second({ gulmohar: "dirty", lakeview: "dirty" })).slice(0, 2), ["Start the backup supply", "Closed: Saraswati School to Gulmohar Residency"]);
 });
 
-test("a clean street tap on day 2 means the building's own tank, and no valve moves", () => {
-  const today = day(2, { taps: { gulmohar: "clean" } });
+test("a clean street tap means the building's own tank, and no valve moves", () => {
+  const today = second({ gulmohar: "clean" });
   assert.equal(today.shut, 0);
   assert.ok(titles(today).includes("Gulmohar Residency has to wash its own tank"));
   assert.equal(job(today, "look"), undefined);
@@ -212,5 +249,5 @@ test("After a pipe test the assistant gets finished sentences, and never both ou
 
 test("The assistant is told in one sentence which buildings get the tanker, and how much each", () => {
   const { why } = deskFacts(DAYS[2]).onTheDesk.find((j) => j.what.startsWith("Drinking water"));
-  assert.match(why, /^A tanker brings 720 litres to Sai Krupa Society for 18 homes and 1,120 litres to Ashirwad Apartments for 28 homes\. No other building needs one\./);
+  assert.match(why, /^A tanker brings 800 litres to Lakeview Towers for 20 homes, 720 litres to Sai Krupa Society for 18 homes and 1,120 litres to Ashirwad Apartments for 28 homes\. No other building needs one\./);
 });

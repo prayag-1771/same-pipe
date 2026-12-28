@@ -72,14 +72,14 @@ export const BUILDINGS = [
     id: "saikrupa", name: "Sai Krupa Society", nameHi: "साईं कृपा सोसाइटी", kind: "housing society", homes: 18, x: 560, y: 435, arrives: "06:16",
     came: { 1: "06:16", 4: "06:33", 5: "06:17" },
     neighbours: ["lakeview", "ashirwad"], pipeTap: { 4: "dirty" },
-    days: { 1: [0, 0], 2: [0, 2], 3: [0, 0], 4: [3, 1], 5: [0, 4] }, colours: ["yellow"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
+    days: { 1: [0, 0], 2: [0, 2], 3: [0, 0], 4: [3, 1], 5: [0, 4] }, reported: { 4: "06:36" }, colours: ["yellow"], smell: true, claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [],
   },
   {
     id: "ashirwad", name: "Ashirwad Apartments", nameHi: "आशीर्वाद अपार्टमेंट्स", kind: "housing society", homes: 28, x: 650, y: 535, arrives: "06:21",
     came: { 4: "06:38", 5: "06:21" },
     neighbours: ["saikrupa"], chlorine: { 4: "none" },
-    days: { 1: [0, 2], 2: [0, 0], 3: [0, 0], 4: [3, 1], 5: [0, 4] }, colours: ["yellow"], claims: [FIRST_CLAIM, SECOND_CLAIM],
+    days: { 1: [0, 2], 2: [0, 0], 3: [0, 0], 4: [3, 1], 5: [0, 4] }, reported: { 4: "06:41" }, colours: ["yellow"], claims: [FIRST_CLAIM, SECOND_CLAIM],
     notes: [{ day: 3, kind: "other", text: "Reminder: monthly meeting on Sunday at 6 pm." }],
   },
   {
@@ -93,7 +93,7 @@ export const BUILDINGS = [
     id: "greenpark", name: "Green Park", nameHi: "ग्रीन पार्क", kind: "housing society", homes: 16, x: 345, y: 495, arrives: "06:10",
     came: { 1: "06:10", 4: "06:19", 5: "06:11" },
     neighbours: ["palm", "gulmohar"], pipeTap: { 5: "clean" },
-    days: { 1: [0, 2], 2: [0, 2], 3: [0, 0], 4: [0, 3], 5: [4, 0] }, colours: ["yellow"],
+    days: { 1: [0, 2], 2: [0, 2], 3: [0, 0], 4: [0, 3], 5: [4, 0] }, reported: { 5: "06:19" }, colours: ["yellow"],
     notes: [{ day: 5, kind: "other", text: "The lid of our roof tank was found open after the wind." }],
   },
 ];

@@ -2,9 +2,10 @@
 // morning, what the valves did, and what is left to do. The department's page shows it, its assistant reads it, and
 // other websites' assistants get it when they ask.
 // No page and no network in here: the buildings' files come in, and every number comes from src/core.
+import { askingOf, recordOf } from "../core/ask.js";
 import { cutOff, pieceOf, pressures, ready, supply, waysFor, withLinks } from "../core/backup.js";
 import { causesOf } from "../core/causes.js";
-import { SURE } from "../core/isolate.js";
+import { BUILDINGS_NEEDED, SIGNS_NEEDED, SURE } from "../core/isolate.js";
 import { LEAST_PRESSURE } from "../core/pressure.js";
 import { JUST_ENOUGH, narrowed, shareWater } from "../core/share.js";
 import { onDay } from "../core/story.js";
@@ -13,8 +14,10 @@ import { flowIn } from "./city/flow.js";
 import { CAUSE_TAGS, LINE, listed, lookOf, many, namesIn, one, percent, quietHomes, sum, verdict, wayLines, whole } from "./city/play.js";
 
 export const NOTE = "Motipura and its water department are invented. Pipes, valves and crews are simulated.";
-/** The rule for a valve, as the page and the assistant say it. */
-export const RULE = `A valve moves when one pipe is at least ${percent(SURE)}% sure and 3 homes in 2 buildings say dirty. One look at the street tap can stand for the second building.`;
+/** The rule for the valves, as the page and the assistant say it. */
+export const RULE = `The valves of a pipe close by themselves when it is at least ${percent(SURE)}% sure and ${SIGNS_NEEDED} signs from ${BUILDINGS_NEEDED} buildings say so. A home that says dirty is one sign, and a dirty tap at the gate is one more.`;
+/** Who starts the backup supply. */
+export const START_RULE = "The backup supply starts with one click by somebody at the water department.";
 const says = (n) => `${many(n, "home")} ${n === 1 ? "says" : "say"} dirty`;
 const is = (list) => (list.length === 1 ? "is" : "are");
 
@@ -32,6 +35,9 @@ const arrows = (lines) => lines.map((nodes) => ({ key: `w ${nodes.join()}`, look
 const dots = (gives) => gives.map((g) => ({ key: `g ${g.from} ${g.to}`, look: "dots", colour: LINE.share, strong: 0.95, wide: 0.7, y: 0.22, walk: [g.from, g.to] }));
 const wheels = (valves) => valves.map((v, k) => ({ key: `v${k}`, kind: "leak", text: "Valve closed", on: { valve: v.pipe, at: v.at } }));
 const label = (key, kind, text, on) => ({ key, kind, text, on });
+const AGO = ["today", "yesterday", "two days ago"];
+/** How a building's website came to its answer, in a few words. */
+const howKnown = ({ record, question, looked, reported }) => (question ? (record ? `secretary asked at ${question.at}, pressed at ${looked ?? question.at}` : `secretary asked at ${question.at}, not pressed yet`) : reported ? `a home reported it at ${reported}` : record ? `its homes answered ${AGO[record.ago]}` : "no answer from the last two days");
 
 /** A new pipe from city.better, by name. It is not in the network yet. */
 const newPipe = ({ place }, { a, b, metres, with: valves = [] }) => `${place(a)} to ${place(b)}, ${whole(metres)} m${valves.length ? `, with a valve at ${listed(valves.map((v) => place(v.at)))}` : ""}`;
@@ -63,14 +69,15 @@ const testLines = (tests) => tests.map((t, k) => [`Test ${k + 1}, at ${whole(t.a
 /**
  * One day at the desk. `sites` are the buildings' checked files, `taps` the street taps somebody from the department
  * looked at that day ({place: "dirty" | "clean"}), and `tests` the crew's results in each closed pipe ({pipe: [dirty?]}).
- * Returns {day, headline, level, turned, jobs, answers, homes, shut, look, view, marks, bands, trucks}. A job is one line
- * on the desk: {id, kind, level, title, small, text, rows, tags, head, table, look, marks, bands, trucks, test?, ask?}.
+ * Returns {day, headline, level, turned, approved, start, jobs, answers, homes, shut, look, view, marks, bands, trucks}.
+ * A job is one line on the desk: {id, kind, level, title, small, text, rows, tags, head, table, look, marks, bands,
+ * trucks, test?, ask?}. `start` is there while the backup supply waits for the department's click: {homes, by, into}.
  * `view` is what the city shows for every job, and `marks` to `trucks` what it adds while no job is open.
  */
 export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
   const { all, net, place, pipe } = desk;
   const run = worksUpTo(net, sites, day, { ...desk.log, taps: { [day]: taps } });
-  const { turned, early, closed, buildings } = publicDays(net, sites, run, { ...desk.log, taps: { [day]: taps } }).at(-1);
+  const { turned, approved, closed, buildings } = publicDays(net, sites, run, { ...desk.log, taps: { [day]: taps } }).at(-1);
   const state = run.desk.at(-1);
   const on = (kind, when = day) => run.steps.filter((s) => s.kind === kind && s.day === when);
   const homesOf = (ids) => sum(ids, (id) => net.at.get(id).homes);
@@ -78,13 +85,32 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
   const said = (site, when) => { const { dirty, clean, pipeTap, chlorine } = onDay(site, when); return { dirty, clean, tap: (when === day && taps[site.id]) || pipeTap, chlorine }; };
   const answers = sites.filter((s) => net.at.has(s.id)).sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => {
     const now = said(s, day);
-    return { id: s.id, name: s.name, homes: s.homes, page: s.page, ...now, was: day > 1 ? said(s, day - 1) : null, look: dry.includes(s.id) ? "dry" : lookOf(now).state };
+    const { reported, question, looked } = s.days.find((d) => d.day === day) ?? {};
+    const record = recordOf(s, day);
+    return { id: s.id, name: s.name, homes: s.homes, page: s.page, ...now, record: record && { says: record.says, ago: record.ago }, reported, question, looked, was: day > 1 ? said(s, day - 1) : null, look: dry.includes(s.id) ? "dry" : lookOf(now).state };
   });
   const answered = (a) => a.dirty + a.clean > 0;
   const saysDirty = (a) => a.dirty > a.clean;
   const names = (list) => listed(list.map((a) => place(a.id ?? a)));
   const jobs = [];
   const add = (job) => jobs.push({ text: [], rows: [], tags: [], head: "", table: [], look: "round", marks: [], bands: [], trucks: [], ...job });
+
+  // Whoever reported bad water first today, and how the other websites answered.
+  const [first] = answers.filter((a) => a.reported).sort((a, b) => a.reported.localeCompare(b.reported));
+  const asking = first && askingOf(sites, first.id, day);
+  if (asking) {
+    const [had, asked] = [asking.records.length, asking.asked.length];
+    add({
+      id: "asked", kind: "asked", level: asking.open ? "care" : "none", title: `${first.name} reported bad water at ${first.reported}`,
+      small: asking.open ? `${asking.open} of ${many(had + asked, "website")} still ${asking.open === 1 ? "waits" : "wait"} for a secretary` : `Its website asked the other ${had + asked}, and all have answered`,
+      text: [[
+        `${first.name}'s website asked all the others at once.`, had && `${many(had, "website")} had an answer from the last two days.`,
+        asked && `${asked === 1 ? "One had none, so its secretary was" : `${asked} had none, so their secretaries were`} asked on the phone.`, asked && !asking.open && `${asked === 1 ? "One press was" : "One press each was"} enough.`,
+      ].filter(Boolean).join(" ")],
+      head: "What each website says", table: answers.map((a) => [a.name, `${a.record ? a.record.says === "dirty" ? "Dirty" : "Clean" : "Nothing yet"}, ${howKnown(a)}`, a.record?.says === "dirty"]),
+      marks: answers.filter((a) => a.reported || a.question).map((a) => label(`q ${a.id}`, a.record?.says === "dirty" ? "leak" : a.record ? "good" : "care", a.reported ? "Reported it" : a.record ? `Pressed: ${a.record.says}` : "Asked, waiting", { place: a.id })),
+    });
+  }
 
   // What this morning's answers say about the step before.
   const earlier = run.steps.filter((s) => s.kind === "close" && s.day < day && state.found.includes(s.pipe));
@@ -125,7 +151,7 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
       id: `closed ${s.pipe}`, kind: "closed", level: "alarm", pipe: s.pipe, look: `pipe:${s.pipe}`, title: `Closed: ${pipe(s.pipe)}`, small: `${whole(metres)} m, ${percent(s.sure)}% sure${turned ? `, at ${turned}` : ""}`,
       text: [
         s.second ? `With the first pipe closed, the buildings before ${place(b)} are clean. So more dirty water gets in here.` : net.isTank.has(a) ? `The water leaves ${place(a)} clean, and the homes after this pipe have it dirty.` : "The homes before this pipe have clean water, the homes after it dirty water.",
-        `The valves at both its ends closed ${turned ? `at ${turned}` : "by themselves"}${early ? ", before the morning water came past" : ""}. Nobody had to press a button.`,
+        `The valves at both its ends closed ${turned ? `at ${turned}` : "by themselves"}. Nobody had to press a button.`,
       ],
       rows: [["Pipe", `${whole(metres)} m, ${mm} mm, ${made ?? "ductile iron"} of ${year}`], ["Homes behind it", whole(homesOf([...s.piece.places, ...s.groups.flatMap((g) => g.places)]))]],
       tags: causesOf(all.all.get(s.pipe), {}).filter((c) => c !== "hours").map((c) => CAUSE_TAGS[c](all.all.get(s.pipe))),
@@ -134,8 +160,23 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
     });
   }
 
-  // The way the water takes round the closed pipes, for as long as they are closed.
+  // The backup supply that waits for somebody here to start it.
   const way = waysIn(net, state.now);
+  const wanted = waysIn(net, state.wanted);
+  const waiting = net.places.filter((p) => way(p.id) === "none" && wanted(p.id) !== "none").map((p) => p.id);
+  const start = waiting.length ? { homes: homesOf(waiting), by: wanted(waiting[0]).by, into: wanted(waiting[0]).into } : null;
+  if (start) {
+    const step = run.steps.findLast((s) => s.kind === "ways" && s.best && s.places.includes(waiting[0]));
+    const link = step.best.open[0];
+    add({
+      id: "start", kind: "start", level: "alarm", look: `pipe:${link}`, title: "Start the backup supply", small: `${many(start.homes, "home")} ${start.homes === 1 ? "waits" : "wait"} for one click`,
+      text: [`One click opens the backup pipe from ${place(start.by)} to ${place(start.into)}. Of the ways that pass every check, it is the shortest. It washes the pipes first, for ${many(step.best.wash, "minute")}.`],
+      rows: [["Backup pipe", `${whole(net.all.get(link).metres)} m`], ["Weakest tap then", `${one(step.best.lowest.metres)} m, needs ${LEAST_PRESSURE}`], ["Pressure at night", `${one(step.best.highest.metres)} m, limit ${one(step.best.highest.takes)}`]],
+      head: "Backup pipes tried", table: waysTried(desk, step), marks: [label("start", "care", "Waits for your click", { pipe: link })], bands: [strip(desk, link, 0.95, LINE.way)],
+    });
+  }
+
+  // The way the water takes round the closed pipes, for as long as they are closed.
   const round = net.places.filter((p) => way(p.id)?.by).map((p) => p.id);
   const lines = round.length ? wayLines({ now: { fed }, open: state.now.open }, round) : [];
   if (round.length) {
@@ -147,8 +188,8 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
     const night = step ? step.best.highest : [...now.pipes].filter(([id]) => [net.all.get(id).a, net.all.get(id).b].some((x) => round.includes(x))).map(([id, p]) => ({ metres: p.night, takes: net.takes.get(id) })).reduce((x, y) => (y.metres > x.metres ? y : x));
     add({
       id: "round", kind: "round", level: "good", look: `round:${[...new Set([...lines.flat(), ...round])].join(",")}`, title: `Water comes round by ${place(by)}`, small: `${many(homesOf(round), "home")}, ${whole(net.all.get(link).metres)} m of backup pipe`,
-      text: [`The backup pipe from ${place(by)} to ${place(into)} is open. Of the ways that pass every check, the shortest is taken.`],
-      rows: [["Way from the tank", `${whole(fed.get(into).metres)} m`], ["Weakest tap", `${one(low)} m, needs ${LEAST_PRESSURE}`], ["Pressure at night", `${one(night.metres)} m, limit ${one(night.takes)}`], ["Water comes later by", step?.best.later ? "an hour of its own" : many(later, "minute")], ...(step ? [["Washes the pipes first", many(step.best.wash, "minute")]] : [])],
+      text: [`The backup pipe from ${place(by)} to ${place(into)} is open${approved ? `. Somebody here started it at ${approved} with one click` : ""}. Of the ways that pass every check, the shortest is taken.`],
+      rows: [...(approved ? [["New water is there from", buildings[into].water.at]] : []), ["Way from the tank", `${whole(fed.get(into).metres)} m`], ["Weakest tap", `${one(low)} m, needs ${LEAST_PRESSURE}`], ["Pressure at night", `${one(night.metres)} m, limit ${one(night.takes)}`], ["Water comes later by", step?.best.later ? "an hour of its own" : many(later, "minute")], ...(step ? [["Washes the pipes first", many(step.best.wash, "minute")]] : [])],
       ...(step && { head: "Backup pipes tried", table: waysTried(desk, step) }),
       marks: [label("way", "good", "Water comes this way", { pipe: link })], bands: arrows(lines),
     });
@@ -157,7 +198,7 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
   // Drinking water until the homes behind the pipe say "clean".
   const thirsty = Object.entries(buildings).filter(([, b]) => b.from || b.tanker).map(([id, b]) => ({ id, from: b.from ?? [], tanker: b.tanker ?? 0 }));
   if (thirsty.length) {
-    const cut = thirsty.filter((t) => dry.includes(t.id));
+    const cut = thirsty.filter((t) => dry.includes(t.id) && !waiting.includes(t.id));
     const [total, tanker] = [homesOf(thirsty.map((t) => t.id)), sum(thirsty, (t) => t.tanker)];
     const gives = thirsty.flatMap((t) => t.from.map((g) => ({ from: g.id, to: t.id, homes: g.homes })));
     const trucks = thirsty.filter((t) => t.tanker).map((t) => t.id);
@@ -229,8 +270,9 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
     });
   }
 
-  // While no pipe is closed, what is left to do comes first.
-  jobs.push(...jobs.splice(jobs.findIndex((j) => j.id === "none"), jobs.some((j) => j.id === "none") ? 1 : 0));
+  // What waits for somebody here comes first. How the answers came in, and that no pipe is closed, comes last.
+  const last = (j) => ["asked", "none"].indexOf(j.id) + 1;
+  jobs.sort((a, b) => (b.id === "start") - (a.id === "start") || (closed.length || a.id === "none" || b.id === "none" ? last(a) - last(b) : last(b) - last(a)));
 
   // What the map always shows on this day.
   const homes = quietHomes(all);
@@ -241,13 +283,13 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
   const red = [...pieces.flatMap((p) => p.valves), ...state.now.shut.filter((id) => !inside.has(id)).flatMap((id) => [net.all.get(id).a, net.all.get(id).b].map((at) => ({ pipe: id, at })))];
   const kept = (kind) => jobs.filter((j) => j.kind === kind);
   const trucks = kept("drink").flatMap((j) => j.trucks);
-  const { headline, level } = closed.length ? { headline: `${many(closed.length, "leaking pipe")} closed`, level: "alarm" } : state.repaired ? { headline: "All pipes are open again", level: "good" } : next ? { headline: "One street tap to look at", level: "care" } : { headline: "No pipe is closed", level: "none" };
+  const { headline, level } = start ? { headline: "Leaking pipe closed. The backup supply waits for you", level: "alarm" } : closed.length ? { headline: `${many(closed.length, "leaking pipe")} closed`, level: "alarm" } : state.repaired ? { headline: "All pipes are open again", level: "good" } : next ? { headline: "One street tap to look at", level: "care" } : { headline: "No pipe is closed", level: "none" };
   return {
-    day, turned, headline, level, jobs, answers, shut: closed.length, homes: { dirty: dirtyHomes, clean: sum(answers, (a) => a.clean), dry: homesOf(dry) },
+    day, turned, approved, start, headline, level, jobs, answers, shut: closed.length, homes: { dirty: dirtyHomes, clean: sum(answers, (a) => a.clean), dry: homesOf(dry) },
     look: `round:${[...net.tanks.map((t) => t.id), ...answers.map((a) => a.id), ...closed.map((p) => `${p.from}>${p.to}`)].join(",")}`,
     view: { flow: flowIn(all, state.now, []), homes, red, open: state.now.open, rain: 0, off: false, street: null, trucks },
-    marks: [...closed.map((p, i) => label(`x${i}`, "leak", mended.length ? "Closed, being replaced" : "Leaking pipe, closed", { pipe: `${p.from}>${p.to}` })), ...kept("round").flatMap((j) => j.marks), ...kept("look").flatMap((j) => j.marks), ...kept("tank").flatMap((j) => j.marks), ...trucks.map((id) => label(`t ${id}`, "tag", "Tanker", { place: id }))],
-    bands: [...closed.map((p) => strip(desk, `${p.from}>${p.to}`)), ...arrows(lines)],
+    marks: [...closed.map((p, i) => label(`x${i}`, "leak", mended.length ? "Closed, being replaced" : "Leaking pipe, closed", { pipe: `${p.from}>${p.to}` })), ...kept("start").flatMap((j) => j.marks), ...kept("round").flatMap((j) => j.marks), ...kept("look").flatMap((j) => j.marks), ...kept("tank").flatMap((j) => j.marks), ...trucks.map((id) => label(`t ${id}`, "tag", "Tanker", { place: id }))],
+    bands: [...closed.map((p) => strip(desk, `${p.from}>${p.to}`)), ...kept("start").flatMap((j) => j.bands), ...arrows(lines)],
   };
 }
 
@@ -312,8 +354,8 @@ export function placeCalled(desk, said) {
 
 /** A day at the desk as the assistant reads it, in finished sentences. `silent` are the names of the buildings that did not answer. */
 export const deskFacts = (today, { silent = [] } = {}) => ({
-  ok: true, day: today.day, now: `${today.headline}${today.turned ? `, valves turned at ${today.turned}` : ""}`,
+  ok: true, day: today.day, now: `${today.headline}${today.turned ? `, valves turned at ${today.turned}` : ""}${today.approved ? `, backup supply started at ${today.approved}` : ""}`,
   onTheDesk: today.jobs.map((j) => ({ what: `${j.title}. ${j.small}.`, why: [j.tells, ...j.text].filter(Boolean).join(" "), ...(j.rows.length + j.table.length && { facts: [...j.rows.map((r) => r.join(": ")), ...(j.head ? [`${j.head}:`] : []), ...j.table.map((r) => r.slice(0, 2).join(": "))] }) })),
-  buildingsSay: today.answers.map((a) => `${a.name}: ${a.dirty + a.clean ? `${a.dirty} of ${a.dirty + a.clean} homes say dirty` : "no answer yet"}${a.tap ? `, street tap ${a.tap}` : ""}${a.look === "dry" ? ", no water now" : ""}`),
-  ...(silent.length && { didNotAnswer: silent }), rule: RULE, note: `${NOTE} The desk cannot say that water is safe to drink.`,
+  buildingsSay: today.answers.map((a) => `${a.name}: ${a.dirty + a.clean ? `${a.dirty} of ${a.dirty + a.clean} homes say dirty` : "no answer yet"}${a.tap ? `, tap at the gate ${a.tap}` : ""}${a.look === "dry" ? ", no water now" : ""}`),
+  ...(silent.length && { didNotAnswer: silent }), rule: `${RULE} ${START_RULE}`, note: `${NOTE} The desk cannot say that water is safe to drink.`,
 });
