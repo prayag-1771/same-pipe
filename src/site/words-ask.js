@@ -4,13 +4,14 @@ const and = (n, one, many) => (n === 1 ? one : many);
 
 export const ASK_WORDS = {
   en: {
-    actedTitle: "What happened by itself", actRead: "Read the warning and send it",
+    actedTitle: "What happened by itself", actRead: "Read the warning and send it", actLetter: "Read the letter and send it",
     steps: {
       counted: ({ dirty, homes }) => `Counted: ${dirty} of our ${homes} homes ${and(dirty, "says", "say")} the water is dirty`,
-      asked: ({ n }) => and(n, "Asked the other building's website", `Asked all ${n} other websites at once`),
+      asked: ({ n }) => and(n, "Asked the other building's website", `Asked ${n === 2 ? "both" : `all ${n}`} other websites at once`),
       records: ({ n, clear, names }) => `${n} had an answer from the last two days: ${names ? `${clear} clear, dirty at ${names}` : "all clear"}`,
-      people: ({ n }) => and(n, "1 had none, so its secretary was asked", `${n} had none, so their secretaries were asked`),
+      people: ({ n, all }) => (all ? and(n, "It had no fresh answer, so its secretary was asked", "None had a fresh answer, so their secretaries were asked") : and(n, "1 had none, so its secretary was asked", `${n} had none, so their secretaries were asked`)),
       found: ({ from, to, sure }) => (from ? `Found: the pipe from ${from} to ${to} leaks, ${sure}% sure` : `Found: it enters just before ${to}, ${sure}% sure`),
+      letter: () => "The letter that asks the water department to close it is written. A person sends it",
       closed: () => "Its valves closed by themselves",
       waits: ({ homes }) => `${homes} homes wait for one click at the water department: it starts the backup supply`,
       started: ({ by, here }) => `The backup supply started. New water comes round by ${by} and is here at about ${here}`,
@@ -18,7 +19,7 @@ export const ASK_WORDS = {
       tank: ({ at, ours }) => (ours ? "The dirt is in our own tank. Have it emptied and washed" : `The dirt is in ${at}'s own tank`),
       points: ({ to, sure }) => `It points to the pipe before ${to}, but only ${sure}% sure. More homes have to answer`,
       gate: () => "The others have clear water. Look at the tap at our gate, before our tank. How is it there?",
-      few: ({ n }) => `Too few signs to close a pipe. ${n} more ${and(n, "home has", "homes have")} to say dirty`,
+      few: ({ n }) => `Too few signs to name a pipe. ${n} more ${and(n, "home has", "homes have")} to say dirty`,
       alone: () => "No other building has a website yet, so nobody can tell the street pipe from our own tank",
       ready: ({ homes }) => `The warning for our ${homes} homes is written. A person sends it`,
     },
@@ -42,13 +43,14 @@ export const ASK_WORDS = {
     tryLive: "Try it yourself", tryLiveWhy: "Press a glass and watch the websites ask each other.",
   },
   hi: {
-    actedTitle: "अपने आप क्या हुआ", actRead: "चेतावनी पढ़ें और भेजें",
+    actedTitle: "अपने आप क्या हुआ", actRead: "चेतावनी पढ़ें और भेजें", actLetter: "चिट्ठी पढ़ें और भेजें",
     steps: {
       counted: ({ dirty, homes }) => `गिन लिया: हमारे ${homes} घरों में से ${dirty} ने पानी गंदा बताया`,
-      asked: ({ n }) => and(n, "दूसरी इमारत की वेबसाइट से पूछा", `बाकी सभी ${n} वेबसाइटों से एक साथ पूछा`),
+      asked: ({ n }) => and(n, "दूसरी इमारत की वेबसाइट से पूछा", `बाकी ${n === 2 ? "दोनों" : `सभी ${n}`} वेबसाइटों से एक साथ पूछा`),
       records: ({ n, clear, names }) => `${n} के पास पिछले दो दिनों का जवाब था: ${names ? `${clear} में साफ़, ${names} में गंदा` : "सब में साफ़"}`,
-      people: ({ n }) => and(n, "1 के पास जवाब नहीं था, इसलिए उसके सचिव से पूछा", `${n} के पास जवाब नहीं था, इसलिए उनके सचिवों से पूछा`),
+      people: ({ n, all }) => (all ? and(n, "उसके पास ताज़ा जवाब नहीं था, इसलिए उसके सचिव से पूछा", "किसी के पास ताज़ा जवाब नहीं था, इसलिए उनके सचिवों से पूछा") : and(n, "1 के पास जवाब नहीं था, इसलिए उसके सचिव से पूछा", `${n} के पास जवाब नहीं था, इसलिए उनके सचिवों से पूछा`)),
       found: ({ from, to, sure }) => (from ? `मिल गई: ${from} से ${to} तक की पाइप टूटी है, ${sure}% पक्का` : `पता चला: गंदगी ${to} से ठीक पहले मिल रही है, ${sure}% पक्का`),
+      letter: () => "जल विभाग के नाम चिट्ठी लिख दी है कि वह इसे बंद करे। भेजना किसी इंसान का काम है",
       closed: () => "उसके वाल्व अपने आप बंद हो गए",
       waits: ({ homes }) => `${homes} घर जल विभाग के एक बटन का इंतज़ार कर रहे हैं: उससे बैकअप पानी शुरू होता है`,
       started: ({ by, here }) => `बैकअप पानी शुरू हो गया। नया पानी ${by} की तरफ़ से लगभग ${here} बजे यहाँ पहुँचेगा`,
@@ -56,7 +58,7 @@ export const ASK_WORDS = {
       tank: ({ at, ours }) => (ours ? "गंदगी हमारी अपनी टंकी में है। उसे खाली करके धुलवाएँ" : `गंदगी ${at} की अपनी टंकी में है`),
       points: ({ to, sure }) => `इशारा ${to} से पहले की पाइप की तरफ़ है, पर सिर्फ़ ${sure}% पक्का। और घरों को बताना होगा`,
       gate: () => "बाकी इमारतों में पानी साफ़ है। गेट वाला नल देखें, जो हमारी टंकी से पहले है। वहाँ पानी कैसा है?",
-      few: ({ n }) => `पाइप बंद करने के लिए जवाब कम हैं। ${n} और घर को पानी गंदा बताना होगा`,
+      few: ({ n }) => `पाइप का पता लगाने के लिए जवाब कम हैं। ${n} और घर को पानी गंदा बताना होगा`,
       alone: () => "किसी और इमारत की वेबसाइट अभी नहीं है, इसलिए सड़क की पाइप और हमारी टंकी में फ़र्क पता नहीं चलता",
       ready: ({ homes }) => `हमारे ${homes} घरों के लिए चेतावनी लिख दी है। भेजना किसी इंसान का काम है`,
     },

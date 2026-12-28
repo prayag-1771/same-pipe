@@ -9,16 +9,18 @@ const GLASS = { clean: { water: "clean" }, smell: { water: "dirty", smell: true 
 export const glassOf = (sample) => GLASS[sample] ?? { water: "dirty", colour: sample };
 
 export class Question {
-  /** `answer(said)` counts a press at our gate, and gives nothing when it worked. `tell(subscription)` hands a device's address to our server. */
-  constructor({ answer, tell, again }) {
+  /** `answer(said)` counts a press at our gate, and gives nothing when it worked. `tell(subscription)` hands a device's address to our server.
+   *  `messengers` are the ones that are drawn beside the notification: at a real building none, because nothing is sent there. */
+  constructor({ answer, tell, again, messengers }) {
     Object.assign(this, { answer, tell, again });
     /** "ask" while the pop-up waits, "later" after it was closed, "thanks" after the press. */
     this.phase = null;
     this.on = null;
+    this.also = messengers;
     try {
-      this.also = JSON.parse(localStorage.getItem(KEPT)) ?? ["whatsapp", "telegram"];
+      this.also = messengers.filter((m) => (JSON.parse(localStorage.getItem(KEPT)) ?? messengers).includes(m));
     } catch {
-      this.also = ["whatsapp", "telegram"];
+      // Private windows may refuse storage.
     }
     this.listen();
   }

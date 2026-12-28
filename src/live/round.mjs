@@ -8,15 +8,13 @@ import { checkedSite } from "../core/neighbours.js";
 import { ROUND_DAY, ROUND_HOURS, inRound, pageInRound, roundClock, roundIsOn } from "../core/round.js";
 import { dirtyBelow } from "../core/trial.js";
 import { areaOf, backupPipes, worksDays } from "../core/works.js";
-import { PHONE, hasReported, toAsk } from "./asking.mjs";
-import { checkedSubscription, newKeys, notify } from "./push.mjs";
+import { hasReported, keepPhone, phoneFor, readyPhone, ring, toAsk } from "./asking.mjs";
 import { Refused, TELL, factsOf, nothingYet, takeQuestion } from "./store.mjs";
 
 const PATIENCE_MS = 8000;
 const MOST_BYTES = 4096;
 /** So many changes are more than anybody makes in one try-out. */
 const MOST_CHANGES = 400;
-const MOST_PHONES = 4;
 /** A question or a look that got lost on the way is sent again after this long. */
 const AGAIN_MS = 8000;
 /** The invented secretaries, when they answer by themselves. */
@@ -158,7 +156,7 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
   const home = (state, { code, clock }, who) => ({
     water: publish(state, code), address: `${at(id, code)}water.json`, valve: state.valve, clock, needsKey: false, mine: mineOf(state.days[ROUND_DAY], who),
     notes: [...notes, ...(state.days[ROUND_DAY]?.notes ?? []).map(({ id: note, kind, text, who: by }) => ({ day: ROUND_DAY, kind, text, id: note, mine: Boolean(who) && by === who }))],
-    days: water.days.map(({ day }) => ({ day })), phone: { key: state.phone?.keys.publicKey ?? null, on: (state.phone?.list ?? []).some((p) => p.who === who) },
+    days: water.days.map(({ day }) => ({ day })), phone: phoneFor(state, who),
   });
 
   /** Read all the others, and ask those that have no answer. */
@@ -185,19 +183,15 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
       return { told: !known && takeQuestion(state, { by, at: round.clock }, ROUND_DAY), phone: state.phone };
     });
     if (told && phone?.list.length) {
-      round.later(ring(phone, asker, round));
+      round.later(tellPhones(phone, asker, round));
     }
     return { ok: true };
   }
 
   /** The question on every phone that was turned on for this building. */
-  async function ring({ keys, list }, asker, { code, change }) {
+  async function tellPhones(phone, asker, { code, change }) {
     const page = `${pageInRound(sites[id], code)}#ask`;
-    const sent = await Promise.all(list.map(async (phone) => {
-      const words = PHONE[phone.language === "hi" ? "hi" : "en"](phone.language === "hi" && asker.nameHi ? asker.nameHi : asker.name);
-      return [phone.endpoint, await notify(phone, { ...words, page, tell: `${at(id, code)}api/tap`, said: { who: phone.who } }, keys, { contact: sites[id], fetch })];
-    }));
-    const gone = sent.filter(([, how]) => how === "gone").map(([endpoint]) => endpoint);
+    const gone = await ring(phone, asker, (who) => ({ page, tell: `${at(id, code)}api/tap`, said: { who } }), { contact: sites[id], fetch });
     if (gone.length) {
       await change((state) => { state.phone.list = state.phone.list.filter((p) => !gone.includes(p.endpoint)); });
     }
@@ -213,8 +207,7 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
       if (file === "home.json") {
         let state = await round.load();
         if (!state.phone) {
-          // Made when the page opens first, so the button that turns a phone on works at once.
-          await round.change((s) => { s.phone ??= { keys: newKeys(), list: [] }; });
+          await round.change(readyPhone);
           state = await round.load();
         }
         return home(state, round, who);
@@ -244,14 +237,7 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
         throw new Refused(400, "The answer does not say which browser it comes from.");
       }
       if (what === "phone") {
-        const subscription = said.subscription && checkedSubscription(said.subscription);
-        if (said.subscription && !subscription) {
-          throw new Refused(422, "This browser's notifications cannot be reached.");
-        }
-        await round.change((state) => {
-          state.phone ??= { keys: newKeys(), list: [] };
-          state.phone.list = [...state.phone.list.filter((p) => p.who !== said.who), ...(subscription ? [{ ...subscription, who: said.who, language: said.language === "hi" ? "hi" : "en" }] : [])].slice(-MOST_PHONES);
-        });
+        await round.change((state) => keepPhone(state, said));
         return home(await round.load(), round, said.who);
       }
       if (!Object.hasOwn(TELL, what) || what === "repaired") {

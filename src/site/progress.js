@@ -37,8 +37,9 @@ export class Progress {
 
   /**
    * `steps` are from stepsOf(), `w` the page's words, `name` gives a building's name, `me` is ours. `page(id)` is
-   * another website's address, and `act` has {answer, look, read, next}: let the other secretaries answer, say how
-   * the tap at our gate looks, read the warning, and the address of the next morning. A missing one is left out.
+   * another website's address, and `act` has {answer, look, read, letter, next}: let the other secretaries answer, say
+   * how the tap at our gate looks, read the warning or the letter, and the address of the next morning. A missing one is
+   * left out.
    */
   render(steps, { w, name, me, page, act }) {
     $("acted").hidden = !steps.length;
@@ -81,6 +82,7 @@ export class Progress {
       ],
       waits: () => (page ? [link(w.stepDesk, page("works"))] : []),
       gate: () => [button(w.lookClean, () => act.look("clean")), button(w.lookDirty, () => act.look("dirty"))],
+      letter: () => [button(w.actLetter, act.letter)],
       ready: () => [button(w.actRead, act.read, "button solid")],
     }[step.kind]?.() ?? [];
     const line = make("li", { className: waiting ? "open" : "" }, make("span", { className: "step", textContent: stepText(step, w, name, me) }), step.at && ["counted", "asked", "closed", "started"].includes(step.kind) ? make("time", { textContent: step.at }) : "", ...(more.length ? [make("div", { className: "more" }, ...more)] : []));

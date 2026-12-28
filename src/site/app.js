@@ -42,7 +42,7 @@ const MOST_NOTES = 5;
 /** Minutes from the usual time after which today's water is another supply, not a late one. */
 const ODD_TIME = 120;
 /** The page asks the neighbours again by itself this often, so a warning never waits for a reload. */
-const ASK_EVERY = 5 * 60 * 1000;
+const ASK_EVERY = (MODE === "live" ? 1 : 5) * 60 * 1000;
 /** Seconds the morning's water takes when it is shown running up to our own valve. */
 const MORNING_SECONDS = 7;
 /** On a real building's page the answers are real, and its own server counts them. */
@@ -514,7 +514,7 @@ export class App {
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
     await Promise.all([this.askNeighbours(true), this.pause(1600)]);
-    if (ROUND) {
+    if (COUNTED) {
       await this.askNeighbours(true); // By now the others have taken the question.
     }
     this.showAsking(false);
@@ -738,13 +738,12 @@ export class App {
     }
   }
 
-  /** Look at all the websites again by itself. At a real building every few minutes, and in a try-out as soon as
-   *  somebody is awaited. A hidden page does not ask, unless it has to show the question for a browser that cannot be
-   *  reached otherwise. */
+  /** Look at all the websites again by itself: now and then on a quiet day, every few seconds while somebody is awaited.
+   *  A hidden page does not ask, unless it has to show the question for a browser that cannot be reached otherwise. */
   keepLooking() {
     sessionStorage.removeItem("same-pipe:again");
     const awaited = () => this.today().steps.some((s) => s.open) || (this.questionHere() && !this.questionHere().says);
-    this.wake = keepLooking(() => (ROUND ? nextLook({ changedAt: this.changedAt, awaited: awaited() }) : ASK_EVERY), () => this.askNeighbours(true), { hiddenToo: () => this.question?.on === "phoneOpenOnly" });
+    this.wake = keepLooking(() => (ROUND || (LIVE && awaited()) ? nextLook({ changedAt: this.changedAt, awaited: awaited() }) : ASK_EVERY), () => this.askNeighbours(true), { hiddenToo: () => this.question?.on === "phoneOpenOnly" });
   }
 
   /** What our own server says about this building: everybody's answers, counted together. `mine` is what this browser
@@ -1105,12 +1104,15 @@ export class App {
       page: ROUND && ((id) => (id === "works" ? pageInRound(WORKS.page, ROUND) : this.sites.find((s) => s.id === id)?.page)),
       act: {
         answer: ROUND && (() => this.letThemAnswer()), look: (water) => this.lookedAtStreet(water), next: ROUND && `./?day=${ROUND_DAY + 1}`,
-        read: () => {
-          $("warn").scrollIntoView({ block: "center", behavior: this.calm ? "auto" : "smooth" });
-          $("send").focus({ preventScroll: true });
-        },
+        read: () => this.goTo("warn", "send"), letter: () => this.goTo("letter-title", "copy-letter"),
       },
     });
+  }
+
+  /** Bring one part of the page into view, with the keyboard on the button that somebody needs there. */
+  goTo(part, button) {
+    $(part).scrollIntoView({ block: "center", behavior: this.calm ? "auto" : "smooth" });
+    $(button).focus({ preventScroll: true });
   }
 
   /** In a try-out the other buildings' secretaries are invented, and can answer by themselves. */
@@ -1547,6 +1549,7 @@ export class App {
       $("water-come").focus({ preventScroll: true });
     });
     this.question = new Question({
+      messengers: LIVE ? [] : ["whatsapp", "telegram"],
       again: () => this.render(),
       answer: async (said) => {
         const answer = await this.reportMyTap({ ...said, gate: true });

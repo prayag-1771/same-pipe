@@ -67,11 +67,15 @@ test("If everybody else says clear, the page asks for a look at its own gate, an
   assert.equal(day({ pipeTap: "dirty" }).find((s) => s.kind === "few").n, 1);
 });
 
-test("Without a water department the page still says where it enters, and one building alone says that it is alone", () => {
+test("Without a water department the page still says where it enters and writes the letter, and one building alone says that it is alone", () => {
   const question = { by: "gulmohar", at: "06:10" };
   const list = steps(morning({ gulmohar: { dirty: 1, reported: "06:10" }, lakeview: { question, dirty: 1, pipeTap: "dirty", looked: "06:12" }, palm: { question } }), "gulmohar", 3);
   const found = list.find((s) => s.kind === "found");
   assert.deepEqual([found.from, found.to], [undefined, "gulmohar"]);
+  assert.equal(list[list.indexOf(found) + 1].kind, "letter");
+  assert.equal(list.find((s) => s.kind === "people").all, false);
+  const two = steps(morning({ gulmohar: { dirty: 1, reported: "06:10" } }).filter((s) => ["gulmohar", "lakeview"].includes(s.id)), "gulmohar", 3);
+  assert.equal(two.find((s) => s.kind === "people").all, true, "nobody had an answer from the last two days");
   const one = morning({ gulmohar: { dirty: 3, reported: "06:10" } }).filter((s) => s.id === "gulmohar");
   assert.deepEqual(kinds(steps(one, "gulmohar", 3)).filter((k) => !["counted", "ready"].includes(k)), ["alone"]);
 });

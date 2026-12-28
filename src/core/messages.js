@@ -114,7 +114,7 @@ export function departmentLetter({ place, rows, roads, notes, names, day, town, 
     "",
     shut
       ? `Your website says that the pipe from ${names(shut.from)} to ${names(shut.to)} was closed ${shut.since < day ? `on ${dayOf(shut.since).replace(/^Day/, "day")}` : `at ${shut.turned} today`}. Please replace the leaking part, and test the water before you open the pipe again. Residents will check their taps after the repair. The case closes when they say the water is clean.`
-      : `Please test the water ${place.kind === "alone" ? "in the street pipe outside the building" : "on this stretch and open the pipe there"}. Residents will check their taps after the repair. The case closes when they say the water is clean.`,
+      : `Please ${place.kind === "alone" ? "test the water in the street pipe outside the building" : place.kind === "pipe" ? "close the valves around this stretch, bring water by another pipe if one can, and test and open the pipe there" : "test the water on this stretch and open the pipe there"}. Residents will check their taps after the repair. The case closes when they say the water is clean.`,
     ...(closed > 0 && !shut ? ["", `Until then, ${closed === 1 ? "the building on this stretch is" : `the ${closed} buildings on this stretch are`} asked to keep the valves of their tanks closed. Please send them drinking water by tanker.`] : []),
     "",
     "This letter has no names, flat numbers or phone numbers. We can arrange access to any building on request.",

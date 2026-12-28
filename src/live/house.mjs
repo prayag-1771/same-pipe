@@ -1,27 +1,33 @@
 // A real building's own website: it serves the page, counts what the homes say, and publishes the counts
-// for the neighbours. No other packages are needed, and everything it keeps is in one folder, data/.
+// for the neighbours. When a home reports bad water, it asks all the other buildings' websites by itself. When one of
+// them asks, and nobody here has answered for two days, it tells the secretary.
+// No other packages are needed, and everything it keeps is in one folder, data/.
 import { lookup } from "node:dns/promises";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { isIP } from "node:net";
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { recordOf } from "../core/ask.js";
 import { neighbourFile, plainName } from "../core/building.js";
 import { PATIENCE_MS, askAround, checkedSite } from "../core/neighbours.js";
 import { manifest, networkSource } from "../site/network.mjs";
-import { DAYS, Refused, TELL, clockIn, dateIn, lastDates, neighboursOf, notesOf, nothingYet, tidy, waterOf } from "./store.mjs";
+import { hasReported, keepPhone, phoneFor, readyPhone, ring, toAsk } from "./asking.mjs";
+import { DAYS, Refused, TELL, clockIn, dateIn, factsOf, lastDates, neighboursOf, notesOf, nothingYet, takeQuestion, tidy, waterOf } from "./store.mjs";
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".hocon": "text/plain; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".hocon": "text/plain; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json; charset=utf-8", ".woff2": "font/woff2" };
 /** The only files of the folder that a browser may read. The building's own file has its key in it. */
-const PUBLIC = /^((app|site-actions)\.js|(styles\.css|favicon\.svg)|(core|chunks|fonts|runtime|bridge)\/[\w./-]+)$/;
+const PUBLIC = /^((app|site-actions|sw)\.js|(styles\.css|favicon\.svg|icon\.png)|(core|chunks|fonts|runtime|bridge)\/[\w./-]+)$/;
 /** Other buildings' pages may read these. */
 const OPEN = /^(water|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
 const MOST_BYTES = 4096;
 const MOST_FILE = 300000;
-/** The neighbours are asked at most this often, however many homes look at the page. */
-const FRESH_MS = 60000;
-/** So many answers an hour are more than a building gives by itself. */
-const MOST_AN_HOUR = 600;
+/** The neighbours are read at most this often, however many homes look at the page. More often while we wait for them. */
+const FRESH_MS = { calm: 60000, waiting: 8000 };
+/** A question that got lost on the way is sent again after this long. */
+const AGAIN_MS = 10 * 60000;
+/** So many answers, or questions of other websites, are more than one hour brings by itself. */
+const MOST_AN_HOUR = { answers: 600, questions: 60 };
 /** Days with a button on the page. */
 const SHOWN = 5;
 
@@ -33,17 +39,29 @@ function isInside(ip) {
   return /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(ip.replace(/^::ffff:/i, "")) || /^(::1?$|f[cde])/i.test(ip);
 }
 
-/** Read a neighbour's public file. `trusted` addresses were written down by this building itself, and `local`
- *  allows every address, for trying several buildings on one computer. */
-export async function readNeighbour(address, trusted, local = false) {
-  const url = new URL(address);
-  if (!local && !trusted.includes(address)) {
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-    if (url.protocol !== "https:" || !ips.length || ips.some(isInside)) {
-      throw new Error("not a public address");
-    }
+/** `trusted` addresses were written down by this building itself, and `local` allows every address, for trying several
+ *  buildings on one computer. Any other has to be a public one. */
+async function mustBePublic(address, trusted, local) {
+  if (local || trusted.includes(address)) {
+    return;
   }
+  const url = new URL(address);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
+  if (url.protocol !== "https:" || !ips.length || ips.some(isInside)) {
+    throw new Error("not a public address");
+  }
+}
+
+/** Ask the website whose public file is at `address` how the water is there. It finds us by our own name, `by`. */
+export async function askNeighbour(address, by, trusted, local = false) {
+  await mustBePublic(address, trusted, local);
+  await fetch(new URL("api/question", address), { method: "POST", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ by }), signal: AbortSignal.timeout(PATIENCE_MS) });
+}
+
+/** Read a neighbour's public file. */
+export async function readNeighbour(address, trusted, local = false) {
+  await mustBePublic(address, trusted, local);
   const response = await fetch(address, { redirect: "error", signal: AbortSignal.timeout(PATIENCE_MS) });
   if (!response.ok) {
     throw new Error(`answered ${response.status}`);
@@ -64,7 +82,10 @@ export async function readNeighbour(address, trusted, local = false) {
  * Open the website of one building. `folder` holds the built page, `data` the answers. Returns
  * {handle(request, response)}, for node's http server.
  */
-export async function openHouse({ building, folder, data, now = () => new Date(), local = false, read = (address, trusted) => readNeighbour(address, trusted, local) }) {
+export async function openHouse({
+  building, folder, data, now = () => new Date(), local = false, read = (address, trusted) => readNeighbour(address, trusted, local),
+  ask = (address, by, trusted) => askNeighbour(address, by, trusted, local), push = (...all) => fetch(...all),
+}) {
   const { parseHocon } = await import(pathToFileURL(path.join(folder, "runtime/hocon.js")).href);
   const { parseExternalAgent } = await import(pathToFileURL(path.join(folder, "runtime/kernel.js")).href);
   const { safeName } = await import(pathToFileURL(path.join(folder, "runtime/runner.js")).href);
@@ -87,10 +108,21 @@ export async function openHouse({ building, folder, data, now = () => new Date()
     return saving;
   };
   const today = () => dateIn(building.zone, now());
+  const clock = () => clockIn(building.zone, now());
   const water = () => waterOf(building, state, today());
+  if (!state.phone) {
+    readyPhone(state);
+    await save();
+  }
+  /** What goes on after an answer has left. */
+  let running = Promise.resolve();
+  const later = (work) => { running = Promise.all([running, work.catch((error) => console.error(error))]); };
 
   // ---- the neighbours ------------------------------------------------------------------
   let town = { at: 0, answers: {}, silent: [] };
+  const sitesIn = (answers) => Object.entries(answers).map(([address, file]) => checkedSite(file, address)).filter(Boolean);
+  /** Whether a home here has reported bad water today, by itself. */
+  const reported = () => Boolean(factsOf(state.days[today()]).reported);
   let asking = null;
   async function askNeighbours() {
     const trusted = neighboursOf(building, state);
@@ -115,11 +147,54 @@ export async function openHouse({ building, folder, data, now = () => new Date()
     town = { at: now().getTime(), answers: Object.fromEntries(Object.entries(answers).filter(([address]) => good.has(address))), silent };
   }
   function neighbours() {
-    if (now().getTime() - town.at < FRESH_MS) {
+    const waiting = reported() && sitesIn(town.answers).some((s) => !recordOf(s, DAYS));
+    if (now().getTime() - town.at < FRESH_MS[waiting ? "waiting" : "calm"]) {
       return Promise.resolve(town);
     }
     asking ??= askNeighbours().finally(() => { asking = null; });
     return asking.then(() => town);
+  }
+
+  /** One report is enough: ask every website that has no answer from the last two days. */
+  async function askOthers() {
+    state.askedAt = now().getTime();
+    town.at = 0;
+    const sites = toAsk(sitesIn((await neighbours()).answers), DAYS);
+    await Promise.all([save(), ...sites.map((site) => ask(site.address, building.id, neighboursOf(building, state)).catch(() => {}))]);
+    town.at = 0; // By now the asked ones publish that they have the question.
+  }
+
+  /** Another building's website asks how the water is here. It has to be one that we know, and its own file has to say
+   *  that a home there reported bad water today. */
+  async function hearQuestion({ by }) {
+    const date = today();
+    if (state.days[date]?.question) {
+      return { ok: true };
+    }
+    const known = sitesIn((await neighbours()).answers).find((s) => s.id === by);
+    if (!known) {
+      throw new Refused(422, "This page does not know that website.");
+    }
+    const asker = checkedSite(await read(known.address, neighboursOf(building, state)).catch(() => null), known.address);
+    if (!hasReported(asker, DAYS)) {
+      throw new Refused(409, "That website has not reported bad water.");
+    }
+    const answered = recordOf(checkedSite(water(), known.address), DAYS);
+    if (!answered && takeQuestion(state, { by, at: clock() }, date)) {
+      await save();
+      later(tellSecretary(asker));
+    }
+    return { ok: true };
+  }
+
+  /** The question on every phone that was turned on here. A press on the notification counts like one on the page, so it
+   *  gets the key of the building's link. */
+  async function tellSecretary(asker) {
+    const gone = await ring(state.phone, asker, (who) => ({ page: "./#ask", tell: "./api/tap", said: { who, key: building.key } }), { contact: pages.front, fetch: push });
+    if (gone.length) {
+      state.phone.list = state.phone.list.filter((p) => !gone.includes(p.endpoint));
+      await save();
+    }
   }
 
   // ---- what the page and other sites read --------------------------------------------------
@@ -139,11 +214,13 @@ export async function openHouse({ building, folder, data, now = () => new Date()
     return { ...parsed, tools: [...parsed.tools, ...[...listed].map((name) => ({ name, toolbox: name }))] };
   };
   const days = () => lastDates(today()).map((date, i) => ({ day: i + 1, date })).slice(-SHOWN);
-  const home = (who) => ({ water: water(), notes: notesOf(building, state, today(), who).notes, valve: state.valve, days: days(), needsKey: Boolean(building.key) });
+  const home = (who) => ({ water: water(), notes: notesOf(building, state, today(), who).notes, valve: state.valve, days: days(), needsKey: Boolean(building.key), clock: clock(), phone: phoneFor(state, who) });
   const fill = (page, safe) => page.replace(/\{\{(name|nameHi|id)\}\}/g, (_, field) => safe(building[field] || building.name));
+  const inJson = (text) => JSON.stringify(text).slice(1, -1);
   const written = {
     "index.html": () => fill(pages.index, html),
-    "site.js": () => fill(pages.site, (text) => JSON.stringify(text).slice(1, -1)),
+    "site.js": () => fill(pages.site, inJson),
+    "app.webmanifest": () => fill(pages.phone, inJson),
     "town.js": () => `export const MODE = "live";\nexport const TOWN = ${json({ name: building.town, today: DAYS, lastDay: DAYS, days: days() })};\nexport const RELAY = null;\nexport const OWN = null;\nexport const FRONT = ${JSON.stringify(pages.front)};\nexport const WORKS = null;\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(partners().map((p) => p.id))};\n`,
     "water.json": () => json(water()),
     "notes.json": () => json(notesOf(building, state, today())),
@@ -158,12 +235,22 @@ export async function openHouse({ building, folder, data, now = () => new Date()
   };
 
   // ---- what the homes tell ------------------------------------------------------------------
-  let hour = { from: 0, count: 0 };
+  const hours = {};
+  /** Refuse a flood of `kind`, "answers" or "questions". */
+  function count(kind) {
+    const time = now().getTime();
+    const hour = hours[kind];
+    hours[kind] = !hour || time - hour.from > 3600000 ? { from: time, count: 1 } : { ...hour, count: hour.count + 1 };
+    if (hours[kind].count > MOST_AN_HOUR[kind]) {
+      throw new Refused(429, `Too many ${kind} in one hour. Try again later.`);
+    }
+  }
   const sameKey = (given) => {
     const [a, b] = [Buffer.from(String(given ?? "")), Buffer.from(building.key)];
     return a.length === b.length && timingSafeEqual(a, b);
   };
-  async function tell(what, request) {
+  /** What came with a POST. */
+  async function sent(request) {
     if (!/^application\/json\b/i.test(request.headers["content-type"] ?? "")) {
       throw new Refused(415, "Send JSON.");
     }
@@ -174,31 +261,34 @@ export async function openHouse({ building, folder, data, now = () => new Date()
         throw new Refused(413, "That is too long.");
       }
     }
-    let said;
     try {
-      said = JSON.parse(body);
+      return JSON.parse(body) ?? {};
     } catch {
       throw new Refused(400, "That is not JSON.");
     }
-    if (building.key && !sameKey(said?.key)) {
+  }
+  async function tell(what, said) {
+    if (building.key && !sameKey(said.key)) {
       throw new Refused(403, "Open the link that your building shared, then answer.");
     }
-    if (!/^[a-f0-9]{16,64}$/.test(said?.who ?? "")) {
+    if (!/^[a-f0-9]{16,64}$/.test(said.who ?? "")) {
       throw new Refused(400, "The answer does not say which browser it comes from.");
     }
-    const time = now().getTime();
-    hour = time - hour.from > 3600000 ? { from: time, count: 1 } : { ...hour, count: hour.count + 1 };
-    if (hour.count > MOST_AN_HOUR) {
-      throw new Refused(429, "Too many answers in one hour. Try again later.");
-    }
+    count("answers");
     const date = today();
+    const before = reported();
     if (what === "neighbour") {
       await changeNeighbour(said);
+    } else if (what === "phone") {
+      keepPhone(state, said);
     } else {
-      TELL[what](state, said, { who: said.who, date, clock: clockIn(building.zone, now()), homes: building.homes });
+      TELL[what](state, said, { who: said.who, date, clock: clock(), homes: building.homes });
     }
     tidy(state, date);
     await save();
+    if (!before && reported()) {
+      later(askOthers());
+    }
     return home(said.who);
   }
 
@@ -228,11 +318,15 @@ export async function openHouse({ building, folder, data, now = () => new Date()
     try {
       const wanted = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/+/, "") || "index.html";
       if (request.method === "POST") {
-        const what = wanted.match(/^api\/([a-z]+)$/)?.[1];
-        if (what !== "neighbour" && !Object.hasOwn(TELL, what ?? "")) {
+        const what = wanted.match(/^api\/([a-z]+)$/)?.[1] ?? "";
+        if (!["neighbour", "phone", "question"].includes(what) && !Object.hasOwn(TELL, what)) {
           throw new Refused(404, "Not found");
         }
-        answer(200, TYPES[".json"], json(await tell(what, request)));
+        const said = await sent(request);
+        if (what === "question") {
+          count("questions");
+        }
+        answer(200, TYPES[".json"], json(await (what === "question" ? hearQuestion(said) : tell(what, said))));
         return;
       }
       if (!["GET", "HEAD"].includes(request.method)) {
@@ -244,6 +338,9 @@ export async function openHouse({ building, folder, data, now = () => new Date()
       }
       if (wanted === "town.json") {
         const { answers, silent } = await neighbours();
+        if (reported() && now().getTime() - (state.askedAt ?? 0) > AGAIN_MS && toAsk(sitesIn(answers), DAYS).length) {
+          later(askOthers());
+        }
         answer(200, TYPES[".json"], json({ answers, silent }));
         return;
       }
@@ -276,5 +373,5 @@ export async function openHouse({ building, folder, data, now = () => new Date()
       answer(known ? error.status : 500, TYPES[".json"], json({ reason: known ? error.message : "Something went wrong here." }));
     }
   }
-  return { handle, saved: () => saving };
+  return { handle, saved: () => saving, quiet: () => running };
 }

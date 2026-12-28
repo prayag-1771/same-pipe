@@ -12,8 +12,10 @@ import { HOMES_FOR_ALARM } from "./pipe.js";
  *   counted  {dirty, homes, at}     the report is counted
  *   asked    {n, at}                every other website is read at once
  *   records  {n, clean, dirty}      the ones that had an answer from the last two days, as lists of ids
- *   people   {list, open}           the ones without: their secretaries get the question. [{id, at?, says?, looked?}]
+ *   people   {list, open, all}      the ones without: their secretaries get the question. [{id, at?, says?, looked?}].
+ *                                   `all` says that no website had an answer
  *   found    {from, to, sure}       the pipe that leaks. `from` is missing where no water department knows the pipes
+ *   letter   {}                     where no water department has a website: the letter to it is written
  *   closed   {at}                   its valves closed
  *   waits    {homes, by}            the water department's one click is awaited
  *   started  {at, by, here, wash}   the backup supply runs, and new water is here at `here`
@@ -49,7 +51,7 @@ export function stepsOf({ sites, me, day, place, trace, works = null, message = 
       return [{ kind: "tank", at: place.before, sure: place.sure }];
     }
     if (place.kind === "pipe") {
-      return [{ kind: works ? "points" : "found", to: place.before, sure: place.sure }];
+      return works ? [{ kind: "points", to: place.before, sure: place.sure }] : [{ kind: "found", to: place.before, sure: place.sure }, { kind: "letter" }];
     }
     if (open) {
       return [];
@@ -61,7 +63,7 @@ export function stepsOf({ sites, me, day, place, trace, works = null, message = 
     { kind: "counted", dirty: facts.dirty, homes: own.homes, at: asking.at },
     others.length && { kind: "asked", n: others.length, at: asking.at },
     asking.records.length && { kind: "records", n: asking.records.length, clean: said("clean"), dirty: said("dirty") },
-    people.length && { kind: "people", list: people, open },
+    people.length && { kind: "people", list: people, open, all: !asking.records.length },
     ...outcome(),
     wait && { kind: "waits", homes: today.starts, by: wait.by, open: true },
     water?.at && { kind: "started", at: today.approved, by: water.by, here: water.at, wash: water.wash },

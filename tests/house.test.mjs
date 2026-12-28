@@ -13,6 +13,7 @@ import { departmentLetter, reasonFor } from "../src/core/messages.js";
 import { follow, placeFor } from "../src/core/story.js";
 import { zip } from "../src/core/zip.js";
 import { openHouse, readNeighbour } from "../src/live/house.mjs";
+import { newKeys } from "../src/live/push.mjs";
 import { TELL, clockIn, dateIn, lastDates, nothingYet, tidy, waterOf } from "../src/live/store.mjs";
 import { rulesFrom } from "../src/site/network.mjs";
 
@@ -29,7 +30,7 @@ before(async () => {
   await writeFile(path.join(folder, "app.js"), "// the page's code");
   await writeFile(path.join(folder, "building.json"), JSON.stringify(FORM));
   const rules = rulesFrom((await readFile(path.join(KIT, "templates/network.hocon"), "utf8")).replaceAll("\r\n", "\n"));
-  await writeFile(path.join(folder, "live/pages.json"), JSON.stringify({ index: "<h1>{{name}}</h1>", site: 'const hello = "{{name}}";', front: "https://front.example/", rules }));
+  await writeFile(path.join(folder, "live/pages.json"), JSON.stringify({ index: "<h1>{{name}}</h1>", site: 'const hello = "{{name}}";', phone: '{ "name": "{{name}}" }', front: "https://front.example/", rules }));
 });
 after(() => rm(folder, { recursive: true, force: true }));
 
@@ -44,7 +45,7 @@ async function open(changes = {}, more = {}) {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const at = `http://127.0.0.1:${server.address().port}/`;
   const tell = (what, body, headers = {}) => fetch(`${at}api/${what}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ key: building.key, who: who(1), ...body }) });
-  return { at, building, clock, data, tell, read: async (file) => (await fetch(at + file)).json(), close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
+  return { at, building, clock, data, tell, quiet: () => house.quiet(), read: async (file) => (await fetch(at + file)).json(), close: () => new Promise((done) => { server.close(done); server.closeAllConnections(); }) };
 }
 
 test("two homes answer from two browsers, and both count in the public file", async () => {
@@ -144,6 +145,71 @@ test("two real buildings find each other, and the assistant gets the neighbour a
   assert.deepEqual(network.tools.flatMap((t) => t.toolbox?.slice("website_".length) ?? []).sort(), [...actions.agentTools].sort());
   assert.match(await (await fetch(`${rose.at}town.js`)).text(), /NEIGHBOURS = \["lilycourt"\]/);
   await Promise.all([lily.close(), rose.close()]);
+});
+
+/** Two buildings on one pipe that know each other: Lily Court gets its water ten minutes before Rose Villa. */
+async function pair(more = {}) {
+  const rose = await open({}, { local: true, ...more });
+  const lily = await open({ name: "Lily Court", nameHi: "लिली कोर्ट", x: 0, y: -100, arrives: "06:05", neighbours: [rose.at] }, { local: true, ...more });
+  assert.equal((await rose.tell("neighbour", { address: lily.at })).status, 200);
+  const today = async (house) => (await house.read("water.json")).days.at(-1);
+  return { rose, lily, today, close: () => Promise.all([rose.close(), lily.close()]) };
+}
+
+test("one bad report: the page asks the neighbour by itself, its secretary's phone rings, and one press answers", async () => {
+  const rung = [];
+  const { rose, lily, today, close } = await pair({ push: async (url, options) => { rung.push({ url, stamp: options.headers.authorization, letter: options.body }); return new Response("", { status: 201 }); } });
+  const phone = newKeys();
+  const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: phone.publicKey, auth: Buffer.alloc(16, 7).toString("base64url") } };
+  assert.equal((await lily.tell("phone", { key: "wrong", subscription })).status, 403, "only somebody of the building turns a phone on");
+  assert.equal((await lily.tell("phone", { subscription: { ...subscription, endpoint: "https://evil.example/" } })).status, 422);
+  assert.equal((await (await lily.tell("phone", { subscription, language: "hi" })).json()).phone.on, true);
+
+  await rose.tell("tap", { water: "dirty", colour: "brown" });
+  await rose.quiet();
+  await lily.quiet();
+  assert.deepEqual((await today(lily)).question, { by: "rosevilla", at: "06:20" });
+  assert.deepEqual([rung.length, rung[0].url], [1, subscription.endpoint]);
+  assert.match(rung[0].stamp, /^vapid t=/);
+  assert.ok(!Buffer.from(rung[0].letter).toString("latin1").includes(lily.building.key), "the letter is locked");
+
+  await rose.tell("tap", { who: who(2), water: "dirty" });
+  await rose.quiet();
+  assert.equal(rung.length, 1, "one question a day, however many homes report");
+
+  await lily.tell("tap", { who: who(9), water: "clean", gate: true });
+  rose.clock.now = new Date(rose.clock.now.getTime() + 10000);
+  const { days } = Object.values((await rose.read("town.json")).answers)[0];
+  assert.deepEqual([days.at(-1).pipeTap, days.at(-1).looked], ["clean", "06:20"], "the answer is back within seconds");
+  const served = JSON.stringify([await lily.read("home.json"), await lily.read("water.json"), await lily.read("town.json")]);
+  assert.ok(!served.includes("privateKey") && !served.includes("googleapis"), "nobody learns whose phone rings");
+  await close();
+});
+
+test("a building that has an answer from the last two days is not asked", async () => {
+  const { rose, lily, today, close } = await pair();
+  await lily.tell("tap", { water: "clean" });
+  for (const house of [rose, lily]) {
+    house.clock.now = new Date("2026-12-29T01:00:00Z");
+  }
+  await rose.tell("tap", { water: "dirty" });
+  await rose.quiet();
+  assert.equal((await today(lily)).question, undefined);
+  await close();
+});
+
+test("a question counts only from a website that this page knows and that has bad water itself", async () => {
+  const { rose, lily, today, close } = await pair();
+  const ask = (by, type = "application/json") => fetch(`${lily.at}api/question`, { method: "POST", headers: { "content-type": type }, body: JSON.stringify({ by }) });
+  assert.equal((await ask("rosevilla", "text/plain")).status, 415);
+  assert.equal((await ask("somebody")).status, 422);
+  assert.equal((await ask("rosevilla")).status, 409, "no home there has said that the water is bad");
+  assert.equal((await today(lily)).question, undefined);
+  const flood = await Promise.all(Array.from({ length: 70 }, () => ask("somebody").then((r) => r.status)));
+  assert.ok(flood.includes(429));
+  assert.equal((await lily.tell("tap", { water: "clean" })).status, 200, "a flood of questions does not stop the homes");
+  await close();
+  await rose.quiet();
 });
 
 test("a neighbour is added only after its page has answered, and never from inside the network", async () => {

@@ -178,11 +178,10 @@ async function publishNetwork(out, network, source, about) {
 }
 
 /** What a phone needs to show the question of another building: the worker behind the notifications, and a name and an
- *  icon for the home screen, without which an iPhone shows none. Without `start_url` it opens the page it was added from. */
-const phoneFiles = (out, name) => Promise.all([
-  cp(path.join(ROOT, "src/site/sw.js"), path.join(out, "sw.js")), cp(path.join(ROOT, "src/site/icon.png"), path.join(out, "icon.png")),
-  writeFile(path.join(out, "app.webmanifest"), `${JSON.stringify({ name, short_name: name, display: "standalone", background_color: "#e4ebe4", theme_color: "#ffffff", icons: [{ src: "icon.png", sizes: "256x256", type: "image/png" }] }, null, 2)}\n`),
-]);
+ *  icon for the home screen, without which an iPhone shows none. */
+const phoneFiles = (out) => Promise.all(["sw.js", "icon.png"].map((file) => cp(path.join(ROOT, "src/site", file), path.join(out, file))));
+/** Without `start_url` the home screen opens the page it was added from. */
+const phoneManifest = (name) => `${JSON.stringify({ name, short_name: name, display: "standalone", background_color: "#e4ebe4", theme_color: "#ffffff", icons: [{ src: "icon.png", sizes: "256x256", type: "image/png" }] }, null, 2)}\n`;
 
 /** The site's small server for try-outs, as one file for Vercel, with everything it needs to know in it. */
 async function buildRound(id, out) {
@@ -205,7 +204,7 @@ async function buildSite(building) {
   await cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true });
   await cp(appCode, out, { recursive: true });
   await cp(path.join(ROOT, "src/site/site-actions.js"), path.join(out, "site-actions.js"));
-  await Promise.all([fonts(out), phoneFiles(out, building.name)]);
+  await Promise.all([fonts(out), phoneFiles(out), writeFile(path.join(out, "app.webmanifest"), phoneManifest(building.name))]);
   await cp(path.join(ROOT, "src/site/bridge-actions.js"), path.join(out, "bridge/bridge-actions.js"));
   if (building.id === RECORDED) {
     await cp(path.join(ROOT, "src/site/run.json"), path.join(out, "run.json"));
@@ -288,7 +287,7 @@ async function buildParcel() {
     cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true }), copy("src/core", "core"), cp(appCode, out, { recursive: true }), fonts(out),
     copy("src/site/site-actions.js", "site-actions.js"), copy("src/site/bridge-actions.js", "bridge/bridge-actions.js"), copy("src/site/network.mjs", "site/network.mjs"),
     cp(path.join(KIT, "templates/bridge/action-bridge.html"), path.join(out, "bridge/action-bridge.html")),
-    phoneFiles(out, "{{name}}"), copy("src/live/house.mjs", "live/house.mjs"), copy("src/live/store.mjs", "live/store.mjs"), copy("src/live/server.mjs", "server.mjs"), copy("src/live/README.txt", "README.txt"), copy("LICENSE", "LICENSE"),
+    phoneFiles(out), ...["house", "store", "asking", "push"].map((part) => copy(`src/live/${part}.mjs`, `live/${part}.mjs`)), copy("src/live/server.mjs", "server.mjs"), copy("src/live/README.txt", "README.txt"), copy("LICENSE", "LICENSE"),
   ]);
   const building = { id: "{{id}}", name: "{{name}}" };
   const page = await buildingPage({
@@ -296,7 +295,7 @@ async function buildParcel() {
     front: `<a href="${address("front")}" data-t="allEight">About Same Pipe</a>`,
   });
   await Promise.all([
-    writeFile(path.join(out, "live/pages.json"), JSON.stringify({ index: page.replace(/ {2}<meta property="og:url".*\n/, ""), site: await buildingMount(building, true), front: address("front"), rules: kitRules })),
+    writeFile(path.join(out, "live/pages.json"), JSON.stringify({ index: page.replace(/ {2}<meta property="og:url".*\n/, ""), site: await buildingMount(building, true), phone: phoneManifest(building.name), front: address("front"), rules: kitRules })),
     writeFile(path.join(out, "styles.css"), await buildingStyles()), writeFile(path.join(out, "favicon.svg"), ICON),
     writeFile(path.join(out, "package.json"), `${JSON.stringify({ name: "our-water-page", private: true, type: "module", engines: { node: ">=22" }, scripts: { start: "node server.mjs" } }, null, 2)}\n`),
   ]);
