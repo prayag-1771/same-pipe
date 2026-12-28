@@ -13,8 +13,10 @@ const sum = (list, of) => list.reduce((n, x) => n + of(x), 0);
 /** The city's areas as the search box names them. */
 const AREAS = { shanti: "Tank Road", tekdi: "Tekdi hill", old: "Old Bazar", east: "East side", ghat: "Ghat Road" };
 
+/** A share in percent. One that is almost none or almost all keeps a decimal, so 239 of 240 does not read as "every time". */
+const shown = (share) => { const n = share * 100, near = Math.round(n); return share > 0 && share < 1 && (near === 0 || near === 100) ? n.toFixed(1) : near; };
 /** A share with its bar. `name` stands beside it on phones, where the table has no heading. */
-const bar = (share, name, bad = false) => `<td class="reading${bad ? " bad" : ""}" data-name="${name}" style="--n: ${(share * 100).toFixed(1)}">${Math.round(share * 100)}%</td>`;
+const bar = (share, name, bad = false) => `<td class="reading${bad ? " bad" : ""}" data-name="${name}" style="--n: ${(share * 100).toFixed(1)}">${shown(share)}%</td>`;
 /** What tests/sim_city.mjs measured, line by line. */
 const testTable = ({ cases, lines }) => `<table class="compare many"><caption>How often every leak is found and repaired. ${whole(cases)} simulated cases in each line, half of the leaks drawn by risk and half anywhere.</caption>
   <thead><tr><td></td><th scope="col">Only asking the homes, 3 mornings</th><th scope="col">Closing the valve and asking again</th><th scope="col">A wrong pipe closed on the way</th><th scope="col">Mornings</th></tr></thead>
