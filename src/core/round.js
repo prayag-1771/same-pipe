@@ -37,5 +37,7 @@ export function roundClock(code, now) {
   return `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
 
-/** One website's address in a try-out: `base` is where the site stands, ending in "/". */
+/** Where one website's files are in a try-out: `base` is where the site stands, ending in "/". */
 export const inRound = (base, code) => `${base}live/${code}/`;
+/** Its page, for people. */
+export const pageInRound = (base, code) => `${base}?live=${code}`;

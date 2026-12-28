@@ -5,7 +5,7 @@
 // The web's own Request and Response go in and out, so the same code runs on Vercel and on this computer.
 import { recordOf } from "../core/ask.js";
 import { checkedSite } from "../core/neighbours.js";
-import { ROUND_DAY, ROUND_HOURS, inRound, roundClock, roundIsOn } from "../core/round.js";
+import { ROUND_DAY, ROUND_HOURS, inRound, pageInRound, roundClock, roundIsOn } from "../core/round.js";
 import { dirtyBelow } from "../core/trial.js";
 import { areaOf, backupPipes, worksDays } from "../core/works.js";
 import { PHONE, hasReported, toAsk } from "./asking.mjs";
@@ -112,6 +112,13 @@ function server({ store, later, now, fresh, read, tell }) {
   };
 }
 
+/** What one browser told today. */
+function mineOf(day, who) {
+  const by = (what) => (who && day?.[what]?.who === who ? day[what] : null);
+  const { at, ...tap } = (who && day?.taps[who]) || {};
+  return { ...(at && { tap }), ...(by("came") && { came: by("came").at }), ...(by("strip") && { strip: by("strip").level }), ...(by("street") && { street: by("street").water }) };
+}
+
 /** How one website's server reaches the others in a try-out. `sites` is {id: address}, the department's included. */
 function road({ id, sites, works, fetch }) {
   const at = (other, code) => inRound(sites[other], code);
@@ -143,12 +150,13 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
     const told = factsOf(state.days[ROUND_DAY]);
     const today = { ...start, ...told, dirty: start.dirty + told.dirty, clean: start.clean + told.clean, ill: told.ill === "none" ? start.ill : told.ill };
     return {
-      ...water, neighbours: water.neighbours.map((address) => new URL(`live/${code}/water.json`, address).href),
+      ...water, page: pageInRound(sites[id], code), neighbours: water.neighbours.map((address) => new URL(`live/${code}/water.json`, address).href),
       days: water.days.map((d) => (d.day === ROUND_DAY ? today : d)),
     };
   };
+  /** Everything its own page shows. `mine` is what this browser told, so it is not kept there. */
   const home = (state, { code, clock }, who) => ({
-    water: publish(state, code), valve: state.valve, clock, needsKey: false,
+    water: publish(state, code), address: `${at(id, code)}water.json`, valve: state.valve, clock, needsKey: false, mine: mineOf(state.days[ROUND_DAY], who),
     notes: [...notes, ...(state.days[ROUND_DAY]?.notes ?? []).map(({ id: note, kind, text, who: by }) => ({ day: ROUND_DAY, kind, text, id: note, mine: Boolean(who) && by === who }))],
     days: water.days.map(({ day }) => ({ day })), phone: { key: state.phone?.keys.publicKey ?? null, on: (state.phone?.list ?? []).some((p) => p.who === who) },
   });
@@ -184,7 +192,7 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
 
   /** The question on every phone that was turned on for this building. */
   async function ring({ keys, list }, asker, { code, change }) {
-    const page = `${sites[id]}?live=${code}#ask`;
+    const page = `${pageInRound(sites[id], code)}#ask`;
     const sent = await Promise.all(list.map(async (phone) => {
       const words = PHONE[phone.language === "hi" ? "hi" : "en"](phone.language === "hi" && asker.nameHi ? asker.nameHi : asker.name);
       return [phone.endpoint, await notify(phone, { ...words, page, tell: `${at(id, code)}api/tap`, who: phone.who }, keys, { contact: sites[id], fetch })];
@@ -297,9 +305,9 @@ export function openDepartment({ place, city, sites, store, later = (work) => wo
       return state;
     });
   }
-  const publish = ({ days, backup }) => ({
+  const publish = ({ days, backup }, { code }) => ({
     version: 1, note: "Invented department of an invented town. Its valves, pipes and crews are simulated.",
-    id: place.id, name: place.name, nameHi: place.nameHi, page: "./", backup, days,
+    id: place.id, name: place.name, nameHi: place.nameHi, page: pageInRound(sites[place.id], code), backup, days,
   });
   /** What it knew last, or a new look when that is old and a pipe is still searched for. */
   const latest = async (round) => {
@@ -311,7 +319,7 @@ export function openDepartment({ place, city, sites, store, later = (work) => wo
     store, later, now, fresh,
     async read(file, round) {
       if (file === "works.json") {
-        return publish(await latest(round));
+        return publish(await latest(round), round);
       }
       if (file === "town.json") {
         const [state, { files, silent }] = await Promise.all([latest(round), readOthers(round.code)]);
