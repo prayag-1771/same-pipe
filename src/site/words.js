@@ -71,7 +71,7 @@ export const WORDS = {
     asks: (a, b) => `${a}'s assistant asks ${b}'s`, answered: (b) => `${b}'s assistant answered`, failedToAsk: (b) => `${b}'s assistant did not answer`, ask1: "Where does the contamination enter?", ask2: "What do the neighbours say happened there?", ask3: "Write the letter to the department",
 
     runPlay: "Play a recorded run", runStop: "Stop", runAgain: "Play it again", runWhy: "No AI key? See how four agents on three websites answered “Where does the contamination enter?”", runElsewhere: "No AI key? Play a recorded run on Gulmohar Residency's page",
-    runNote: (date, model, computer) => `Recorded on ${date} with ${model}, on ${computer}. It plays three times as fast. The times, requests and answers are as recorded.`, runDone: "The recorded answer",
+    runNote: (date, model, computer) => `Recorded on ${date} with ${model}, in ${computer}. It plays three times as fast. The times, requests and answers are as recorded.`, runDone: "The recorded answer",
     runAsked: () => "A resident asks:", runPassed: () => "The desk passes the question to the pipe tracer.",
     runHeld: () => "The page's code holds its numbers back. Two pipes still fit, so it names the neighbours to ask first.",
     runAllowed: ({ building }) => `The resident is asked before ${building} is contacted, and allows it.`, runRequested: ({ building }) => `${building}'s agent is asked:`,

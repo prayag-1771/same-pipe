@@ -34,6 +34,7 @@ export class Playback {
     this.run ??= await fetch(RUN).then((answer) => answer.json());
     this.lines = linesOf(this.run);
     this.shown = 0;
+    this.out = 0;
     this.page.startRun(Object.values(this.run.handed)[0].day);
     this.timers = this.lines.map((line, i) => setTimeout(() => {
       this.shown = i + 1;
@@ -49,12 +50,14 @@ export class Playback {
   /** The recorded calls and hand-overs go through the page's own methods, like live ones. */
   follow({ key, building }) {
     if (key === "runRequested") {
+      this.out += 1;
       this.page.showAsking();
       this.page.stage?.ask(building);
     } else if (key === "runHanded") {
       this.page.hear({ [nearKey(building)]: this.run.handed[building].notes });
     } else if (key === "runReplied") {
-      this.page.showAsking(false);
+      this.out -= 1; // Two neighbours can be asked at the same time.
+      this.page.showAsking(this.out > 0);
     }
   }
 

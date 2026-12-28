@@ -1,5 +1,5 @@
 // Turns the kit's own record of one chat into the short record the pages show.
-// Usage: node scripts/record.mjs <trace.json> "<model, as people know it>" "<computer>"
+// Usage: node scripts/record.mjs <trace.json> "<model, as people know it>" "<where, after "in": a browser on a laptop>"
 // To get trace.json: chat on Gulmohar Residency's page, then save this from the browser's console:
 //   JSON.stringify({ ...__nsweb.trace.export(), told: (await import("./app.js")).App.page.told })
 // Nothing is added or reworded: times, requests and answers are copied from the kit's events.
