@@ -1,12 +1,9 @@
-// Five days in the eight buildings that have a website: one live town to look a building up in, the case played
-// in it step by step, and a blind test in which the visitor breaks a pipe and the same calculation has to find it.
-// Everything drawn comes from the same code the buildings' own pages use.
-import { circle, minutes } from "../core/story.js";
-import { dirtyBelow, trial, trials } from "../core/trial.js";
-import { minutesLeft, valvePlan } from "../core/valve.js";
-import { FEEDS, TOWN } from "../town/town.mjs";
+// Five days in the eight buildings that have a website: one live town to look a building up in, and the case
+// played in it step by step. Everything drawn comes from the same code the buildings' own pages use.
+import { circle } from "../core/story.js";
+import { TOWN } from "../town/town.mjs";
 import { adviceCounts, cardOf } from "./card.js";
-import { ME, dayStory, nameOf, sites, told } from "./motipura.js";
+import { ME, dayStory, nameOf, sites, told, works, worksOn } from "./motipura.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
@@ -16,13 +13,11 @@ const $ = (id) => document.getElementById(id);
 const STEP_SECONDS = 13;
 /** Seconds between two rounds of questions, while that step is shown. */
 const ASK_AGAIN = 6;
-/** Seconds the morning's water takes through the town while the valves are watched. */
-const MORNING_SECONDS = 10;
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const town = $("town");
-const panels = [...document.querySelectorAll(".panel:not(#test)")];
+const panels = [...document.querySelectorAll(".panel")];
 const [card] = panels;
 const days = [...document.querySelectorAll("[data-pick-day]")];
 let stage = null;
@@ -32,50 +27,16 @@ let playing = null;
 /** The building looked up, and the day. A step of the case brings its own day. */
 let place = ME;
 let day = TOWN.today;
-/** The blind test: whether it is open, how often a pipe was broken, and what came of it last. */
-const test = { open: false, tries: 0, last: null, shut: false };
-/** The morning after the warning: whether the valves were closed, and how often it was run. */
-const morning = { shut: true, runs: 0 };
 
-/** The town on the morning after a warning. Its windows show the water that comes out of each
- *  building's tank, not answers: nobody has said anything yet. */
-function nextMorning(story, town, shut, more) {
-  const { list } = valvePlan({ town, ...story });
-  const facts = Object.fromEntries(town.map(({ id, homes }) => [id, more.dirty(id) && !shut.includes(id) ? { dirty: homes, clean: 0 } : { dirty: 0, clean: homes }]));
-  return { list, view: modelView({ ...story, town, facts, me: null, name: TOWN.name, nameOf, usual: null, shut, words: { ...WORDS.en, here: "", leakMark: () => WORDS.en.leakMark(0) }, day: more.day }) };
-}
-
-/** Which buildings the dirty water reaches in the case, and which of them closed their valves. */
-function caseMorning() {
-  const story = dayStory(TOWN.today, told);
-  const on = valvePlan({ town: told, ...story }).list.map((s) => s.id);
-  return nextMorning(story, told, morning.shut ? on : [], { dirty: (id) => on.includes(id), day: 10 + morning.runs });
-}
-
-/** The same after a blind test: only the buildings that were told close their valves. */
-function testMorning() {
-  const { broken, ...story } = test.last;
-  const below = dirtyBelow(FEEDS, broken);
-  const shut = valvePlan({ town: sites, ...story }).list.map((s) => s.id);
-  return { ...nextMorning(story, sites, shut, { dirty: (id) => below.includes(id), day: 1000 + test.tries }), kept: below.filter((id) => shut.includes(id)).length, below: below.length };
-}
-
-/** The town as the page shows it: the building looked up is marked, or the one that asks in the case. */
+/** The town as the page shows it: the building looked up is marked, or the one that asks in the case. The case's
+ *  first steps are what the buildings find out by themselves, before the department closes a pipe. */
 function view() {
-  if (test.open && test.last && test.shut) {
-    return testMorning().view;
-  }
-  if ("morning" in shown.dataset && !test.open) {
-    return caseMorning().view;
-  }
-  if (test.open && test.last) {
-    const { broken, ...result } = test.last;
-    return modelView({ ...result, town: sites, day: 100 + test.tries, me: broken, name: TOWN.name, nameOf, words: { ...WORDS.en, here: "you broke its pipe", leakMark: () => WORDS.en.leakMark(0) }, usual: null });
-  }
   const story = shown !== card;
+  const department = !story || "works" in shown.dataset;
   return modelView({
-    ...dayStory(day, told), town: told, day, me: story ? ME : place, name: TOWN.name, nameOf,
+    ...dayStory(day, told), town: told, day, me: !story ? place : department ? null : ME, name: TOWN.name, nameOf,
     words: { ...WORDS.en, here: story ? "asking" : "" }, usual: "circle" in shown.dataset ? circle(sites, day) : null,
+    works: department ? worksOn(day) : null, links: works.backup,
   });
 }
 
@@ -99,36 +60,6 @@ function showTown() {
   if (shown.dataset.ask) {
     askAll();
   }
-  if (("morning" in shown.dataset && !test.open) || (test.open && test.shut)) {
-    stage.run(MORNING_SECONDS, true);
-  }
-}
-
-/** The clock of the town. While a morning runs, each building counts down to its water. */
-function tick(time) {
-  $("clock").textContent = time;
-  if (!("morning" in shown.dataset)) {
-    return;
-  }
-  const now = minutes(time);
-  const rows = [...document.querySelectorAll("#tanks [data-tank]")];
-  const reached = rows.filter((row) => {
-    const left = minutesLeft(Number(row.dataset.minute), now);
-    row.dataset.state = left ? "" : morning.shut ? "clean" : "dirty";
-    row.lastElementChild.textContent = left ? `in ${left} min` : morning.shut ? "Stopped at the valve" : "In the tank";
-    return !left;
-  });
-  const homes = reached.reduce((sum, row) => sum + Number(row.dataset.homes), 0);
-  $("tanks-say").dataset.level = morning.shut ? "none" : homes ? "strong" : "careful";
-  $("tanks-say").textContent = morning.shut ? `${reached.length} of ${rows.length} tanks reached, all still clean` : `Dirty water in the tanks of ${homes} homes`;
-}
-
-/** Run the morning after the warning, with the valves closed or left open. */
-function runMorning(shut = morning.shut) {
-  morning.shut = shut;
-  morning.runs += 1;
-  document.querySelectorAll("[data-valves]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.valves === "shut") === shut)));
-  showTown();
 }
 
 /** What the building looked up says on this day, and how many buildings get each advice. */
@@ -140,105 +71,20 @@ function writeCard() {
   $("card-day").textContent = day;
   $("card-says").textContent = c.says;
   $("card-says").dataset.level = c.level;
-  for (const part of ["why", "advice", "answers", "arrives", "enters", "sure"]) {
+  for (const part of ["why", "advice", "answers", "arrives", "enters", "sure", "department"]) {
     $(`card-${part}`).textContent = c[part];
   }
   $("card-sure-row").hidden = !c.sure;
+  $("card-department-row").hidden = !c.department;
   $("go-tap").href = `${href}#tap`;
   $("go-warn").href = `${href}#warn`;
   $("go-warn").hidden = c.level === "none";
   $("go-letter").href = `${href}#letter`;
-  writeCounts(adviceCounts(day));
+  Object.entries(adviceCounts(day)).forEach(([level, n]) => { $(`n-${level}`).textContent = n; });
   days.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pickDay) === day)));
 }
 
-function writeCounts(counts) {
-  Object.entries(counts).forEach(([level, n]) => { $(`n-${level}`).textContent = n; });
-}
-
-// ---- the blind test --------------------------------------------------------------------------------
-
-const answers = () => Number(document.querySelector("[name=answers]:checked").value);
-const rows = (list) => list.map(([name, value]) => {
-  const row = document.createElement("div");
-  row.append(Object.assign(document.createElement("dt"), { textContent: name }), Object.assign(document.createElement("dd"), { textContent: value }));
-  return row;
-});
-
-function openTest() {
-  stop();
-  showStep(card.id);
-  Object.assign(test, { open: true, last: null, shut: false });
-  town.classList.add("testing");
-  days.forEach((b) => b.setAttribute("aria-pressed", "false"));
-  card.classList.remove("on");
-  $("test").classList.add("on");
-  $("test-result").hidden = true;
-  $("break").textContent = "Break this pipe";
-}
-
-function closeTest() {
-  Object.assign(test, { open: false, shut: false });
-  town.classList.remove("testing");
-  $("test").classList.remove("on");
-}
-
-/** Break the pipe just before `broken`, let homes answer, and show what the websites make of it. */
-function breakPipe(broken = $("broken").value) {
-  $("broken").value = broken;
-  test.tries += 1;
-  test.shut = false;
-  test.last = { broken, ...trial(sites, FEEDS, broken, { answers: answers(), seed: Math.floor(Math.random() * 1e6) }) };
-  const { place, found, bad, fine, ours, buildings } = test.last;
-  const levels = Object.values(buildings).map((b) => b.message);
-  writeCounts(Object.fromEntries(["strong", "careful", "none"].map((level) => [level, levels.filter((l) => l === level).length])));
-  const said = { pipe: `Just before ${nameOf(place.before)}`, tank: `Roof tank of ${nameOf(place.before)}` }[place.kind] ?? "Too few dirty taps to say";
-  $("test-says").textContent = found && place.kind === "pipe" ? "The websites found it" : place.kind === "none" ? "Not enough answers yet" : "Not found this time";
-  $("test-says").dataset.level = found ? "none" : "careful";
-  $("test-facts").replaceChildren(...rows([
-    ["You broke", `Just before ${nameOf(broken)}`], ["The websites say", place.sure ? `${said}, ${Math.min(99, Math.round(place.sure * 100))}% sure` : said],
-    ["Dirty water, told not to drink", `${ours.told} of ${bad} ${bad === 1 ? "building" : "buildings"}`], ...(fine ? [["Clean water, told so wrongly", `${ours.forNothing} of ${fine} ${fine === 1 ? "building" : "buildings"}`]] : []),
-  ]));
-  $("test-result").hidden = false;
-  $("test-valves").hidden = !valvePlan({ town: sites, ...test.last }).list.length;
-  $("hundred-table").hidden = true;
-  $("break").textContent = "Again, with other homes";
-  showTown();
-}
-
-/** The morning after the blind test: the buildings that were told have closed their valves. */
-function closeValves() {
-  test.shut = true;
-  const { kept, below } = testMorning();
-  [...$("test-facts").querySelectorAll("[data-kept]")].forEach((row) => row.remove());
-  const [row] = rows([["Tanks that stay clean", `${kept} of ${below}`]]);
-  row.dataset.kept = "";
-  $("test-facts").append(row);
-  showTown();
-}
-
-/** The same break a hundred times, each time with other homes, next to a plain 250 metre circle. */
-function hundredTimes() {
-  const sum = trials(sites, FEEDS, $("broken").value, { answers: answers(), seed: Math.floor(Math.random() * 1e6) });
-  const percent = (x) => `${Math.round(x * 100)}%`;
-  const line = (cells, kind = "td") => {
-    const row = document.createElement("tr");
-    row.append(...cells.map((text, i) => Object.assign(document.createElement(i ? kind : text ? "th" : "td"), { textContent: text, ...(i || !text ? {} : { scope: "row" }) })));
-    return row;
-  };
-  const table = $("hundred-table");
-  table.replaceChildren();
-  table.createTHead().append(line(["", "Same Pipe", "250 m circle"], "th"));
-  table.createTBody().append(
-    line(["Found the place", `${sum.found} of 100`, "does not say"]), line(["Dirty water, told not to drink", percent(sum.ours.told), percent(sum.circle.told)]),
-    line(["Clean water, told so wrongly", percent(sum.ours.forNothing), percent(sum.circle.forNothing)]),
-  );
-  table.hidden = false;
-  table.scrollIntoView({ block: "nearest", behavior: CALM ? "auto" : "smooth" });
-}
-
 function showStep(id) {
-  closeTest();
   shown = panels.find((p) => p.id === id) ?? card;
   const at = panels.indexOf(shown);
   if (at) {
@@ -300,24 +146,12 @@ async function start() {
   $("story-next").addEventListener("click", turn(1));
   $("story-close").addEventListener("click", () => lookUp({}));
   $("play").addEventListener("click", () => (playing ? stop() : play()));
-  document.querySelectorAll("[data-open-test]").forEach((b) => b.addEventListener("click", () => {
-    openTest();
-    $("test").scrollIntoView({ block: "nearest", behavior: CALM ? "auto" : "smooth" });
-  }));
-  $("test-close").addEventListener("click", () => lookUp({}));
-  $("break").addEventListener("click", () => breakPipe());
-  $("broken").addEventListener("change", () => test.last && breakPipe());
-  document.querySelectorAll("[name=answers]").forEach((r) => r.addEventListener("change", () => test.last && breakPipe()));
-  $("hundred").addEventListener("click", hundredTimes);
-  $("test-valves").addEventListener("click", closeValves);
-  document.querySelectorAll("[data-valves]").forEach((b) => b.addEventListener("click", () => { stop(); runMorning(b.dataset.valves === "shut"); }));
-  $("morning-again").addEventListener("click", () => { stop(); runMorning(); });
   // A link to one step of the case opens that step.
   addEventListener("hashchange", () => panels.some((p) => `#${p.id}` === location.hash) && showStep(location.hash.slice(1)));
   await Promise.all(["600 13px Inter"].map((font) => document.fonts.load(font)));
   await openTown($("stage"), {
-    still: CALM, onClock: tick,
-    onPick: (id) => { if (id) { test.open ? breakPipe(id) : lookUp({ place: id }); } },
+    still: CALM, onClock: (time) => { $("clock").textContent = time; },
+    onPick: (id) => id && lookUp({ place: id }),
     use: (opened) => { stage = opened; showTown(); },
   });
 }

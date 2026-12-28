@@ -1,9 +1,11 @@
 // The case as the front page's assistant reads it: the same calculation as the buildings' pages,
-// over the whole replayed town, with what the two neighbours' agents told counted in.
+// over the whole replayed town, with what the two neighbours' agents told counted in and what the
+// water department did that day.
 import { TOWN } from "../town/town.mjs";
 import { valvePlan } from "../core/valve.js";
 import { traceFacts } from "../core/facts.js";
-import { ME, dayStory, nameOf, sites, told } from "./motipura.js";
+import { ME, dayStory, nameOf, sites, told, waterOn, worksOn } from "./motipura.js";
+import { closedWords } from "./news.js";
 
 const ADVICE = { strong: "do not drink", careful: "boil first", none: "no warning" };
 const CASE = { open: "open", reopened: "open again, because taps still run dirty", closed: "closed by the residents" };
@@ -11,14 +13,16 @@ const CASE = { open: "open", reopened: "open again, because taps still run dirty
 export function caseFacts(day = TOWN.today) {
   const alone = dayStory(day, sites);
   const { place, facts, buildings } = dayStory(day, told);
-  const asked = place.roads.length > 1 ? told.filter((s) => s.asked).map((s) => s.id) : [];
+  // Only a building beside one of the pipes that were possible can say what happened there.
+  const beside = alone.place.roads.map((road) => road.from);
+  const asked = beside.length > 1 ? told.filter((s) => s.asked && beside.includes(s.id)).map((s) => s.id) : [];
   const claim = sites.find((s) => s.id === ME).days.find((d) => d.day === day)?.repairClaim;
+  const water = ({ at, by }) => (at ? `water arrives ${at}${by ? ` by way of ${nameOf(by)}` : ""}` : "no water before the repair");
   return {
-    ...traceFacts({ day, town: told, facts, buildings, place, alone: alone.place, nameOf, silent: [], asked, valves: valvePlan({ town: told, place, buildings }).list }),
-    askedBy: nameOf(ME),
-    theCaseIs: CASE[buildings[ME].case] ?? "not opened yet",
+    ...traceFacts({ day, town: told, facts, buildings, place, alone: alone.place, nameOf, silent: [], asked, valves: valvePlan({ town: told, place, buildings }).list, department: closedWords(worksOn(day), nameOf) }),
+    cases: Object.entries(CASE).map(([state, words]) => [told.filter((s) => buildings[s.id].case === state).map((s) => s.name), words]).filter(([names]) => names.length).map(([names, words]) => `${names.join(", ")}: ${words}`),
     waterDepartmentSays: claim || "nothing yet",
-    eachBuilding: told.map((s) => `${s.name}: water arrives ${s.arrives}, ${facts[s.id].dirty} homes dirty, ${facts[s.id].clean} clean, ${ADVICE[buildings[s.id].message]}`),
+    eachBuilding: told.map((s) => `${s.name}: ${water(waterOn(s.id, day))}, ${facts[s.id].dirty} homes dirty, ${facts[s.id].clean} clean, ${ADVICE[buildings[s.id].message]}`),
   };
 }
 

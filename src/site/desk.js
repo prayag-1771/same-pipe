@@ -39,6 +39,16 @@ const waysTried = (desk, { best, tried }) => [
   ...(best ? [[best.open.map(desk.pipe).join(" and "), verdict(desk.all, best), true]] : []),
   ...tried.filter((w) => !w.ok && w.open.join() !== best?.open.join()).slice(0, 5).map((w) => [w.open.map(desk.pipe).join(" and "), verdict(desk.all, w), false]),
 ];
+/** A closed pipe as a line, in per cent of its length: the part that is left to search or was dug up, the tests in it,
+ *  and a label over the spot that counts now. `test` is what a job with a test has. */
+export function pipeLine({ metres, start, end, tests, from, to, next, done }) {
+  const share = (at) => Number(((at / metres) * 100).toFixed(2));
+  return {
+    from: share(from), long: share(to - from), tests: tests.map((t) => ({ at: share(t.at), look: t.dirty ? "dirty" : "clean" })),
+    here: Math.max(12, Math.min(88, share(next ?? (from + to) / 2))), text: next === null ? `${done ? "Dug up" : "Dig"}: ${whole(to - from)} m` : `Test at ${whole(next)} m`,
+    start, end: `${end}, ${whole(metres)} m`,
+  };
+}
 const testLines = (tests) => tests.map((t, k) => [`Test ${k + 1}, at ${whole(t.at)} m`, t.dirty ? "dirty, so before it" : "clean, so after it"]);
 
 /**

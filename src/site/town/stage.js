@@ -389,6 +389,11 @@ export class Stage extends Viewer {
       const pitch = tank ? 32 : 46;
       return { points: tank ? around(this.leak, 4.4, this.leak.y + 3, 4) : around(this.leak, narrow ? 4.4 : 6.6, 4.2, narrow ? 4 : 5), pitch, yaw: this.clearest(tank ? { ...this.leak } : { ...this.leak, y: -0.6 }, [14, -14, 32, -32, 48, -48], pitch, tank ? this.view.place.before : null) };
     }
+    if (name.startsWith("pipe:")) {
+      const [from, to] = name.slice(5).split(">");
+      const { points } = pipeBetween(this.plan, { from, to });
+      return { points: points.flatMap((p) => [flat(p, -1.4), flat(p, 3.4)]), pitch: 48, yaw: this.clearest({ ...halfway(points), y: -0.6 }, [14, -14, 32, -32, 48, -48], 48) };
+    }
     if (name === "home") {
       return { points: around(me, me.w / 2 + 0.8, me.h + 1.9, me.d / 2 + 0.6, -0.4), pitch: 17, yaw: this.clearest({ x: me.x, y: me.h * 0.35, z: me.z + me.d / 2 }, [-20, 20, -34, 34, -48, 48], 17, me.id) };
     }

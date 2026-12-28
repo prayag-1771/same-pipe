@@ -1,10 +1,11 @@
-// Proves in a real browser that one building's agent asks another building's agent, and that the
-// front page's agent can ask a building's agent too.
+// Proves in a real browser that one building's agent asks another building's agent, that the front
+// page's agent can ask a building's agent too, and that the water department's agent is asked by both
+// and asks a building itself.
 // A scripted stand-in plays the language model, so this checks the wiring, not how well a
 // real model behaves: the tools, the consent card, the call to the other site, its facts.
 //
 // First: npm run build && npm run serve. Then: node tests/cross_site.mjs [picture.png]
-// SITE=https://... tries Gulmohar at another address, FRONT=https://... the front page. Buildings that share one address are one
+// SITE=https://... tries Gulmohar at another address, FRONT=https://... the front page, DESK=https://... the water department. Buildings that share one address are one
 // site to the browser, so there the kit asks for no permission and no card is expected.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -17,17 +18,33 @@ import path from "node:path";
 const CHROME = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
 const SITE = process.env.SITE || "http://localhost:8103/";
 const FRONT = process.env.FRONT || (process.env.SITE ? "" : "http://localhost:8100/");
+const DESK = process.env.DESK || (process.env.SITE ? "" : "http://localhost:8109/");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const separate = (await (await fetch(new URL("water.json", SITE))).json()).neighbours.every((url) => new URL(url).origin !== new URL(SITE).origin);
 const asked = [];
-let onFront = false;
+/** Which conversation the stand-in plays: "neighbours", "front", "department", "desk" or "front and department". */
+let scene = "neighbours";
 
 /** What the stand-in says next, from who is asking and which tools have answered so far. */
 function next(system, messages, tools) {
   const who = /assistant on the (.+?) water notice board/.exec(system)?.[1]
-    || [[/You find where contamination enters the water pipe for the (.+?) assistant/, "tracer"], [/You are the assistant on the front page of/, "guide"], [/You ask the buildings' own assistants/, "caller"]].find(([words]) => words.test(system))?.[1] || "other";
+    || [[/You find where contamination enters the water pipe for the (.+?) assistant/, "tracer"], [/You are the assistant on the front page of/, "guide"], [/You ask the buildings' own assistants/, "caller"], [/You are the assistant of the duty desk at/, "department"]].find(([words]) => words.test(system))?.[1] || "other";
   const results = messages.filter((m) => m.role === "tool").map((m) => String(m.content));
   asked.push({ who, tools, results: results.length });
+  /** Call these one after the other, then say everything that came back. */
+  const steps = (name, ...calls) => { const [call, args] = calls[results.length] ?? []; assert(!call || tools.includes(call), `${who} cannot reach ${call}: ${tools}`); return call ? { call, args } : { say: `${name}: ${results.join(" | ")}` }; };
+  if (scene === "department" || scene === "desk" || scene === "front and department") {
+    const day = scene === "front and department" ? 4 : 3;
+    const play = {
+      "Gulmohar Residency": () => steps("DESK", ["pipe_tracer", { request: "Ask the water department why the pipe before Gulmohar is closed, and how the water comes now." }]),
+      tracer: () => steps("TRACER", ["waterworks_water", { request: `Day ${day}: why is the pipe before Gulmohar closed, and how does the water come now?` }]),
+      guide: () => steps("DESK", ["building_caller", { request: "Ask the water department which pipes are closed on day 4." }]),
+      caller: () => steps("CALLER", scene === "desk" ? ["vidyalaya_water", { request: "Day 3: what happened near you?" }] : ["waterworks_water", { request: `Day ${day}: which pipes are closed?` }]),
+      department: () => (scene === "desk" ? steps("DESK", ["website_plan_closure", { building: "Palm Grove" }], ["building_caller", { request: "Ask Saraswati School what happened near it by day 3." }]) : steps("DEPARTMENT", ["website_read_desk", { day }])),
+      "Saraswati School": () => steps("SCHOOL", ["website_get_water_status", { day: 3 }]),
+    }[who];
+    return play?.() ?? { say: "nothing to add" };
+  }
   if (who === "Gulmohar Residency") {
     return results.length ? { say: `DESK: ${results.at(-1)}` } : { call: "pipe_tracer", args: { request: "Where does the contamination enter, and what do neighbours say?" } };
   }
@@ -49,7 +66,7 @@ function next(system, messages, tools) {
   if (who === "caller") {
     return results.length ? { say: `CALLER: ${results.at(-1)}` } : { call: "vidyalaya_water", args: { request: "Day 3: what happened near you?" } };
   }
-  if (who !== "other" && onFront) {
+  if (who !== "other" && scene === "front") {
     return results.length ? { say: `SCHOOL: ${results.at(-1)}` } : { call: "website_get_water_status", args: { day: 3 } };
   }
   if (who !== "other") {
@@ -98,9 +115,9 @@ const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${debug
 let failed = null;
 const limit = setTimeout(() => {
   chrome.kill();
-  console.error("FAIL: the browser gave no answer for 90 seconds");
+  console.error("FAIL: the browser gave no answer for 110 seconds");
   process.exit(1);
-}, 90_000);
+}, 110_000);
 try {
   let page;
   for (let i = 0; i < 75 && !page; i += 1) {
@@ -151,9 +168,18 @@ try {
     await writeFile(process.argv[2], Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   }
   const onBuilding = asked.splice(0);
-  onFront = true;
-  const front = FRONT ? await visit(FRONT, "Ask Saraswati School what happened outside its gate.") : null;
-  const fromFront = asked.splice(0);
+  /** One more conversation on a page: what was seen there, and who was asked. */
+  const play = async (name, url, question) => {
+    scene = name;
+    return url ? { ...await visit(url, question), asked: asked.splice(0) } : null;
+  };
+  const front = await play("front", FRONT, "Ask Saraswati School what happened outside its gate.");
+  const fromFront = front?.asked;
+  const works = [
+    DESK && await play("department", SITE, "Why did the water department close the pipe before us?"),
+    DESK && FRONT && await play("front and department", FRONT, "Which pipes has the water department closed on day 4?"),
+    await play("desk", DESK, "What if we close the pipe before Palm Grove? And ask the school what happened near it."),
+  ];
   asked.push(...onBuilding);
   socket.close();
   if (separate) {
@@ -180,6 +206,22 @@ try {
     assert(/CALLER: .*SCHOOL: .*Road dug up outside Gate 2/s.test(said), `The school's answer did not reach the front page: ${said.slice(-900)}`);
     console.log(`PASS: the front page's agent asked the visitor, then the school's agent. Order: ${fromFront.map((a) => a.who).join(" > ")}`);
   }
+  const expected = [
+    ["a building's agent asked the water department's", "Motipura Water Works", [/DEPARTMENT: .*Closed: Saraswati School to Gulmohar Residency/s, /Water comes round by Green Park/, /"day":3/]],
+    ["the front page's agent asked the water department's", "Motipura Water Works", [/DEPARTMENT: .*2 leaking pipes closed/s, /Closed: Lakeview Towers to Sai Krupa Society/, /"day":4/]],
+    ["the water department's agent planned a closure and asked the school's", "Saraswati School", [/All 36 homes behind it still get water/, /SCHOOL: .*Road dug up outside Gate 2/s]],
+  ];
+  works.forEach((there, k) => {
+    if (there) {
+      const [what, name, words] = expected[k];
+      const said = there.chat.replaceAll("\\", "");
+      assert(!separate || there.card.includes(name), `${what}: no consent card for ${name}: ${JSON.stringify(there).slice(0, 900)}`);
+      words.forEach((w) => assert(w.test(said), `${what}: ${w} is missing in ${said.slice(0, 1800)}`));
+      const guest = there.asked.find((a) => a.who === (k < 2 ? "department" : "Saraswati School"));
+      assert.deepEqual(guest.tools.filter((t) => /record|send|report/.test(t)), [], `${what}: it hands over more than its facts`);
+      console.log(`PASS: ${what}. Order: ${there.asked.map((a) => a.who).join(" > ")}`);
+    }
+  });
 } catch (error) {
   failed = error;
 } finally {

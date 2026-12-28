@@ -14,6 +14,7 @@ import { checkedWorks, newsFor, withWorks } from "../core/works.js";
 import { Ledger, askInChat } from "./chat.js";
 import { ownFacts, stillToAsk, traceFacts } from "../core/facts.js";
 import { House } from "./house.js";
+import { closedWords, newsWords } from "./news.js";
 import { shuffledPanes } from "./panes.js";
 import { openTown } from "./town/open.js";
 import { coatOf } from "./town/paint.js";
@@ -243,12 +244,7 @@ export class App {
 
   /** One thing the water department tells, in words: [title, text]. */
   newsWords(n, language = this.language) {
-    const w = SAID[language];
-    const name = (id) => this.name(id, language);
-    return w.news[n.kind]({
-      ...n, ...(n.pipe && { from: name(n.pipe.from), to: name(n.pipe.to), metres: n.pipe.metres, sure: percent(n.pipe.sure ?? 0) }), ...(n.by && { by: name(n.by) }),
-      ...(n.kind === "give" && { list: n.to.map((g) => w.homesOf(g.homes, name(g.id))).join(w.and) }), ...(n.who && { names: n.who.map(name).join(", "), n: n.who.length }),
-    });
+    return newsWords(n, SAID[language], (id) => this.name(id, language));
   }
 
   /** The same for the assistant: finished sentences, with who gives water and how far away. */
@@ -260,16 +256,6 @@ export class App {
   /** What the water department did on the day shown. */
   worksToday() {
     return this.works?.days.find((d) => d.day === this.day) ?? null;
-  }
-
-  /** What the department has closed anywhere in the town, for the assistant. */
-  closedWords() {
-    const today = this.worksToday();
-    const round = Object.values(today?.buildings ?? {}).find((b) => b.water)?.water;
-    return [
-      ...(today?.closed ?? []).map((p) => `Closed the pipe from ${this.name(p.from, "en")} to ${this.name(p.to, "en")}${p.since === this.day ? ` at ${today.turned} today` : ` on day ${p.since}`}, ${percent(p.sure)}% sure.`),
-      ...(round ? [`Water comes round by ${this.name(round.by, "en")}, about ${round.later} minutes later than usual.${round.wash ? ` For the first ${round.wash} minutes it only washes the pipes, so the tanks behind it stay closed.` : ""}`] : []),
-    ];
   }
 
   /** The neighbours that have not told yet what happened beside a pipe that is still possible. */
@@ -318,7 +304,7 @@ export class App {
     await this.askNeighbours();
     this.showAsking(false);
     const silent = this.silent.map((a) => new URL(a).host + new URL(a).pathname);
-    return traceFacts({ ...this.today(), valves: this.today().plan.list, department: this.closedWords(), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: [...new Set([...this.asked, ...this.toldToday()])] });
+    return traceFacts({ ...this.today(), valves: this.today().plan.list, department: closedWords(this.worksToday(), (id) => this.name(id, "en")), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: [...new Set([...this.asked, ...this.toldToday()])] });
   }
 
   /** The neighbours whose assistants already told what happened up to the day shown. */

@@ -1,11 +1,15 @@
 // What the page of the five-day case shows, its tables and the recorded run, written out as HTML when the page is
-// built. The numbers come from the same code the buildings' pages run, so they can never disagree with it.
+// built. The numbers come from the same code the buildings' and the water department's pages run, so they can never
+// disagree with them.
 import { readFile } from "node:fs/promises";
+import city from "../src/city/city.json" with { type: "json" };
+import { checkedSite } from "../src/core/neighbours.js";
 import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, NO_CHLORINE_IF_CLEAN, NO_CHLORINE_IF_DIRTY, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
 import { chanceOfPipe, circle, onDay } from "../src/core/story.js";
-import { valvePlan } from "../src/core/valve.js";
 import { ME, dayStory, nameOf, sites, told } from "../src/site/motipura.js";
 import { adviceCounts, cardOf } from "../src/site/card.js";
+import { listed, percent, whole } from "../src/site/city/play.js";
+import { closingPlan, deskDay, openDesk, pipeLine } from "../src/site/desk.js";
 import { shuffledPanes } from "../src/site/panes.js";
 import { linesOf, plainLines } from "../src/site/record.js";
 import { coatOf } from "../src/site/town/paint.js";
@@ -13,11 +17,11 @@ import { facade } from "../src/site/town/plan.js";
 import { WORDS } from "../src/site/words.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
+import { LOG, WORKS } from "../src/town/works.mjs";
 
 const words = WORDS.en;
 /** Escaped for HTML, and a number keeps its unit on the same line. */
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]).replace(/(\d) (GB|m|s)\b/g, "$1&nbsp;$2");
-const percent = (x) => Math.min(99, Math.round(x * 100));
 const count = (n) => ["no buildings", "one building", "two buildings", "three buildings", "four buildings", "five buildings"][n] ?? `${n} buildings`;
 
 const alone = dayStory(TOWN.today, sites);
@@ -37,8 +41,6 @@ const bar = (chance) => `<td class="reading" style="--n: ${(chance * 100).toFixe
 const card = cardOf(ME, TOWN.today);
 const levels = adviceCounts(TOWN.today);
 const options = [...sites].sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<option value="${s.id}"${s.id === ME ? " selected" : ""}>${safe(s.name)}</option>`).join("");
-/** What can be broken in the blind test, nearest the tank first. */
-const pipes = [...sites].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((s) => `<option value="${s.id}"${s.id === "lakeview" ? " selected" : ""}>${safe(s.name)}</option>`).join("");
 const days = [1, 2, 3, 4, 5].map((d) => `<button type="button" data-pick-day="${d}" aria-pressed="${d === TOWN.today}">Day ${d}</button>`).join("");
 
 // ---- the small tables beside the scenes --------------------------------------------------
@@ -71,15 +73,39 @@ const warned = table(["", "250&nbsp;m radius", "Same&nbsp;Pipe"], [
   ["Buildings with only clean answers that are warned", reading(cleanInside), reading(strong.filter((s) => !asked.facts[s.id].dirty && !asked.trace.chance[s.id]).length)],
 ]);
 
-/** The buildings the dirty water reaches next morning. front.js counts each one down. */
-const { list: reached } = valvePlan({ town: told, ...asked });
-const tanks = `<ul class="tanks" id="tanks">${reached.map((s) => `<li data-tank="${s.id}" data-minute="${s.minute}" data-homes="${s.homes}" data-state="clean"><span>${safe(nameOf(s.id))}</span> <time>${s.arrives}</time> <b>Stopped at the valve</b></li>`).join("")}</ul>`;
-const tanksSay = `${reached.length} of ${reached.length} tanks reached, all still clean`;
+// What the water department did, from the same calculation as its own website.
+const files = BUILDINGS.map((b) => checkedSite(waterFile(b, (id) => `https://${id}.example/`), `https://${b.id}.example/`));
+const desk = openDesk(city, { tank: WORKS.tank, log: LOG });
+const [found, second] = [3, 4].map((day) => deskDay(desk, files, day));
+const job = (today, kind) => today.jobs.find((j) => j.kind === kind);
+const [closedPipe, round] = [job(found, "closed"), job(found, "round")];
+const fact = (name) => round.rows.find(([key]) => key === name)[1];
+const main = desk.net.pipes.find((p) => desk.net.isTank.has(p.a)).id;
+const [tankShut, pieceShut] = [main, closedPipe.pipe].map((id) => closingPlan(desk, id).without);
+const closedFacts = `<dl>${[
+  ["Closed", closedPipe.small.replace(/, at .*/, "")], ["Weakest tap now", fact("Weakest tap")], ["Pressure at night", fact("Pressure at night")], ["Water comes later by", fact("Water comes later by")],
+  ["Homes without water", String(pieceShut)], ["With the whole tank closed", String(tankShut)],
+].map(([name, value]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join("")}</dl>`;
 
+const said = ({ dirty, clean } = {}) => (dirty + clean ? `${dirty} of ${dirty + clean}` : "no answer");
+const behind = second.answers.filter((a) => asked.buildings[a.id].message === "strong");
+const change = table(["Homes that say dirty", "Day&nbsp;3", "Day&nbsp;4"], behind.map((a) => [safe(a.name), reading(said(a.was)), reading(said(a))]));
+const stillDirty = behind.filter((a) => a.dirty > a.clean);
+const sharing = second.answers.find((a) => job(second, "drink").look.includes(a.id) && !stillDirty.includes(a)).name;
+
+const mended = second.jobs.filter((j) => j.kind === "mended");
+const pipeBar = (test) => {
+  const line = pipeLine(test);
+  return `<div class="pipe-bar" role="img" aria-label="${safe(`${line.start} to ${line.end}. ${test.tests.map((t, i) => `Test ${i + 1} at ${whole(t.at)} m: ${line.tests[i].look}`).join(". ")}. ${line.text}`)}"><span class="rest" style="--from: ${line.from}; --long: ${line.long}"></span>${line.tests.map((t, i) => `<i class="${t.look}" style="--at: ${t.at}">${i + 1}</i>`).join("")}<b class="here" style="--at: ${line.here}">${safe(line.text)}</b><small class="start">${safe(line.start)}</small><small class="end">${safe(line.end)}</small></div>`;
+};
+const [firstDug] = mended.map((j) => j.test);
+
+/** The building whose case the department called solved too early. */
+const [last] = stillDirty;
 const closing = table(["", "Department", "Homes report", "Case"], [3, 4, 5].map((day) => {
   const { facts, buildings } = dayStory(day, sites);
-  const claim = sites.find((s) => s.id === ME).days.find((d) => d.day === day).repairClaim;
-  return [`Day&nbsp;${day}`, plain(claim || "No word yet"), plain(words.homesSaid(facts[ME].dirty, facts[ME].clean)), plain({ open: "Open", reopened: "Stays open", closed: "Closed" }[buildings[ME].case])];
+  const claim = sites.find((s) => s.id === last.id).days.find((d) => d.day === day).repairClaim;
+  return [`Day&nbsp;${day}`, plain(claim || "No word yet"), plain(words.homesSaid(facts[last.id].dirty, facts[last.id].clean)), plain({ open: "Open", reopened: "Stays open", closed: "Closed" }[buildings[last.id].case])];
 }));
 
 // ---- how the possible pipes narrow down --------------------------------------------------
@@ -185,11 +211,14 @@ export function runHtml(run) {
 export async function caseParts(address) {
   const run = JSON.parse(await readFile(new URL("../src/site/run.json", import.meta.url), "utf8"));
   return {
-    options, days, pipes, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
+    options, days, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
     ...Object.fromEntries(Object.entries(card).map(([key, value]) => [`card${key[0].toUpperCase()}${key.slice(1)}`, safe(value)])),
-    growth, exchange: exchange(address), roads, warned, tanks, tanksSay, closing, maps, assumed, rows: rows(address), run: runHtml(run),
+    growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
+    mapSure: `${closedPipe.table[0][1]}`, turned: found.turned, closedFacts, wash: fact("Washes the pipes first"), change,
+    cleanAgain: safe(listed(behind.filter((a) => !stillDirty.includes(a)).map((a) => a.name))), stillDirty: safe(listed(stillDirty.map((a) => a.name))), dryHomes: whole(second.homes.dry), sharing: safe(sharing),
+    firstPipe: mended[0].pipe.replace(">", "&gt;"), dug: whole(firstDug.to - firstDug.from), long: whole(firstDug.metres), bars: mended.map((j) => pipeBar(j.test)).join(""), last: safe(last.name),
     wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),
     date: new Date(`${run.recorded}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
-    preview: `${address("front")}preview.jpg`, address: address("front"), gulmohar: address(ME),
+    preview: `${address("front")}preview.jpg`, address: address("front"), gulmohar: address(ME), desk: address(WORKS.id),
   };
 }

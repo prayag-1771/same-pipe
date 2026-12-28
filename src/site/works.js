@@ -4,7 +4,7 @@
 import { readAll } from "../core/neighbours.js";
 import { Ledger, askInChat } from "./chat.js";
 import { openCity } from "./city/open.js";
-import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, placeCalled } from "./desk.js";
+import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled } from "./desk.js";
 import { $, make, writeRows, writeSteps } from "./parts.js";
 import { BUILDINGS, LOG, TOWN, WORKS } from "./town.js";
 
@@ -161,16 +161,14 @@ function openJob(id) {
 }
 
 /** The closed pipe as a line: what is left to search in red, the tests as numbered dots, and where to test now. */
-function writeBar({ metres, start, end, tests, from, to, next, done }) {
-  const share = (at) => ((at / metres) * 100).toFixed(2);
-  const at = (node, metre) => { node.style.setProperty("--at", share(metre)); return node; };
+function writeBar(test) {
+  const line = pipeLine(test);
+  const at = (node, share) => { node.style.setProperty("--at", share); return node; };
   const rest = make("span", { className: "rest" });
-  rest.style.setProperty("--from", share(from));
-  rest.style.setProperty("--long", share(to - from));
-  const here = next ?? (from + to) / 2;
-  $("job-bar").replaceChildren(rest, ...tests.map((t, i) => at(make("i", { className: t.dirty ? "dirty" : "clean", textContent: i + 1 }), t.at)),
-    at(make("b", { className: "here", textContent: next === null ? `${done ? "Dug up" : "Dig"}: ${world.whole(to - from)} m` : `Test at ${world.whole(next)} m` }), Math.max(metres * 0.12, Math.min(metres * 0.88, here))),
-    make("small", { className: "start", textContent: start }), make("small", { className: "end", textContent: `${end}, ${world.whole(metres)} m` }));
+  rest.style.setProperty("--from", line.from);
+  rest.style.setProperty("--long", line.long);
+  $("job-bar").replaceChildren(rest, ...line.tests.map((t, i) => at(make("i", { className: t.look, textContent: i + 1 }), t.at)), at(make("b", { className: "here", textContent: line.text }), line.here),
+    make("small", { className: "start", textContent: line.start }), make("small", { className: "end", textContent: line.end }));
 }
 
 /** Somebody from the department looked at a street tap. The desk decides again at once. */

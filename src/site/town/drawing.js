@@ -329,6 +329,10 @@ export class Drawing {
     if (name === "leak" && this.leak) {
       return around(this.leak, 8, this.leak.y + 4.5, 6);
     }
+    if (name.startsWith("pipe:")) {
+      const [from, to] = name.slice(5).split(">");
+      return pipeBetween(this.plan, { from, to }).points.flatMap((p) => [[p.x - 2, -0.4, p.z], [p.x + 2, 5, p.z]]);
+    }
     if (name === "home" && me) {
       return around(me, me.w / 2 + 3, me.h + 2.4, me.d / 2 + 3);
     }

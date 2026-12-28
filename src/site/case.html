@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Same Pipe: five days in eight buildings</title>
-  <meta name="description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
+  <meta name="description" content="Eight buildings' websites ask each other about their tap water and find the leaking pipe. The water department closes it at both ends, sends the water another way, and the homes say whether it worked.">
   <meta name="theme-color" content="#d2dfcf">
   <meta property="og:title" content="Same Pipe: five days in eight buildings">
-  <meta property="og:description" content="Eight apartment buildings' websites ask each other about their tap water, work out where on the pipe contamination enters, and warn the buildings downstream.">
+  <meta property="og:description" content="Eight buildings' websites ask each other about their tap water and find the leaking pipe. The water department closes it at both ends, sends the water another way, and the homes say whether it worked.">
   <meta property="og:image" content="{{preview}}">
   <meta property="og:url" content="{{address}}case/">
   <meta name="twitter:card" content="summary_large_image">
@@ -44,6 +44,7 @@
             <div><dt>Water arrives</dt><dd id="card-arrives">{{cardArrives}}</dd></div>
             <div><dt>Dirt enters</dt><dd id="card-enters">{{cardEnters}}</dd></div>
             <div id="card-sure-row"><dt>How sure</dt><dd id="card-sure">{{cardSure}}</dd></div>
+            <div id="card-department-row"><dt>Water department</dt><dd id="card-department">{{cardDepartment}}</dd></div>
           </dl>
           <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}#warn">Warn this building's homes</a><a class="button" id="go-letter" href="{{gulmohar}}#letter">Letter to the water office</a></div>
         </section>
@@ -55,65 +56,63 @@
         <section class="panel" id="asking" data-day="3" data-look="asking" data-ask="all">
           <h2>Each site asks the sites next to it</h2>
           <p>Every building publishes its own counts at its own address: how many homes report dirty or clean water, and the minute the morning supply arrives. No names and no flat numbers.</p>
-          <p>There is no central list and no central server. Each site knows a few neighbours, and the question passes from site to site.</p>
+          <p>There is no central list. Each site knows a few neighbours, and the question passes from site to site. The water department's site reads the same files.</p>
           <pre class="exchange">{{exchange}}</pre>
         </section>
         <section class="panel" id="found" data-day="3" data-look="leak">
           <h2>The answers locate the entry point</h2>
-          <p>Water reaches the buildings nearest the tank first, so supply times show who is likely to feed whom. Where it is clean above and dirty below, contamination enters in between.</p>
+          <p>Water reaches the buildings nearest the tank first. Where it is clean above and dirty below, contamination enters in between.</p>
           <p>Two pipes still fit. So the agents ask the two neighbours beside them. The school's agent knows that the road was dug up outside Gate 2 and that the crew hit the drain. That counts as evidence.</p>
           {{roads}}
+          <p class="next">The residents know what comes out of the tap. The water department knows where the pipes run. With both, it is {{mapSure}} sure of this one piece.</p>
         </section>
         <section class="panel" id="circle" data-day="3" data-look="above" data-circle>
           <h2>A radius warns the wrong buildings</h2>
           <p>A simple response is to warn everyone within a set radius. Here, 250 metres covers {{wrong}} with clean water, and misses {{missed}}, further down the same pipe.</p>
           {{warned}}
         </section>
-        <section class="panel" id="stop" data-day="3" data-look="whole" data-morning>
-          <h2>The next morning, the valves are closed in time</h2>
-          <p>Water reaches one building after the other, so there is time. Each site on the dirty stretch tells its caretaker the evening before: close the tank valve before the water comes.</p>
-          <div class="pair" role="group" aria-label="Valves of the tanks"><button type="button" data-valves="shut" aria-pressed="true">Valves closed</button><button type="button" data-valves="open" aria-pressed="false">Valves left open</button></div>
-          {{tanks}}
-          <p class="state" id="tanks-say" data-level="none" aria-live="polite">{{tanksSay}}</p>
-          <button type="button" class="button" id="morning-again">Run this morning again</button>
+        <section class="panel" id="cut" data-day="3" data-look="whole" data-works>
+          <h2>Only the leaking piece is closed</h2>
+          <p>At {{turned}}, before the morning water comes past, the valves at both ends of this piece close by themselves. No building has to close its tank.</p>
+          <p>A backup pipe from Green Park opens, and the water comes round the other way. Its pressure is checked first: enough at every tap, not too much for an old pipe.</p>
+          {{closedFacts}}
+          <p class="next">The new water first washes the pipes for {{wash}}. Until the homes say clean, they drink from next door or a tanker.</p>
+          <a class="button" href="{{desk}}?day=3">See day 3 at the water department</a>
         </section>
-        <section class="panel" id="closed" data-day="5" data-look="whole">
-          <h2>Residents close the case</h2>
-          <p>On day 4 the department reports the fault as fixed. Three homes at Gulmohar still see dirty water, so the case stays open.</p>
-          <p>On day 5 the cracked pipe is replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble as well, but its neighbours are clean, so its site points at its own roof tank.</p>
+        <section class="panel" id="again" data-day="4" data-look="leak" data-works>
+          <h2>Two buildings are still dirty: a second leak</h2>
+          <p>The next morning the homes are asked again. {{cleanAgain}} are clean, so the right piece was closed. {{stillDirty}} are not, so more dirty water gets in further on.</p>
+          {{change}}
+          <p class="next">That piece is closed as well. No backup pipe reaches the {{dryHomes}} homes behind it, so {{sharing}} gives them drinking water until the repair.</p>
+          <a class="button" href="{{desk}}?day=4">See day 4 at the water department</a>
+        </section>
+        <section class="panel" id="dig" data-day="4" data-look="pipe:{{firstPipe}}" data-works>
+          <h2>The crew digs up {{dug}} metres, not {{long}}</h2>
+          <p>Nobody wants to dig up a whole street. So the department's site tells the crew where to test the closed pipe next: always in the middle of what is left. Every test halves the search.</p>
+          {{bars}}
+          <p class="keys"><span><i class="dirty"></i>dirty there, so the leak lies before it</span><span><i class="clean"></i>clean there, so after it</span></p>
+        </section>
+        <section class="panel" id="closed" data-day="5" data-look="whole" data-works>
+          <h2>The case closes when the homes say clean</h2>
+          <p>On day 4 the department writes “Problem resolved”. {{last}} still has dirty water, so its case stays open.</p>
+          <p>By day 5 both leaking pipes are replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble, but its neighbours are clean, so its site points at its own roof tank and no valve moves.</p>
           {{closing}}
-        </section>
-        <section class="panel" id="test" aria-labelledby="test-title">
-          <div class="test-head"><h2 id="test-title">Break a pipe yourself</h2><button type="button" id="test-close">Close</button></div>
-          <p>Choose a building here or on the map, and the pipe just before it breaks. The websites are not told. They see only what random homes answer, and some homes answer wrongly.</p>
-          <label for="broken">Dirty water enters just before</label>
-          <select id="broken">{{pipes}}</select>
-          <fieldset class="amount"><legend>Homes that answer in each building</legend><label><input type="radio" name="answers" value="2"> about 2</label><label><input type="radio" name="answers" value="4" checked> about 4</label><label><input type="radio" name="answers" value="6"> about 6</label></fieldset>
-          <button type="button" class="button solid" id="break">Break this pipe</button>
-          <div id="test-result" aria-live="polite" hidden>
-            <p class="state" id="test-says"></p>
-            <dl id="test-facts"></dl>
-            <button type="button" class="button" id="test-valves">Next morning: close the warned buildings' valves</button>
-            <button type="button" class="button" id="hundred">Do it 100 times</button>
-            <table class="facts" id="hundred-table" hidden></table>
-          </div>
-          <p class="fine">Homes answer at random, at the rates the method assumes: 85% notice dirty water, and 10% call clean water dirty.</p>
+          <a class="button solid" href="../">Break pipes yourself, in the whole city</a>
         </section>
       </div>
       <div class="days box">
         <button type="button" class="play" id="play" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="play-words">Play the case</span></button>
         <div id="days" role="group" aria-label="Day of the case">{{days}}</div>
-        <button type="button" class="try" data-open-test>Break a pipe yourself</button>
         <p class="clock-now"><b id="clock">06:00</b> water on</p>
       </div>
       <p class="legend"><span>One window, one home:</span> <span class="clean">clean</span> <span class="dirty">dirty</span> <span class="quiet">no answer</span></p>
-      <nav class="more box" aria-label="More"><button type="button" class="try" data-open-test>Break a pipe yourself</button><a href="../">The whole city</a><a href="#method">How it works</a><a href="#run">Recorded run</a><a href="#evidence">Tests</a></nav>
+      <nav class="more box" aria-label="More"><a href="../">The whole city</a><a href="#method">How it works</a><a href="#run">Recorded run</a><a href="#evidence">Tests</a></nav>
     </section>
 
 
     <section class="sheet" id="method">
       <h2>How the entry point is calculated</h2>
-      <p>No building has a map of the pipes. Each page works out the likely ones, and says how sure it is, from three things its neighbours' sites tell it.</p>
+      <p>No building has a map of the pipes. Each page works out the likely ones, and says how sure it is, from three things its neighbours' sites tell it. The water department has the map, so its own site only has to weigh the answers.</p>
       <div class="maps">{{maps}}</div>
       <div class="assumed"><div><h3>What the calculation assumes</h3><p>These are assumptions, not measurements. They stand at the top of <a href="https://github.com/prayag-1771/same-pipe/blob/main/src/core/pipe.js">one short file</a>, where an engineer can change them. The language model never calculates: this code does, and the agents pass its result on.</p></div>{{assumed}}</div>
     </section>
@@ -169,6 +168,7 @@
         <thead><tr><th scope="col">File</th><th scope="col">What is in it</th><th scope="col">Who can use it</th></tr></thead>
         <tbody>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}water.json">water.json</a></th><td>Counts of dirty and clean answers for each day, a chlorine strip's reading, the supply time, the position</td><td>Anyone. Other buildings read it without asking.</td></tr>
+          <tr><th scope="row"><a class="reading" href="{{desk}}works.json">works.json</a></th><td>From the water department: which pipes are closed, which way the water comes, and who has drinking water for whom</td><td>Anyone. The buildings' sites read it for their own homes.</td></tr>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}agent-manifest.json">agent-manifest.json</a></th><td>The building's agents, the questions they take, and the neighbours they may contact</td><td>Any agent that wants to talk to this building</td></tr>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}gulmohar_water.hocon">gulmohar_water.hocon</a></th><td>The agents' full instructions and what each may pass on</td><td>Anyone who wants to check how it works</td></tr>
           <tr><th scope="row"><span class="reading">notes.json</span></th><td>What happened near the building: digging, a broken drain, a tank cleaning</td><td>Its own agent only. Other buildings must ask, and the resident must allow it.</td></tr>
@@ -186,7 +186,7 @@
   </main>
 
   <footer class="sheet">
-    <p>Motipura, its buildings and every answer are invented. The websites, their agents and the pipe calculation are real, and run in the visitor's browser. Same Pipe is an independent project and is not run by any water department.</p>
+    <p>Motipura, its buildings, its water department and every answer are invented, and its pipes, valves and crews are simulated. The websites, their agents and the calculations are real, and run in the visitor's browser. Same Pipe is an independent project and is not run by any water department.</p>
     <p><a href="https://github.com/prayag-1771/same-pipe">Code, method and tests on GitHub</a></p>
   </footer>
 </body>
