@@ -135,7 +135,7 @@ function showFrame(at) {
   now.at = Math.max(0, Math.min(now.frames.length - 1, at));
   const f = now.frames[now.at];
   const last = now.at === now.frames.length - 1;
-  $("run-day").textContent = f.day ? `Day ${f.day}${f.kind === "morning" ? ", when the water comes" : ""}` : "The night before";
+  $("run-day").textContent = f.day ? `Day ${f.day}${f.kind === "morning" ? ", when the water comes" : ""}` : f.kind === "carry" ? "The next morning" : "The night before";
   $("run-title").textContent = f.title;
   $("run-text").replaceChildren(...f.text.map((textContent) => make("p", { textContent })));
   $("run-causes").hidden = f.kind !== "soil";
