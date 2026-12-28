@@ -1,6 +1,6 @@
 // Which try-out this page belongs to. Its code is in the address, so a link to another website of the town, in another
 // tab or on a phone, stays in the same one.
-import { newRound, pageInRound, roundIsOn } from "../core/round.js";
+import { ROUND_DAY, newRound, pageInRound, roundIsOn } from "../core/round.js";
 
 /** The try-out in this page's address, or null. */
 export function roundIn() {
@@ -14,6 +14,11 @@ export function roundHere() {
   return ["day", "run"].some((key) => searchParams.has(key)) ? null : roundIn() ?? startRound(Date.now());
 }
 
+/** The duty desk shows the recorded days when it is opened by itself. A link into a try-out that is over opens a new one. */
+export function roundLinked() {
+  return new URLSearchParams(location.search).has("live") ? roundIn() ?? startRound(Date.now()) : null;
+}
+
 /** Begin a new try-out in this page's address, and give its code. */
 export function startRound(now) {
   const here = new URL(location.href);
@@ -21,6 +26,23 @@ export function startRound(now) {
   here.searchParams.set("live", code);
   history.replaceState(null, "", here);
   return code;
+}
+
+const AGAIN = "same-pipe:again";
+
+/**
+ * This page's try-out cannot be played: `status` and `answer` are what the server said. If it is over, or this computer's
+ * clock is ahead, a new one begins, by the server's clock. Without a server the page shows the recorded days.
+ */
+export function noRound({ status, answer } = {}) {
+  const justBegan = Date.now() - Number(sessionStorage.getItem(AGAIN)) < 60_000;
+  if (status === 410 && Number.isFinite(answer?.now) && !justBegan) {
+    sessionStorage.setItem(AGAIN, String(Date.now()));
+    startRound(answer.now);
+    location.reload();
+  } else {
+    location.replace(`./?day=${ROUND_DAY}`);
+  }
 }
 
 const KEPT = "same-pipe:round";

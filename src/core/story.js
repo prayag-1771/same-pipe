@@ -108,6 +108,17 @@ export function whereItEnters(trace) {
 }
 
 /**
+ * The other buildings with dirty water on a day on which the answers name no place yet. While one of them cannot say
+ * whether it is the street pipe, everybody on that pipe had better look at the water first. A clean tap at that
+ * building's gate says that the dirt is in its own tank. `facts` are from onDay(), by id.
+ */
+export function dirtyNear(id, place, facts) {
+  const near = place.kind === "none" ? Object.values(facts).filter((f) => f.id !== id && f.dirty > 0) : [];
+  const open = near.filter((f) => f.pipeTap !== "clean");
+  return { unsure: open.length > 0, near: (open.length ? open : near).map((f) => f.id) };
+}
+
+/**
  * The place, as far as the answers carry it. `facts` are from onDay(), by id.
  * While no other building has answered, nobody can tell the street pipe from this building's own tank.
  * Only a look at the street tap, before the tank, can. And while no building before the place has said

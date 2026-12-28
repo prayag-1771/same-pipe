@@ -3,7 +3,7 @@ export const WORDS = {
   en: {
     skip: "Skip to today's water", navToday: "Today", navPipe: "Pipe map", navAsk: "Ask", navPapers: "Letter", allEight: "All eight buildings",
     replay: "Replay.", replayNote: "Motipura is an invented town.", replayOrder: "The order of events follows Indore, December 2025.", play: "Play the five days", pause: "Pause", day: "Day", today: "today",
-    strong: "Do not drink from the tap", careful: "Boil your water today", none: "No problem on our pipe", tank: "It looks like our own tank", closed: "Clean again, say our homes",
+    strong: "Do not drink from the tap", careful: "Boil your water today", look: "Look at your water first", none: "No problem on our pipe", tank: "It looks like our own tank", closed: "Clean again, say our homes",
     caseOpen: "Case open.", caseReopened: "Case reopened by residents.", caseAsking: "Waiting for residents to check their taps.", caseClosed: "Case closed by residents.", claimed: (t) => `Department says: “${t}”`,
     why: "Ask the neighbours' assistants why",
 
@@ -94,7 +94,7 @@ export const WORDS = {
   hi: {
     skip: "आज के पानी पर जाएँ", navToday: "आज", navPipe: "पाइप का नक्शा", navAsk: "पूछें", navPapers: "पत्र", allEight: "आठों इमारतें",
     replay: "रीप्ले।", replayNote: "मोतीपुरा एक काल्पनिक शहर है।", replayOrder: "घटनाओं का क्रम इंदौर, दिसंबर 2025 जैसा है।", play: "पाँचों दिन चलाएँ", pause: "रोकें", day: "दिन", today: "आज",
-    strong: "नल का पानी न पिएँ", careful: "आज पानी उबालकर पिएँ", none: "हमारी पाइप में दिक्कत नहीं", tank: "लगता है हमारी अपनी टंकी है", closed: "घरों ने कहा, पानी फिर साफ़ है",
+    strong: "नल का पानी न पिएँ", careful: "आज पानी उबालकर पिएँ", look: "पहले अपना पानी देखें", none: "हमारी पाइप में दिक्कत नहीं", tank: "लगता है हमारी अपनी टंकी है", closed: "घरों ने कहा, पानी फिर साफ़ है",
     caseOpen: "केस खुला है।", caseReopened: "निवासियों ने केस दोबारा खोला।", caseAsking: "निवासियों के नल देखने का इंतज़ार है।", caseClosed: "निवासियों ने केस बंद किया।", claimed: (t) => `विभाग का कहना है: “${t}”`,
     why: "पड़ोसियों के सहायकों से पूछें, क्यों",
 

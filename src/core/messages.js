@@ -32,12 +32,24 @@ export function homesMessage(level, why, language = "en", { news = [], nameOf } 
     return [hi ? "ध्यान दें: आज पानी उबालकर पिएँ।" : "Take care: boil your drinking water today.", why[language],
       hi ? "पानी का रंग या गंध बदले तो यहाँ बताएँ।" : "If its colour or smell changes, tell this page."].join("\n");
   }
+  if (level === "look") {
+    return [hi ? "पीने से पहले नल का पानी देख लें।" : "Look at your tap water before you drink it.", why[language],
+      hi ? "पानी साफ़ न दिखे या गंध आए, तो उसे न पिएँ और यहाँ बताएँ।" : "If it is not clear, or smells, do not drink it and tell this page."].join("\n");
+  }
   return hi ? "आज आपके पानी में कोई दिक्कत नहीं दिखी। कुछ बदले तो यहाँ बताएँ।" : "Nothing points to a problem with your water today. If that changes, tell this page.";
 }
 
-/** Why this building gets its message, in both languages, from facts only. */
-export function reasonFor({ me, place, facts, level, caseState, nameOf, news = [] }) {
+/** Why this building gets its message, in both languages, from facts only. `near` are the other buildings with dirty
+ *  water on a day without a place, from dirtyNear(). While nobody can say which pipe it is, the level is "look". */
+export function reasonFor({ me, place, facts, level, caseState, nameOf, news = [], near = [] }) {
   const n = facts.dirty;
+  if (level === "look") {
+    const names = (language, and) => near.map((id) => nameOf(id)[language]).join(and);
+    return {
+      en: `${names("en", " and ")} ${near.length === 1 ? "has" : "have"} bad water today. Nobody knows yet which pipe it comes in.`,
+      hi: `आज ${names("hi", " और ")} में गंदा पानी आया है। अभी पता नहीं कि गंदगी किस पाइप में मिल रही है।`,
+    };
+  }
   const homes = { en: `${n} ${n === 1 ? "home" : "homes"} here ${n === 1 ? "says" : "say"} the water is dirty.`, hi: `यहाँ ${n} ${n === 1 ? "घर" : "घरों"} ने पानी गंदा बताया है।` };
   if (caseState === "closed" && news.some((n) => n.kind === "round")) {
     return { en: `${facts.clean} homes here looked at their taps after the leaking pipe was closed, and all say the water is clean.`, hi: `टूटी पाइप बंद होने के बाद यहाँ के ${facts.clean} घरों ने नल देखा और सबने पानी साफ़ बताया।` };
@@ -51,7 +63,7 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf, news = [
       : { en: "The department says it is fixed. Not enough homes here have checked their taps yet, so the case stays open.", hi: "विभाग का कहना है कि ठीक हो गया। अभी यहाँ के काफ़ी घरों ने नल नहीं देखा, इसलिए केस खुला है।" };
   }
   if (level === "none") {
-    return place.kind === "none"
+    return place.kind === "none" && !near.length
       ? { en: "No trouble has been reported on your pipe.", hi: "आपकी पाइप पर कोई शिकायत नहीं है।" }
       : { en: "Dirty water has been reported nearby, but the answers say it is not on your pipe.", hi: "पास में गंदे पानी की शिकायत है, पर जवाबों के अनुसार वह आपकी पाइप पर नहीं है।" };
   }

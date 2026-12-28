@@ -10,7 +10,7 @@ import { openCity } from "./city/open.js";
 import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled, testWords } from "./desk.js";
 import { House } from "./house.js";
 import { $, make, stayAtPart, writeRows, writeSteps } from "./parts.js";
-import { keepLooking, nextLook, roundIn, startRound } from "./round.js";
+import { keepLooking, nextLook, noRound, roundLinked, startRound } from "./round.js";
 import { BUILDINGS, LOG, TOWN, WORKS } from "./town.js";
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,7 +19,7 @@ const PHONE = matchMedia("(max-width: 999px)");
 /** On the recorded days the websites are asked again this often while the page is open. */
 const AGAIN_MS = 5 * 60_000;
 /** The code of the try-out this desk is in, or null on the recorded days. */
-const ROUND = roundIn();
+const ROUND = roundLinked();
 /** In a try-out the desk's own server reads the websites and turns the valves. */
 const server = ROUND && new House(WORKS.id, `live/${ROUND}/`);
 const DAYS = ROUND ? TOWN.days.filter((d) => d.day <= ROUND_DAY) : TOWN.days;
@@ -210,7 +210,6 @@ function showDay(day) {
 function openJob(id, { quiet = false } = {}) {
   const job = today.jobs.find((j) => j.id === id);
   now.job = job;
-  $("job-back").textContent = `${ROUND ? "This morning" : `Day ${now.day}`}: ${today.headline}`;
   $("job-title").textContent = job.title;
   $("job-text").replaceChildren(...job.text.map((textContent) => make("p", { textContent })));
   writeRows($("job-rows"), job.rows);
@@ -466,7 +465,7 @@ export const App = { page: new Page() };
 async function read() {
   const at = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
   if (ROUND) {
-    const town = await server.town().catch(() => null);
+    const town = await server.town().catch((error) => { now.refused = error; });
     now.clock = town?.clock ?? now.clock;
     const seen = town && JSON.stringify([town.answers, town.silent, town.log]);
     if (!town || seen === now.seen) {
@@ -495,7 +494,6 @@ function listen() {
   document.querySelectorAll("[data-result]").forEach((b) => b.addEventListener("click", () => writeTest(now.job.pipe, b.dataset.result === "dirty")));
   document.querySelectorAll("[data-tap]").forEach((b) => b.addEventListener("click", () => writeTap(now.job.ask, b.dataset.tap)));
   $("building").addEventListener("change", (event) => event.target.value && openPlace(event.target.value));
-  press("job-back", tabs.today);
   press("job-again", () => writeTest(now.job.pipe, null));
   press("job-new", () => {
     const { list } = planWith(0);
@@ -529,9 +527,8 @@ function listen() {
 async function begin() {
   const [loaded] = await Promise.all([import("./city/world.js"), read()]);
   if (ROUND && !now.seen) {
-    // The server does not know this try-out any more, or there is no server here. The recorded days need none.
-    location.replace(`./?day=${ROUND_DAY}`);
-    await new Promise(() => {});
+    noRound(now.refused);
+    await new Promise(() => {}); // Another page comes now.
   }
   world = { ...loaded, calm: loaded.calmView(loaded.net) };
   desk = openDesk(world.city, { tank: WORKS.tank, log: now.log });

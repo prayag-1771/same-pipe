@@ -10,7 +10,7 @@ import { newcomerAddress, newcomerFile, unpacked } from "../core/newcomer.js";
 import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
 import { ROUND_DAY, TRY_OUT, inRound, pageInRound } from "../core/round.js";
 import { stepsOf } from "../core/steps.js";
-import { chanceOfPipe, dayAt, dayName, follow, minutes, onDay, placeFor } from "../core/story.js";
+import { chanceOfPipe, dayAt, dayName, dirtyNear, follow, minutes, onDay, placeFor } from "../core/story.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../core/valve.js";
 import { checkedWorks, newsFor, withWorks } from "../core/works.js";
 import { Ledger, askInChat } from "./chat.js";
@@ -25,7 +25,7 @@ import { modelView } from "./town/view.js";
 import { Playback } from "./playback.js";
 import { Progress, stepSentence } from "./progress.js";
 import { Question, glassOf } from "./question.js";
-import { keepLooking, nextLook, pageHere, roundHere, startRound } from "./round.js";
+import { keepLooking, nextLook, noRound, pageHere, roundHere, startRound } from "./round.js";
 import { StripTest } from "./strip.js";
 import { WORDS } from "./words.js";
 import { ASK_WORDS, ROUND_WORDS } from "./words-ask.js";
@@ -207,9 +207,10 @@ export class App {
       const facts = Object.fromEntries(town.map((s) => [s.id, onDay(s, this.day)]));
       const place = placeFor(this.me.id, trace, facts);
       const alone = Object.keys(this.told).length ? placeFor(this.me.id, follow(this.town({}), this.day).trace, facts) : place;
-      const mine = buildings[this.me.id];
+      const { near, unsure } = dirtyNear(this.me.id, place, facts);
+      const mine = { ...buildings[this.me.id], ...(unsure && buildings[this.me.id].message === "none" && { message: "look" }) };
       const news = newsFor(this.me.id, this.works, this.day);
-      const why = reasonFor({ me: this.me.id, place, facts: facts[this.me.id], level: mine.message, caseState: mine.case, nameOf: this.bothNames, news });
+      const why = reasonFor({ me: this.me.id, place, facts: facts[this.me.id], level: mine.message, caseState: mine.case, nameOf: this.bothNames, news, near });
       const plan = valvePlan({ town, place, buildings });
       const water = waterToday({ sites: town, day: this.day, id: this.me.id, feeders: trace.feeders });
       const steps = stepsOf({ sites: town, me: this.me.id, day: this.day, place, trace, works: this.works, message: mine.message });
@@ -673,7 +674,7 @@ export class App {
     document.documentElement.dataset.mode = ROUND ? "round" : MODE;
     if (COUNTED) {
       this.server = new House(location.host + location.pathname, ROUND ? `./live/${ROUND}/` : "./");
-      const home = await this.server.home().catch((error) => ROUND && this.noRound(error));
+      const home = await this.server.home().catch((error) => ROUND && noRound(error));
       if (!home) {
         return new Promise(() => {}); // The page is on its way to another address.
       }
@@ -739,22 +740,9 @@ export class App {
     }
   }
 
-  /** This try-out cannot be played. If it is over, or this computer's clock is wrong, a new one begins, by the server's
-   *  clock. Without a server the page shows the recorded days. */
-  noRound({ status, answer }) {
-    if (status === 410 && Number.isFinite(answer?.now) && !sessionStorage.getItem("same-pipe:again")) {
-      sessionStorage.setItem("same-pipe:again", "1");
-      startRound(answer.now);
-      location.reload();
-    } else {
-      location.replace(`./?day=${ROUND_DAY}`);
-    }
-  }
-
   /** Look at all the websites again by itself: now and then on a quiet day, every few seconds while somebody is awaited.
    *  A hidden page does not ask, unless it has to show the question for a browser that cannot be reached otherwise. */
   keepLooking() {
-    sessionStorage.removeItem("same-pipe:again");
     const awaited = () => this.today().steps.some((s) => s.open) || (this.questionHere() && !this.questionHere().says);
     this.wake = keepLooking(() => (ROUND || (LIVE && awaited()) ? nextLook({ changedAt: this.changedAt, awaited: awaited() }) : ASK_EVERY), () => this.askNeighbours(true), { hiddenToo: () => this.question?.on === "phoneOpenOnly" });
   }
@@ -974,7 +962,8 @@ export class App {
     $("live-back").hidden = this.day === TOWN.today;
     $("live-say").textContent = this.day !== TOWN.today ? w.liveOlder(this.dayName(this.day))
       : asker ? [w.liveOther(this.name(asker.id), this.published(asker).reported), question ? "" : w.liveKnown(this.name(asker.id))].join(" ").trim()
-      : !steps.length ? w.liveStart : has("started") || has("dry") ? w.liveDone : has("waits") ? w.liveOver : steps.some((s) => s.kind === "people" && s.open) ? w.liveWaits : w.liveAsked;
+      : !steps.length ? w.liveStart : has("started") || has("dry") ? w.liveDone : has("waits") ? w.liveOver : steps.some((s) => s.kind === "people" && s.open) ? w.liveWaits
+      : has("tank") ? w.liveTank : has("gate") ? w.liveGate : has("few") || has("points") ? w.liveFew : w.liveAsked;
   }
 
   /** The question of another building, and the secretary's phone. */
@@ -994,7 +983,7 @@ export class App {
     const ownTank = place.kind === "tank" && place.before === this.me.id;
     const kind = mine.case === "closed" && mine.message === "none" ? "closed" : mine.message;
     $("verdict-box").dataset.level = kind;
-    $("advice-mark").setAttribute("href", `#s-${{ strong: "strong", careful: "careful" }[kind] ?? "none"}`);
+    $("advice-mark").setAttribute("href", `#s-${{ strong: "strong", careful: "careful", look: "wait" }[kind] ?? "none"}`);
     $("verdict-day").textContent = `${this.dayName(this.day)}${this.day === TOWN.today ? `, ${w.today}` : ""}`;
     $("verdict").textContent = kind === "strong" && ownTank ? w.tank : w[kind];
     $("reason").textContent = why[this.language];

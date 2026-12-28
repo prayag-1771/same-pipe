@@ -47,7 +47,7 @@ html:not(:lang(hi)) .nameplate.same span + span, html:lang(hi) .nameplate.same s
 .advice { display: flex; flex-direction: column; overflow: hidden; }
 .advice-head { --head: var(--raised); --on: var(--ink); display: flex; align-items: center; gap: 18px; padding: 20px 24px; background: var(--head); color: var(--on); border-bottom: 1px solid var(--line); transition: background .3s; }
 [data-level="strong"] .advice-head { --head: var(--alarm); --on: #fff; } [data-level="careful"] .advice-head { --head: var(--care); --on: var(--care-ink); } [data-level="closed"] .advice-head { --head: var(--good-wash); }
-.advice-mark { flex: none; width: 64px; height: 64px; color: var(--good); } #verdict-box:not([data-level]) .advice-mark { color: #5a645b; }
+.advice-mark { flex: none; width: 64px; height: 64px; color: var(--good); } #verdict-box:is(:not([data-level]), [data-level="look"]) .advice-mark { color: #5a645b; }
 .advice h2 { font-size: clamp(25px, 2.15vw, 33px); line-height: 1.16; letter-spacing: -.012em; } html:lang(hi) .advice h2 { line-height: 1.4; } #verdict-day { font-size: 15px; margin-top: 2px; }
 .advice-body { padding: 17px 24px 4px; font-size: 17px; } .advice-body p { max-width: 68ch; } .advice-body p:empty { display: none; } .advice-body p + p { margin-top: 8px; }
 .advice-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: auto; padding: 12px 24px 20px; } #case-line { flex: 1 1 200px; font-weight: 500; }

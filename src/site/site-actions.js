@@ -106,7 +106,7 @@ export function registerActions(actions) {
     effect: "irreversible",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["expectedAdvice"],
-      properties: { expectedAdvice: { type: "string", enum: ["strong", "careful", "none"], description: "The advice from website_get_water_status in this turn." } },
+      properties: { expectedAdvice: { type: "string", enum: ["strong", "careful", "look", "none"], description: "The advice from website_get_water_status in this turn." } },
     },
     execute: (args) => App.page.sendToHomes(args),
   });

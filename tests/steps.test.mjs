@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { checkedSite } from "../src/core/neighbours.js";
 import { stepsOf } from "../src/core/steps.js";
-import { follow, onDay, placeFor } from "../src/core/story.js";
+import { homesMessage, reasonFor } from "../src/core/messages.js";
+import { dirtyNear, follow, onDay, placeFor } from "../src/core/story.js";
 import { checkedWorks, withWorks } from "../src/core/works.js";
 import { morningFile, waterFile, worksFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
@@ -65,6 +66,29 @@ test("If everybody else says clear, the page asks for a look at its own gate, an
   assert.equal(day({}).find((s) => s.kind === "gate").open, true);
   assert.equal(day({ pipeTap: "clean" }).find((s) => s.kind === "tank").at, "gulmohar");
   assert.equal(day({ pipeTap: "dirty" }).find((s) => s.kind === "few").n, 1);
+});
+
+test("While nobody knows which pipe it is, the other buildings are told to look at their water first, and not that all is well", () => {
+  const at = (days, me) => {
+    const town = morning(days);
+    const { trace, buildings } = follow(town, 3);
+    const facts = Object.fromEntries(town.map((s) => [s.id, onDay(s, 3)]));
+    const place = placeFor(me, trace, facts);
+    const { unsure, near } = dirtyNear(me, place, facts);
+    const level = unsure ? "look" : buildings[me].message;
+    return { unsure, near, why: reasonFor({ me, place, facts: facts[me], level, caseState: "none", nameOf: (id) => ({ en: id, hi: id }), near }), level };
+  };
+  assert.match(at({}, "lakeview").why.en, /^No trouble has been reported/);
+  const open = at({ gulmohar: { dirty: 1, reported: "06:10" } }, "lakeview");
+  assert.deepEqual([open.unsure, open.near], [true, ["gulmohar"]]);
+  assert.equal(open.why.en, "gulmohar has bad water today. Nobody knows yet which pipe it comes in.");
+  for (const language of ["en", "hi"]) {
+    assert.equal(homesMessage("look", open.why, language).split("\n").length, 3, "a line on top, why, and what to do");
+  }
+  const tank = at({ gulmohar: { dirty: 1, pipeTap: "clean", reported: "06:10" } }, "lakeview");
+  assert.equal(tank.unsure, false, "its gate tap is clean, so it is its own tank");
+  assert.match(tank.why.en, /not on your pipe/);
+  assert.equal(at({ gulmohar: { dirty: 1, reported: "06:10" } }, "gulmohar").unsure, false, "the building itself boils its water");
 });
 
 test("Without a water department the page still says where it enters and writes the letter, and one building alone says that it is alone", () => {
