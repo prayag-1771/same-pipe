@@ -76,7 +76,9 @@ const warned = table(["", "250&nbsp;m radius", "Same&nbsp;Pipe"], [
 // What the water department did, from the same calculation as its own website.
 const files = BUILDINGS.map((b) => checkedSite(waterFile(b, (id) => `https://${id}.example/`), `https://${b.id}.example/`));
 const desk = openDesk(city, { tank: WORKS.tank, log: LOG });
-const [found, second] = [3, 4].map((day) => deskDay(desk, files, day));
+/** The department's five days, as its own desk sums each one up. */
+export const deskDays = TOWN.days.map(({ day }) => deskDay(desk, files, day));
+const [found, second] = [3, 4].map((day) => deskDays.find((d) => d.day === day));
 const job = (today, kind) => today.jobs.find((j) => j.kind === kind);
 const [closedPipe, round] = [job(found, "closed"), job(found, "round")];
 const fact = (name) => round.rows.find(([key]) => key === name)[1];

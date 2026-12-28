@@ -164,12 +164,12 @@
     <section class="sheet split assistant" id="assistant" aria-labelledby="assistant-heading">
       <div>
         <h2 id="assistant-heading">Ask about the city, or ask a building</h2>
-        <p>This page has two agents of its own. One knows the city, the method and the tests. The other asks a building’s own assistant, on that building’s website, after you say yes.</p>
+        <p>This page has two agents of its own. One knows the city, the method and the tests. The other asks the assistant of a building or of the water department, on its own website, after you say yes.</p>
         <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The rest of the page works without it.</p>
         <p class="key-note">The key stays in your browser. Everything else on this page works without one.</p>
         <ol id="ledger" class="ledger" aria-live="polite"></ol>
-        <div class="chips"><button type="button" data-ask-chat>Why does this work without a sensor in every street?</button><button type="button" data-ask-chat>Break the pipe before Mogra Lane and tell me what happens.</button><button type="button" data-ask-chat>Ask Saraswati School what happened outside its gate.</button></div>
-        <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings. An agent of another building is asked only after you agree.</p>
+        <div class="chips"><button type="button" data-ask-chat>Why does this work without a sensor in every street?</button><button type="button" data-ask-chat>Break the pipe before Mogra Lane and tell me what happens.</button><button type="button" data-ask-chat>Ask Saraswati School what happened outside its gate.</button><button type="button" data-ask-chat>Ask the water department why it closed a pipe on day 3.</button></div>
+        <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings. An agent on another website is asked only after you agree.</p>
       </div>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
@@ -182,10 +182,18 @@
     </section>
 
     <section class="sheet" id="sites">
-      <h2>Real websites, each with its own assistant</h2>
-      <p>Eight buildings in the west of the city, around Tank Road, have a website of their own. They really ask each other, at their own addresses, with no central server.</p>
-      <ul class="site-list">{{sites}}</ul>
-      <div class="ninth"><div><h3>Five days in these eight buildings</h3><p>How the websites asked each other, day by day, with a recorded run of the agents.</p></div><a class="button solid" href="case/">Open the case</a></div>
+      <h2>Nine real websites, on two sides</h2>
+      <p>The residents know what comes out of the tap. The water department knows where the pipes run. Only together do they find the leaking piece. So each side has its own websites, each with its own assistant, and they ask each other. There is no central server.</p>
+      <div class="two sides">
+        <div class="board"><h3>The residents: eight buildings around Tank Road</h3>
+          <p>Say how the tap looks, see whether to drink the water, where to get clean water until the repair, and what the department does about it.</p>
+          <ul class="site-list">{{sites}}</ul></div>
+        <div class="board"><h3>The water department: Motipura Water Works</h3>
+          <p>Its duty desk reads what the buildings publish. It shows which pipe is closed and why, which way the water comes round, who needs drinking water, where the crew tests next, and which new pipes to build first.</p>
+          <ol class="day-list">{{deskDays}}</ol>
+          <a class="button solid" href="{{desk}}">Open the duty desk</a></div>
+      </div>
+      <div class="ninth"><div><h3>Five days on Tank Road</h3><p>The whole case step by step: one leak, a second one behind it, and a recorded run of the agents.</p></div><a class="button solid" href="case/">Open the case</a></div>
       <div class="ninth"><div><h3>Add your building</h3><p>A short form makes a page for one more building. For a real building it hands over the whole website, ready to start.</p></div><a class="button" href="add/">Add a building</a></div>
     </section>
   </main>
