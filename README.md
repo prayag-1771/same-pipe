@@ -158,17 +158,22 @@ A resident asked "Where does the contamination enter, and what do the neighbours
 
 ### Other questions, with the same small model
 
-Tried on 27 December 2026 on the buildings' pages, before the water department had its own website. Each was asked once or twice, so this shows that a 2 GB model can do it, not how often it will.
+Tried on 28 December 2026 on all three kinds of sites. Each was asked once or twice, so this shows that a 2 GB model can do it, not how often it will.
 
-| Question | What the assistants did |
-|---|---|
-| My tap water is yellow and smells. Is it only my home? (English and Hindi) | Counted the tap, then said how many homes report the same, not to drink it, where the contamination enters, by when to close the tank valve, and that the warning waits for a yes |
-| Where does the contamination enter, and what do the neighbours say? | Asked both neighbours after permission, and gave the place, the chance and what each one said |
-| Write the letter to the water department. | Gave the page's letter word for word |
-| Ask Saraswati School what happened outside its gate. | Asked the school's own assistant after permission |
-| Is the water clean in Palm Grove? (Hindi) | Asked Palm Grove's assistant and gave its counts |
+| Asked on | Question | What the assistants did |
+|---|---|---|
+| The city | Break the pipe before Mogra Lane and tell me what happens. | Broke it on the map, and told how it was found and which way the water came round |
+| The city | Why does this work without a sensor in every street? | Said that the homes are the sensors, clean before the leak and dirty after it |
+| The city | Ask the water department why it closed a pipe on day 3. | Asked the department's own assistant after permission, and gave the pipe, the time and the reason |
+| Water department | We tested the closed pipe. It is dirty there. Where next? | Wrote the test down and named the next spot, 32 m along the pipe |
+| Water department | Which buildings need the tanker? (Hindi) | Named both, with litres and homes for each |
+| Water department | We have 5 lakh rupees, and one metre costs 2500. Which new pipes first? | Listed the pipes and valves that fit the money, in order |
+| Water department | Ask Saraswati School what happened outside its gate. | Asked the school's own assistant after permission |
+| A building | Where does the contamination enter, and what do the neighbours say? | Asked both neighbours after permission, and gave the place, the chance and what each one said |
+| A building | Why did the department close a pipe near us, and where do we get drinking water? | Told which pipe and when, and the two nearest places with their distance |
+| A building | My tap water is yellow and smells. Is it only my home? | Counted the tap, then said how many homes report the same, not to drink it and what to do until it is clean |
 
-Several of these went wrong at first. The model asked whether yellow water is dirty, and read its own instructions out to the resident. So the page now hands it finished facts, and no instruction that it could repeat.
+Four of these went wrong at first. The model read its own to-do list out to a resident, mixed up two buildings, and turned a test result round. So the pages now hand it finished sentences, and no instruction or open "if" that it could repeat.
 
 ### How a building works it out without a pipe map
 

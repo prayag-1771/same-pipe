@@ -250,7 +250,8 @@ export class App {
   /** The same for the assistant: finished sentences, with who gives water and how far away. */
   worksWords() {
     const w = SAID.en;
-    return this.today().news.map((n) => `${this.newsWords(n, "en").join(". ")}${n.kind === "drink" ? ` ${[...n.from.map((g) => `${this.name(g.id, "en")}: ${w.away(g.metres, g.homes)}`), ...(n.from.length && n.tanker ? [w.tankerFor(n.tanker)] : [])].join(". ")}` : ""}`.trim());
+    const water = (n) => [...n.from.map((g) => `${this.name(g.id, "en")}, ${w.away(g.metres, g.homes)}`), ...(n.tanker ? [w.tankerFor(n.tanker)] : [])].join(". ");
+    return this.today().news.map((n) => (n.kind === "drink" ? `Until our homes say that the tap is clean, they get drinking water here: ${water(n)}.` : this.newsWords(n, "en").join(". ")));
   }
 
   /** What the water department did on the day shown. */

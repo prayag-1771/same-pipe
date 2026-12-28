@@ -32,6 +32,7 @@ const arrows = (lines) => lines.map((nodes) => ({ key: `w ${nodes.join()}`, look
 const dots = (gives) => gives.map((g) => ({ key: `g ${g.from} ${g.to}`, look: "dots", colour: LINE.share, strong: 0.95, wide: 0.7, y: 0.22, walk: [g.from, g.to] }));
 const wheels = (valves) => valves.map((v, k) => ({ key: `v${k}`, kind: "leak", text: "Valve closed", on: { valve: v.pipe, at: v.at } }));
 const label = (key, kind, text, on) => ({ key, kind, text, on });
+
 /** A new pipe from city.better, by name. It is not in the network yet. */
 const newPipe = ({ place }, { a, b, metres, with: valves = [] }) => `${place(a)} to ${place(b)}, ${whole(metres)} m${valves.length ? `, with a valve at ${listed(valves.map((v) => place(v.at)))}` : ""}`;
 /** The backup pipes tried, as lines of a table: the chosen one first, and why each other one was refused. */
@@ -39,6 +40,14 @@ const waysTried = (desk, { best, tried }) => [
   ...(best ? [[best.open.map(desk.pipe).join(" and "), verdict(desk.all, best), true]] : []),
   ...tried.filter((w) => !w.ok && w.open.join() !== best?.open.join()).slice(0, 5).map((w) => [w.open.map(desk.pipe).join(" and "), verdict(desk.all, w), false]),
 ];
+/** What the last test in a closed pipe showed and what comes next, in finished sentences for the assistant. `test` is a job's. */
+export function testWords({ start, tests, next, from, to }) {
+  const last = tests.at(-1);
+  return {
+    ...(last && { written: `The water ${whole(last.at)} m after ${start} is ${last.dirty ? "dirty, so the leak lies before that spot" : "clean, so the leak lies after that spot"}.` }),
+    next: next === null ? `Dig between ${whole(from)} and ${whole(to)} m after ${start}. The leak lies there.` : `The next test is ${whole(next)} m after ${start}. ${whole(to - from)} m are left to search.`,
+  };
+}
 /** A closed pipe as a line, in per cent of its length: the part that is left to search or was dug up, the tests in it,
  *  and a label over the spot that counts now. `test` is what a job with a test has. */
 export function pipeLine({ metres, start, end, tests, from, to, next, done }) {
@@ -160,6 +169,7 @@ export function deskDay(desk, sites, day, { taps = {}, tests = {} } = {}) {
         cut.length ? `${names(cut)} ${cut.length === 1 ? "has" : "have"} no water until the repair. No backup pipe reaches them.` : "Until their homes say that the water is clean, they should not drink it. Clean buildings nearby share theirs.",
         better ? `One new pipe would change that: ${newPipe(desk, better)}.` : "",
       ].filter(Boolean),
+      ...(tanker && { tells: `A tanker brings ${listed(thirsty.filter((t) => t.tanker).map((t) => `${whole(t.tanker * JUST_ENOUGH)} litres to ${place(t.id)} for ${many(t.tanker, "home")}`))}. No other building needs one.` }),
       rows: tanker ? [["Tanker", `${whole(tanker * JUST_ENOUGH)} litres for ${many(tanker, "home")}`]] : [], head: "Who brings it",
       table: thirsty.map((t) => [place(t.id), [...t.from.map((g) => `${place(g.id)}, ${many(g.homes, "home")}`), ...(t.tanker ? [`Tanker, ${many(t.tanker, "home")}`] : [])].join(". ")]),
       look: `round:${[...new Set([...thirsty.map((t) => t.id), ...gives.map((g) => g.from)])].join(",")}`, trucks, better: better?.id,
@@ -303,7 +313,7 @@ export function placeCalled(desk, said) {
 /** A day at the desk as the assistant reads it, in finished sentences. `silent` are the names of the buildings that did not answer. */
 export const deskFacts = (today, { silent = [] } = {}) => ({
   ok: true, day: today.day, now: `${today.headline}${today.turned ? `, valves turned at ${today.turned}` : ""}`,
-  onTheDesk: today.jobs.map((j) => ({ what: `${j.title}. ${j.small}.`, why: j.text.join(" "), ...(j.rows.length + j.table.length && { facts: [...j.rows.map((r) => r.join(": ")), ...(j.head ? [`${j.head}:`] : []), ...j.table.map((r) => r.slice(0, 2).join(": "))] }) })),
+  onTheDesk: today.jobs.map((j) => ({ what: `${j.title}. ${j.small}.`, why: [j.tells, ...j.text].filter(Boolean).join(" "), ...(j.rows.length + j.table.length && { facts: [...j.rows.map((r) => r.join(": ")), ...(j.head ? [`${j.head}:`] : []), ...j.table.map((r) => r.slice(0, 2).join(": "))] }) })),
   buildingsSay: today.answers.map((a) => `${a.name}: ${a.dirty + a.clean ? `${a.dirty} of ${a.dirty + a.clean} homes say dirty` : "no answer yet"}${a.tap ? `, street tap ${a.tap}` : ""}${a.look === "dry" ? ", no water now" : ""}`),
   ...(silent.length && { didNotAnswer: silent }), rule: RULE, note: `${NOTE} The desk cannot say that water is safe to drink.`,
 });

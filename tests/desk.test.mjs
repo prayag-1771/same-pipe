@@ -10,7 +10,7 @@ import { checkedWorks } from "../src/core/works.js";
 import { layCity } from "../src/site/city/plan.js";
 import { calmView, pipesPlan } from "../src/site/city/play.js";
 import { parts, spotOn, walk } from "../src/site/city/spots.js";
-import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, placeCalled } from "../src/site/desk.js";
+import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, placeCalled, testWords } from "../src/site/desk.js";
 import { waterFile, worksFile } from "../src/town/publish.mjs";
 import { BUILDINGS, TOWN } from "../src/town/town.mjs";
 import { LOG, WORKS } from "../src/town/works.mjs";
@@ -200,4 +200,17 @@ test("the assistant reads finished sentences, short enough for one answer", () =
     assert.ok(JSON.stringify(facts).length < 6000, `day ${d.day}: ${JSON.stringify(facts).length} characters`);
     assert.match(facts.note, /simulated.*cannot say that water is safe/);
   }
+});
+
+test("After a pipe test the assistant gets finished sentences, and never both outcomes", () => {
+  const at = { start: "Saraswati School", metres: 126, from: 0, to: 63, next: 32, tests: [{ at: 63, dirty: true }] };
+  assert.deepEqual(testWords(at), { written: "The water 63 m after Saraswati School is dirty, so the leak lies before that spot.", next: "The next test is 32 m after Saraswati School. 63 m are left to search." });
+  assert.match(testWords({ ...at, tests: [{ at: 63, dirty: false }] }).written, /clean, so the leak lies after that spot/);
+  assert.equal(testWords({ ...at, from: 47, to: 63, next: null }).next, "Dig between 47 and 63 m after Saraswati School. The leak lies there.");
+  assert.ok(!("written" in testWords({ ...at, tests: [] })));
+});
+
+test("The assistant is told in one sentence which buildings get the tanker, and how much each", () => {
+  const { why } = deskFacts(DAYS[2]).onTheDesk.find((j) => j.what.startsWith("Drinking water"));
+  assert.match(why, /^A tanker brings 720 litres to Sai Krupa Society for 18 homes and 1,120 litres to Ashirwad Apartments for 28 homes\. No other building needs one\./);
 });

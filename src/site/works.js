@@ -4,7 +4,7 @@
 import { readAll } from "../core/neighbours.js";
 import { Ledger, askInChat } from "./chat.js";
 import { openCity } from "./city/open.js";
-import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled } from "./desk.js";
+import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled, testWords } from "./desk.js";
 import { $, make, writeRows, writeSteps } from "./parts.js";
 import { BUILDINGS, LOG, TOWN, WORKS } from "./town.js";
 
@@ -295,7 +295,7 @@ class Page {
       return { ok: false, reason: `The search is over: ${job.title}. ${job.small}.` };
     }
     writeTest(job.pipe, result === "start again" ? null : result === "dirty");
-    return { ok: true, pipe: desk.pipe(job.pipe), next: now.job.title, where: now.job.text[0], tests: now.job.table.map((r) => r.slice(0, 2).join(": ")), note: "Written down on this screen only. The leak and the crew are simulated." };
+    return { ok: true, pipe: desk.pipe(job.pipe), ...testWords(now.job.test), note: "Written down on this screen only. The leak and the crew are simulated." };
   }
 
   async recordTap(building, result) {
