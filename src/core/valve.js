@@ -26,13 +26,18 @@ export function valvePlan({ town, place, buildings }) {
 /**
  * One building's part of the plan: "close", "open" again after its homes closed the case, or null. Where the water
  * department has closed the leaking pipe, `news` from newsFor() says so, and `water` is from waterToday(). Then the
- * tank waits: "wash" until the first new water has washed the pipes, or "dry" while no water comes at all.
+ * tank waits: "wait" until somebody there starts the backup supply, "wash" until the first new water has washed the
+ * pipes, or "dry" while no water comes at all.
  */
 export function valveFor(id, plan, { message, case: state } = {}, { news = [], water } = {}) {
   const dry = news.find((n) => n.kind === "dry");
+  const wait = news.find((n) => n.kind === "wait");
   const round = news.find((n) => n.kind === "round" && n.wash);
   if (dry) {
     return { act: "dry", mended: dry.mended };
+  }
+  if (wait) {
+    return { act: "wait", by: wait.by };
   }
   if (round) {
     return { act: "wash", by: round.by, wash: round.wash, about: water.about, until: clockOf(minutes(water.about) + round.wash) };
@@ -68,6 +73,18 @@ export function caretakerMessage(valve, { me, dirtyHomes = 0, nameOf, language =
     ] : [
       "Keep the valve of our water tank closed. No water comes for now.",
       `The water department has closed the leaking pipe, and no other pipe reaches us. ${valve.mended ? "It is being replaced today." : "Water comes again when it is replaced."}`,
+      "Keep the valve closed until this page says to open it.", washed.en,
+    ]).join("\n");
+  }
+  if (valve.act === "wait") {
+    const by = nameOf(valve.by);
+    return (hi ? [
+      "हमारी टंकी का वाल्व बंद रखें।",
+      `टूटी पाइप बंद हो गई है। जल विभाग के शुरू करते ही पानी ${by.hi} की तरफ़ से आएगा। पहले वह सिर्फ़ पाइपें धोएगा।`,
+      "जब तक यह पेज वाल्व खोलने को न कहे, इसे बंद रखें।", washed.hi,
+    ] : [
+      "Keep the valve of our water tank closed.",
+      `The leaking pipe is closed. Water comes round by ${by.en} as soon as the water department starts it. At first it only washes the pipes.`,
       "Keep the valve closed until this page says to open it.", washed.en,
     ]).join("\n");
   }

@@ -4,6 +4,7 @@
 // times hint at who feeds whom. The hint is never certain, so many possible pipe maps are
 // tried, and each one counts by how well it explains the homes' answers.
 // Pure functions: no page, no network, no clock.
+import { aged } from "./ask.js";
 
 /** Chance that a home says "dirty" when its water is dirty, and when it is not. */
 export const SAYS_DIRTY_IF_DIRTY = 0.85;
@@ -46,7 +47,8 @@ const LOG_CLEAN = Math.log((1 - SAYS_DIRTY_IF_DIRTY) / (1 - SAYS_DIRTY_IF_CLEAN)
 /** At or above these chances a building gets the strong message or the careful one. */
 export const STRONG = 0.5;
 export const CAREFUL = 0.15;
-/** Fewer homes than this saying "dirty" is a bad day, not an alarm. */
+/** Fewer signs than this are a bad day, not an alarm. A home that says "dirty" is one sign, and so is a dirty street
+ *  tap: whoever looked at it saw the water before any building's own tank. */
 export const HOMES_FOR_ALARM = 3;
 
 /** A small seeded random generator, so the same answers always give the same result. */
@@ -94,11 +96,11 @@ export function likelyFeeders(buildings) {
   });
 }
 
-/** What a building's homes say, as evidence for dirty water: above 0 for, below 0 against. */
-function homesEvidence({ dirty = 0, clean = 0 }) {
+/** What a building's homes say, as evidence for dirty water: above 0 for, below 0 against. `ago` is how old it is. */
+function homesEvidence({ dirty = 0, clean = 0, ago }) {
   const all = dirty + clean;
   const scale = all > MOST_HOMES_COUNTED ? MOST_HOMES_COUNTED / all : 1;
-  return (dirty * LOG_DIRTY + clean * LOG_CLEAN) * scale;
+  return aged((dirty * LOG_DIRTY + clean * LOG_CLEAN) * scale, ago);
 }
 
 /** The tap before the building's own tank says whether the street pipe itself is dirty. */
@@ -118,11 +120,12 @@ function chlorineEvidence(chlorine) {
 
 /**
  * Work out where the contamination enters and how likely each building is to get dirty water.
- * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, chlorine?, near?}. `near` is
- * what its assistant told: "drain", "dug" or "nothing". It is left out for a building nobody asked.
+ * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, chlorine?, ago?, near?}. `ago` is how many
+ * days old its answer is. `near` is what its assistant told: "drain", "dug" or "nothing". It is left out for a
+ * building nobody asked.
  *
  * Returns {
- *   homesDirty, alarm,
+ *   homesDirty, signs, alarm,
  *   chance:  {id: 0..1}  that the building's water is dirty,
  *   entries: [{kind: "pipe"|"tank", before, after, chance}] most likely first; the dirt
  *            enters between `after` (a building's id or "main") and `before`,
@@ -133,7 +136,8 @@ function chlorineEvidence(chlorine) {
 export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
   const n = buildings.length;
   const homesDirty = buildings.reduce((sum, b) => sum + (b.dirty || 0), 0);
-  const result = { homesDirty, alarm: homesDirty >= HOMES_FOR_ALARM, chance: {}, entries: [], nothing: 1, feeders: {} };
+  const signs = homesDirty + buildings.filter((b) => b.pipeTap === "dirty").length;
+  const result = { homesDirty, signs, alarm: signs >= HOMES_FOR_ALARM, chance: {}, entries: [], nothing: 1, feeders: {} };
   if (n === 0) {
     return result;
   }
@@ -141,7 +145,7 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
   const order = feeders.map((f) => f.index);
   const homes = buildings.map(homesEvidence);
   // Both are about the street pipe, before the building's own tank.
-  const tap = buildings.map((b) => pipeTapEvidence(b.pipeTap) + chlorineEvidence(b.chlorine));
+  const tap = buildings.map((b) => aged(pipeTapEvidence(b.pipeTap) + chlorineEvidence(b.chlorine), b.ago));
   const near = buildings.map((b) => Math.log(NEAR[b.near] ?? 1));
   const random = seeded(seed);
   // Every weight is divided by e^highest, so large towns do not overflow. No subtree can

@@ -1,6 +1,7 @@
 // What one building's site knows and decides on a given day, from the buildings that
 // answered. Only plain data goes in and comes out, so the page, the assistant, other
 // sites and the tests all use the same rules.
+import { recordOf } from "./ask.js";
 import { nearBy } from "./notes.js";
 import { HOMES_FOR_ALARM, messageFor, metresApart, traceDirt } from "./pipe.js";
 
@@ -34,6 +35,14 @@ export function onDay(site, day) {
   };
 }
 
+/** What is known about a building on `day`: its answers of that day, or the newest ones from the two days before, with
+ *  `ago` in days. */
+export function knownOn(site, day) {
+  const facts = onDay(site, day);
+  const record = facts.dirty + facts.clean || facts.pipeTap || facts.chlorine ? null : recordOf(site, day);
+  return record ? { ...facts, dirty: record.dirty, clean: record.clean, pipeTap: record.pipeTap, chlorine: record.chlorine, ago: record.ago } : facts;
+}
+
 /**
  * The state of a building's case. Only its own residents can close it: a repair claim is a
  * question to them, one "still dirty" reopens it, and silence leaves it open.
@@ -55,7 +64,7 @@ export function follow(sites, day) {
   const history = [];
   let trace = traceDirt([]);
   for (let d = 1; d <= day; d += 1) {
-    const today = sites.map((s) => onDay(s, d));
+    const today = sites.map((s) => knownOn(s, d));
     trace = traceDirt(today);
     sites.forEach((site, i) => {
       const facts = site.days.find((x) => x.day === d) || {};
@@ -63,7 +72,7 @@ export function follow(sites, day) {
       const open = !["none", "closed"].includes(before.case);
       const fresh = messageFor(today[i], trace);
       if (open && facts.repairClaim) {
-        const next = caseAfterRepair(today[i]);
+        const next = caseAfterRepair(onDay(site, d));
         state[site.id] = { case: next, message: next === "closed" ? "none" : before.message };
       } else if (open) {
         state[site.id] = { case: before.case, message: before.message === "strong" ? "strong" : fresh };
@@ -134,7 +143,7 @@ export function chanceOfPipe(trace, after, before) {
 export const circle = (sites, day) => circleOf(sites.map((s) => onDay(s, day)));
 
 export function circleOf(today) {
-  if (today.reduce((sum, b) => sum + b.dirty, 0) < HOMES_FOR_ALARM) {
+  if (today.reduce((sum, b) => sum + b.dirty + (b.pipeTap === "dirty" ? 1 : 0), 0) < HOMES_FOR_ALARM) {
     return { centre: null, inside: [] };
   }
   const centre = today.reduce((a, b) => (b.dirty > a.dirty ? b : a));

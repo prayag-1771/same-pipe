@@ -1,15 +1,17 @@
 // The water department's desk. It runs the same loop as the simulated city, but here the homes' answers come from
 // the buildings' own websites, and the repairs from the department's log. The department knows the pipes, the
-// buildings know their taps, and only both together show which piece leaks.
+// buildings know their taps, and only both together show which piece leaks. The valves around it close by themselves.
+// The backup supply starts when somebody at the department has pressed one button.
 // What comes out for the buildings is one small file: for each day which pipes are closed, which way the water
-// comes, how much later, and who gives water to whom.
+// comes, from when, and who gives water to whom.
 // Pure functions: no page, no network, no clock.
+import { clockOf } from "./arrival.js";
 import { ready, supply } from "./backup.js";
 import { webAddress } from "./neighbours.js";
 import { METRES_PER_MINUTE } from "./pipe.js";
 import { loop } from "./rescue.js";
 import { halve, shareWater } from "./share.js";
-import { minutes, onDay } from "./story.js";
+import { knownOn, minutes, onDay } from "./story.js";
 
 /** The streets of one tank, as a network of its own: the department looks for a leak tank by tank. */
 export function areaOf(city, tank) {
@@ -18,26 +20,29 @@ export function areaOf(city, tank) {
   return ready({ name: city.name, tanks: city.tanks.filter((t) => t.id === tank), places: city.places.filter((p) => mine.has(p.id)), pipes: inside(city.pipes), links: inside(city.links) });
 }
 
-/** What one building's website says about one day, as the loop reads it. Nothing when nobody there has answered. */
-function saidOn(site, day) {
-  const { dirty, clean, pipeTap, chlorine } = onDay(site, day);
-  return dirty + clean || pipeTap || chlorine ? { dirty, clean, ...(pipeTap && { tap: pipeTap }), ...(chlorine && { chlorine }) } : null;
+/** What one building's website says about one day, as the loop reads it. Nothing when nobody there has answered. On the
+ *  first day of a case, an answer from the two days before stands in, with its age. */
+function saidOn(site, day, first) {
+  const { dirty, clean, pipeTap, chlorine, ago } = (first ? knownOn : onDay)(site, day);
+  return dirty + clean || pipeTap || chlorine ? { dirty, clean, ...(pipeTap && { tap: pipeTap }), ...(chlorine && { chlorine }), ...(ago && { ago }) } : null;
 }
 
 /** The buildings' websites and the department's log, as the loop's city. `looks` collects the street taps it wants looked at.
- *  `log` is {turned: {day: "HH:MM"}, repairs: {day: [{pipe, at}]}, taps: {day: {place: "dirty" | "clean"}}}: when valves turned,
- *  where the crews found a leak, and the street taps the department's own people looked at. */
+ *  `log` is {turned: {day: "HH:MM"}, approved: {day: "HH:MM"}, repairs: {day: [{pipe, at}]}, taps: {day: {place: "dirty" | "clean"}}}:
+ *  when valves turned, when the backup supply was started, where the crews found a leak, and the street taps the
+ *  department's own people looked at. */
 function told(net, sites, log, lastDay, looks) {
   let today = 0;
   return {
     goesOn: true,
-    morning(state, day) {
+    starts: (day) => Boolean(log.approved?.[day]),
+    morning(state, day, first) {
       if (day > lastDay) {
         return null;
       }
       today = day;
       const { dry } = supply(net, state);
-      const said = Object.fromEntries(sites.filter((s) => net.at.has(s.id) && !dry.includes(s.id)).map((s) => [s.id, saidOn(s, day)]).filter(([, answers]) => answers));
+      const said = Object.fromEntries(sites.filter((s) => net.at.has(s.id) && !dry.includes(s.id)).map((s) => [s.id, saidOn(s, day, first)]).filter(([, answers]) => answers));
       for (const [id, tap] of Object.entries(log.taps?.[day] ?? {})) {
         said[id] = { dirty: 0, clean: 0, ...said[id], tap };
       }
@@ -67,8 +72,8 @@ export function worksUpTo(net, sites, day, log = {}) {
 
 /**
  * How each place's water runs in a state of the valves, against a normal day: null for the usual way, "none", or
- * {by, into, later}. `into` is the building where the backup pipe comes in, `by` the building it comes from,
- * and `later` how many minutes longer the water is on its way.
+ * {by, into, later, after}. `into` is the building where the backup pipe comes in, `by` the building it comes from,
+ * `later` how many minutes longer the water is on its way than usual, and `after` how many it needs from `by`.
  */
 export function waysIn(net, state) {
   const usual = supply(net, {}).fed;
@@ -84,7 +89,8 @@ export function waysIn(net, state) {
         round = { by: from, into: at };
       }
     }
-    return round && { ...round, later: Math.max(0, Math.ceil((fed.get(id).metres - usual.get(id).metres) / METRES_PER_MINUTE)) };
+    const walk = (metres) => Math.max(0, Math.ceil(metres / METRES_PER_MINUTE));
+    return round && { ...round, later: walk(fed.get(id).metres - usual.get(id).metres), after: walk(fed.get(id).metres - fed.get(round.by).metres) };
   };
 }
 
@@ -94,12 +100,14 @@ const behind = (steps, pipe) => steps.filter((s) => s.kind === "close" && s.pipe
 /**
  * What the department's website publishes for the buildings, from what worksUpTo() gave:
  * [{
- *   day, turned: "HH:MM" when valves turned that day, early: true when that was before the homes behind got the
- *   day's water, so the day's answers are still about the water before,
+ *   day, turned: "HH:MM" when valves turned that day, approved: "HH:MM" when somebody at the department started the
+ *   backup supply that day. The day's answers are then about the water before,
+ *   starts: homes       how many homes get water as soon as somebody starts it,
  *   closed: [{from, to, metres, sure, since}], repaired: [{from, to, metres, tests, dug}],
  *   buildings: {id: {
- *     water: {by, into, later, wash}   the way that day's water comes, when it is not the usual one. The first `wash`
- *                                      minutes only wash the pipes
+ *     water: {by, into, later}         the way that day's water comes, when it is not the usual one. On the day it is
+ *                                      started also {at, wash}: when it is here, and how long it only washes the pipes
+ *     wait: {by, into}                 its pipe is closed, and water comes this way as soon as the backup supply starts
  *     none: true                       no water from now on, until the repair
  *     from: [{id, homes, metres}]      who gives this building clean water
  *     tanker: homes                    how many of its homes a tanker serves
@@ -118,27 +126,31 @@ export function publicDays(net, sites, { steps, desk, looks }, log = {}) {
     const today = steps.filter((s) => s.day === d.day);
     const facts = new Map(mine.map((s) => [s.id, onDay(s, d.day)]));
     const saysClean = (id) => facts.get(id)?.clean > 0 && !facts.get(id).dirty;
-    const [came, now] = [waysIn(net, d.came), waysIn(net, d.now)];
-    const turned = log.turned?.[d.day];
+    const [came, now, wanted] = [waysIn(net, d.came), waysIn(net, d.now), waysIn(net, d.wanted)];
     const shut = d.repaired ? [] : d.found;
-    const first = Math.min(...shut.filter((pipe) => foundOn(pipe).day === d.day).flatMap((pipe) => behind(steps, pipe)).map((id) => facts.get(id)?.minute ?? Infinity));
-    const early = Boolean(turned) && minutes(turned) < first && first < Infinity;
+    const turned = today.some((s) => s.kind === "close") ? log.turned?.[d.day] : undefined;
+    const waits = (id) => now(id) === "none" && wanted(id) !== "none";
+    // Started today: before, these buildings were dry or got the water of the closed pipe.
+    const isNew = (id) => Boolean(now(id)) && now(id) !== "none" && JSON.stringify(now(id)) !== JSON.stringify(came(id));
+    const approved = mine.some((s) => isNew(s.id)) ? log.approved?.[d.day] : undefined;
     // Until their homes have said "clean" after the pipe was closed, those behind it get their drinking water elsewhere.
     const waiting = [...new Set(d.found.flatMap((pipe) => behind(steps, pipe).filter((id) => foundOn(pipe).day === d.day || !saysClean(id))))];
     const { gives, tanker } = shareWater(waiting.map((id) => net.at.get(id)), mine.filter((s) => !waiting.includes(s.id) && now(s.id) !== "none" && saysClean(s.id)).map((s) => net.at.get(s.id)));
     const left = new Map(waiting.map((id) => [id, net.at.get(id).homes - gives.filter((g) => g.to === id).reduce((n, g) => n + g.homes, 0)]));
     const pairs = (key, other, id) => gives.filter((g) => g[key] === id).map((g) => ({ id: g[other], homes: g.homes, metres: g.metres }));
-    const way = (id) => (early ? now(id) : came(id));
-    const washes = today.filter((s) => s.kind === "ways" && s.best);
-    const wash = (id) => (early ? washes.find((w) => w.places.includes(id))?.best.wash : undefined);
+    const way = (id) => (approved ? now(id) : came(id));
+    const wash = (id) => steps.findLast((s) => s.kind === "ways" && s.best && s.day <= d.day && s.places.includes(id))?.best.wash;
+    /** When new water is at a building on the day the backup supply starts. Never before the day's own water could be. */
+    const at = (id, { after, later }) => clockOf(Math.max(minutes(approved) + after, facts.get(id).minute + later));
     const look = !d.tanks.length || shut.length ? [] : d.tanks.filter((id) => !facts.get(id)?.pipeTap && !log.taps?.[d.day]?.[id]);
     const entry = (id) => {
       const water = way(id);
       const [from, to] = [pairs("to", "from", id), pairs("from", "to", id)];
       const through = mine.filter((s) => way(s.id)?.by === id).map((s) => s.id);
       return {
-        ...(water && water !== "none" && { water: { ...water, ...(wash(id) && { wash: wash(id) }) } }),
-        ...(now(id) === "none" && { none: true }),
+        ...(water && water !== "none" && !waits(id) && { water: { by: water.by, into: water.into, later: water.later, ...(approved && isNew(id) && { at: at(id, water), wash: wash(id) }) } }),
+        ...(waits(id) && { wait: { by: wanted(id).by, into: wanted(id).into } }),
+        ...(now(id) === "none" && !waits(id) && { none: true }),
         ...(from.length && { from }),
         ...(left.get(id) > 0 && { tanker: left.get(id) }),
         ...(to.length && { gives: to }),
@@ -147,8 +159,9 @@ export function publicDays(net, sites, { steps, desk, looks }, log = {}) {
         ...(d.tanks.includes(id) && !look.includes(id) && { tank: true }),
       };
     };
+    const starts = mine.filter((s) => waits(s.id)).reduce((n, s) => n + net.at.get(s.id).homes, 0);
     return {
-      day: d.day, ...(turned && { turned }), ...(early && { early }),
+      day: d.day, ...(turned && { turned }), ...(approved && { approved }), ...(starts && { starts }),
       closed: shut.map((pipe) => ({ ...piece(pipe), sure: foundOn(pipe).sure, since: foundOn(pipe).day })),
       repaired: (today.find((s) => s.kind === "repair")?.jobs ?? []).map((j) => ({ ...piece(j.pipe), tests: j.tests.length, dug: Math.round(j.to - j.from) })),
       buildings: Object.fromEntries(mine.map((s) => [s.id, entry(s.id)]).filter(([, e]) => Object.keys(e).length)),
@@ -176,9 +189,10 @@ export function checkedWorks(raw, address) {
     return null;
   }
   const building = (b) => {
-    const { water } = b ?? {};
+    const { water, wait } = b ?? {};
     const tried = {
-      water: name(water?.by) && name(water?.into) ? { by: water.by, into: water.into, later: whole(water.later, 240), ...(whole(water.wash, 600) && { wash: whole(water.wash, 600) }) } : null,
+      water: name(water?.by) && name(water?.into) ? { by: water.by, into: water.into, later: whole(water.later, 240), ...(clock(water.at) && { at: water.at }), ...(whole(water.wash, 600) && { wash: whole(water.wash, 600) }) } : null,
+      wait: name(wait?.by) && name(wait?.into) ? { by: wait.by, into: wait.into } : null,
       none: b?.none === true, from: pairsIn(b?.from), tanker: whole(b?.tanker, 5000), gives: pairsIn(b?.gives),
       through: some(b?.through).map(name).filter(Boolean), look: b?.look === true, tank: b?.tank === true,
     };
@@ -188,7 +202,7 @@ export function checkedWorks(raw, address) {
     id: raw.id, address, name: text(raw.name, 60) || raw.id, nameHi: text(raw.nameHi, 60), page: webAddress(raw.page || "./", address),
     backup: some(raw.backup).map(pieceIn).filter((p) => p.from && p.to),
     days: some(raw.days).map((d) => ({
-      day: whole(d?.day, 31), turned: clock(d?.turned), early: d?.early === true,
+      day: whole(d?.day, 31), turned: clock(d?.turned), approved: clock(d?.approved), starts: whole(d?.starts, 99999),
       closed: some(d?.closed).map((p) => ({ ...pieceIn(p), sure: Math.max(0, Math.min(1, Number(p?.sure) || 0)), since: whole(p?.since, 31) })).filter((p) => p.from && p.to),
       repaired: some(d?.repaired).map((p) => ({ ...pieceIn(p), tests: whole(p?.tests, 20), dug: whole(p?.dug, 9999) })).filter((p) => p.from && p.to),
       buildings: Object.fromEntries(Object.entries(d?.buildings && typeof d.buildings === "object" ? d.buildings : {}).slice(0, 60).filter(([id]) => name(id)).map(([id, b]) => [id, building(b)])),
@@ -200,7 +214,8 @@ export function checkedWorks(raw, address) {
  * What the department's file means for one building on one day, the most urgent first. Each is one thing to tell:
  *   look      it asks for a look at the street tap, before the building's own tank
  *   drink     clean water until its homes say "clean": {from: [{id, homes, metres}], tanker: homes}
- *   round     the water comes by another pipe: {pipe, turned, by, later, wash, fresh, mended}
+ *   wait      its pipe is closed, and the water department has not started the backup supply yet: {pipe, turned, by}
+ *   round     the water comes by another pipe: {pipe, turned, by, later, at, wash, fresh, mended}
  *   dry       no water comes, because no other pipe reaches it: {pipe, turned, fresh, mended, second}
  *   repaired  the pipes before it were replaced the day before: {pipes: how many}
  *   wash      the dirt is in its own tank, so no pipe is closed
@@ -215,28 +230,31 @@ export function newsFor(id, works, day) {
   if (!today) {
     return [];
   }
-  const { water, none, from, tanker, gives, through, look, tank } = today.buildings[id] ?? {};
-  const pipe = none ? today.closed.findLast((p) => p.since === day) ?? today.closed.at(-1) : today.closed.find((p) => p.to === water?.into) ?? today.closed[0];
+  const { water, wait, none, from, tanker, gives, through, look, tank } = today.buildings[id] ?? {};
+  const pipe = none ? today.closed.findLast((p) => p.since === day) ?? today.closed.at(-1) : today.closed.find((p) => p.to === (water ?? wait)?.into) ?? today.closed[0];
   const about = pipe && { pipe, turned: today.turned, fresh: pipe.since === day, mended: today.repaired.some((p) => p.from === pipe.from && p.to === pipe.to) };
   const before = dayOf(day - 1);
-  const cut = before?.buildings[id]?.water || before?.buildings[id]?.none;
+  const cut = ["water", "wait", "none"].some((key) => before?.buildings[id]?.[key]);
   const outside = today.repaired.find((p) => p.from === id || p.to === id);
   return [
     look && { kind: "look" },
     (from || tanker) && { kind: "drink", from: from ?? [], tanker: tanker ?? 0 },
     none && about && { kind: "dry", ...about, second: today.closed.length > 1 },
+    wait && about && { kind: "wait", ...about, ...wait },
     water && !none && about && { kind: "round", ...about, ...water },
-    before?.repaired.length > 0 && cut && !water && !none && { kind: "repaired", pipes: before.repaired.length },
+    before?.repaired.length > 0 && cut && !water && !wait && !none && { kind: "repaired", pipes: before.repaired.length },
     tank && { kind: "wash" },
     gives && { kind: "give", to: gives },
     through && { kind: "through", who: through },
-    outside && !water && !none && { kind: "dig", pipe: outside, tests: outside.tests, dug: outside.dug },
+    outside && !water && !wait && !none && { kind: "dig", pipe: outside, tests: outside.tests, dug: outside.dug },
   ].filter(Boolean);
 }
 
 /**
- * The buildings' sites with the way their water comes on each day: `way` for that day's water, and `tasted` for the
- * water its answers are about. On a day when valves turned early, those are still about the water of the day before.
+ * The buildings' sites with the way their water comes on each day: `way` for the water that comes from now on, and
+ * `tasted` for the water its answers are about. On the day the backup supply starts, those are still about the water
+ * before, and so is a press on "the water has come" from before the valves turned: that one moves to `cameBefore`.
+ * `stopped` says that no water comes at the moment.
  * A real building has no department here, and an invented one never decides anything about it.
  */
 export function withWorks(sites, works) {
@@ -244,8 +262,11 @@ export function withWorks(sites, works) {
   const way = (id, day) => dayOf.get(day)?.buildings[id]?.water;
   return sites.map((site) => (site.live ? site : {
     ...site, days: site.days.map((d) => {
-      const [today, tasted] = [way(site.id, d.day), way(site.id, dayOf.get(d.day)?.early ? d.day - 1 : d.day)];
-      return today || tasted ? { ...d, ...(today && { way: today }), ...(tasted && { tasted }) } : d;
+      const { turned, approved, buildings = {} } = dayOf.get(d.day) ?? {};
+      const [today, tasted] = [way(site.id, d.day), way(site.id, approved ? d.day - 1 : d.day)];
+      const stopped = Boolean(buildings[site.id]?.wait);
+      const old = d.came && turned && d.came < turned && (today?.at || stopped);
+      return today || tasted || old || stopped ? { ...d, ...(today && { way: today }), ...(tasted && { tasted }), ...(stopped && { stopped }), ...(old && { came: undefined, cameBefore: d.came }) } : d;
     }),
   }));
 }

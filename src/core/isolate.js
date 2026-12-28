@@ -2,6 +2,7 @@
 // with the valves set differently. Closing a pipe is also a question: what changes in the taps the next
 // morning says whether it was the right one, and whether there is another.
 // Pure functions: no page, no network, no clock.
+import { SAME_WATER } from "./ask.js";
 import { pieceOf, supply } from "./backup.js";
 import { risk } from "./causes.js";
 import { MOST_HOMES_COUNTED, NO_CHLORINE_IF_CLEAN, NO_CHLORINE_IF_DIRTY, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY } from "./pipe.js";
@@ -19,8 +20,8 @@ const NONE = 0.3;
 export const SURE = 0.9;
 /** and below this, somebody looks at the street taps beside it first. */
 export const CERTAIN = 0.98;
-/** Homes behind a pipe that must report dirty water before its valves move, */
-export const HOMES_NEEDED = 3;
+/** Signs of dirty water behind a pipe before its valves move. A home that says so is one, and a dirty street tap is one, */
+export const SIGNS_NEEDED = 3;
 /** in at least this many buildings. If only one building lies behind it, its street tap must be dirty too. */
 export const BUILDINGS_NEEDED = 2;
 /** Someone who looks at the street tap, before the building's own tank, sees it right this often. */
@@ -41,9 +42,10 @@ export function reaches(net, state) {
   return { lists, dry };
 }
 
-/** What one morning's answers from a place weigh if its homes get dirty water, and if they get clean water. */
+/** What one morning's answers from a place weigh if its homes get dirty water, and if they get clean water. An answer
+ *  from a day or two before may be about other water, so it weighs less: `ago` is its age in days. */
 function weigh(said = {}) {
-  const { dirty = 0, clean = 0, tap, chlorine } = said;
+  const { dirty = 0, clean = 0, tap, chlorine, ago = 0 } = said;
   const all = dirty + clean;
   const scale = all > MOST_HOMES_COUNTED ? MOST_HOMES_COUNTED / all : 1;
   const of = (p) => Math.exp(scale * (dirty * Math.log(p) + clean * Math.log(1 - p)));
@@ -51,8 +53,11 @@ function weigh(said = {}) {
   if (chlorine) {
     [street, fine] = chlorine === "none" ? [street * NO_CHLORINE_IF_DIRTY, fine * NO_CHLORINE_IF_CLEAN] : [street * (1 - NO_CHLORINE_IF_DIRTY), fine * (1 - NO_CHLORINE_IF_CLEAN)];
   }
+  const same = SAME_WATER[ago] ?? 0;
+  const now = (dirtyNow, cleanNow) => same * dirtyNow + (1 - same) * cleanNow;
+  const calm = of(SAYS_DIRTY_IF_CLEAN);
   // The first two are what the homes say. The last two are about the street tap, before the building's own tank.
-  return { dirty: of(SAYS_DIRTY_IF_DIRTY), clean: of(SAYS_DIRTY_IF_CLEAN), street, fine };
+  return { dirty: now(of(SAYS_DIRTY_IF_DIRTY), calm), clean: calm, street: now(street, fine), fine };
 }
 
 /**
@@ -209,17 +214,20 @@ export function placesBehind(net, state, piece) {
 /** Whether enough people behind a piece have spoken for its valves to move. One person never moves one. */
 export function heard(net, state, piece, rounds) {
   const behind = placesBehind(net, state, piece);
-  let homes = 0;
+  let signs = 0;
   let tap = false;
   const buildings = new Set();
   for (const { said } of rounds) {
     for (const id of behind) {
       if (said[id]?.dirty) {
-        homes += said[id].dirty;
+        signs += said[id].dirty;
         buildings.add(id);
       }
-      tap ||= said[id]?.tap === "dirty";
+      if (said[id]?.tap === "dirty") {
+        signs += 1;
+        tap = true;
+      }
     }
   }
-  return homes >= HOMES_NEEDED && (buildings.size >= BUILDINGS_NEEDED || tap);
+  return signs >= SIGNS_NEEDED && (buildings.size >= BUILDINGS_NEEDED || tap);
 }

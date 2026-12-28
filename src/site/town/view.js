@@ -11,7 +11,7 @@ const percent = (x) => Math.min(99, Math.round(x * 100));
  * pipes, from checkedWorks(): then the town shows the closed pipe and the way the water takes round it.
  */
 export function modelView({ town, trace, buildings, facts, place, day, me, name, words, nameOf, usual, shut = [], works = null, links = [] }) {
-  const { closed = [], early = false, buildings: served = {} } = works ?? {};
+  const { closed = [], buildings: served = {} } = works ?? {};
   const round = Object.values(served).find((b) => b.water)?.water;
   // The department has the pipe map. Where it closed a pipe, no other one is possible any more.
   const cut = place.kind === "pipe" ? closed.find((p) => p.to === place.before) : null;
@@ -29,15 +29,15 @@ export function modelView({ town, trace, buildings, facts, place, day, me, name,
       maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark, shut: words.shutMark, cut: words.cutMark, round: words.roundMark,
     },
     buildings: town.map((s) => {
-      const { water, none } = served[s.id] ?? {};
+      const { water, wait, none } = served[s.id] ?? {};
       const chance = trace.chance[s.id];
       return {
         id: s.id, name: nameOf(s.id), board: s.name, x: s.x, y: s.y, homes: s.homes, kind: s.kind, minute: minutes(s.arrives) + (water?.later ?? 0),
         dirty: facts[s.id].dirty, clean: facts[s.id].clean, level: buildings[s.id].message,
-        // When the valves turned before the morning's water, that water is clean. What the homes said, and what
-        // still stands in the pipes, is the water of the day before.
-        ...(early && water ? { chance: 0, was: chance } : { chance }),
-        shut: shut.includes(s.id), dry: none === true,
+        // From the moment the valves close, no dirty water comes any more. What the homes spoke of, and what still
+        // stands in the pipes, is the water before that. It moves on when the backup supply starts.
+        ...(water?.at || wait ? { chance: 0, was: chance } : { chance }),
+        shut: shut.includes(s.id), dry: none === true || Boolean(wait),
       };
     }),
   };

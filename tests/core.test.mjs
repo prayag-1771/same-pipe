@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readAnswer } from "../src/core/answers.js";
 import { usualMinutes, waterToday, withUsualTimes } from "../src/core/arrival.js";
+import { FRESH_DAYS, aged, askingOf, questionFor, recordOf } from "../src/core/ask.js";
 import { departmentLetter, homesMessage, reasonFor } from "../src/core/messages.js";
 import { askAround, checkedSite, webAddress } from "../src/core/neighbours.js";
 import { likelyFeeders, traceDirt } from "../src/core/pipe.js";
-import { caseAfterRepair, circle, follow, onDay, placeFor, whereItEnters } from "../src/core/story.js";
+import { caseAfterRepair, circle, follow, knownOn, onDay, placeFor, whereItEnters } from "../src/core/story.js";
 import { colourAt, readStrip } from "../src/core/strip.js";
 import { dirtyBelow, trials } from "../src/core/trial.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../src/core/valve.js";
@@ -29,6 +30,53 @@ const read = async (a) => {
   if (!FILES[a]) throw new Error("no such site");
   return structuredClone(FILES[a]);
 };
+/** The town with other facts on one day: {id: {dirty, clean, ...}}. Whoever is not named has no answers on that day. */
+const withDay = (day, facts, sites = TOWN_SITES) => sites.map((s) => ({ ...s, days: s.days.map((d) => (d.day === day ? { day, dirty: 0, clean: 0, ...facts[s.id] } : d)) }));
+/** Day 3 as it goes: the first home of Gulmohar reports, and then the two secretaries press, or do not. */
+const THREE = { vidyalaya: { clean: 3 }, gulmohar: { dirty: 1, reported: "06:10" } };
+const question = { by: "gulmohar", at: "06:10" };
+
+test("a building's newest answer counts for two more days, and less each day", () => {
+  assert.equal(FRESH_DAYS, 2);
+  const of = (id, day) => { const r = recordOf(site(id), day); return r && [r.says, r.ago]; };
+  assert.deepEqual([1, 2, 3].map((day) => of("ashirwad", day)), [["clean", 0], ["clean", 1], ["clean", 2]]);
+  assert.equal(recordOf({ days: [{ day: 1, dirty: 0, clean: 2 }] }, 4), null, "three days old is too old");
+  assert.equal(recordOf(site("lakeview"), 2), null, "nobody there has ever answered");
+  assert.equal(recordOf({ days: [{ day: 2, dirty: 0, clean: 3, pipeTap: "dirty" }] }, 2).says, "dirty", "the tap at the gate says more than the homes");
+  // The weight goes towards nothing, in both directions, and never changes sides.
+  for (const log of [-6, -1.7, 1.7, 6]) {
+    const [now, one, two, old] = [0, 1, 2, 3].map((ago) => aged(log, ago));
+    assert.equal(now, log);
+    assert.ok(Math.abs(one) < Math.abs(now) && Math.abs(two) < Math.abs(one) && Math.sign(two) === Math.sign(log));
+    assert.equal(old, 0, "three days old says nothing");
+  }
+  assert.deepEqual([knownOn(site("shanti"), 3).clean, knownOn(site("shanti"), 3).ago], [3, 1]);
+  assert.deepEqual([knownOn(site("vidyalaya"), 3).clean, knownOn(site("vidyalaya"), 3).ago], [3, undefined], "today's answer wins");
+});
+
+test("one bad report: five websites have an answer, and the two that have none ask their secretary", () => {
+  assert.equal(askingOf(TOWN_SITES, "gulmohar", 2), null, "nobody has reported anything");
+  const { at, records, asked, open } = askingOf(TOWN_SITES, "gulmohar", 3);
+  assert.deepEqual([at, open], ["06:10", 0]);
+  assert.deepEqual(records.map((r) => `${r.id} ${r.says} ${r.ago}`), ["shanti clean 1", "vidyalaya clean 0", "saikrupa clean 1", "ashirwad clean 2", "greenpark clean 1"]);
+  assert.deepEqual(asked, [{ id: "lakeview", at: "06:10", says: "dirty", looked: "06:14" }, { id: "palm", at: "06:10", says: "clean", looked: "06:12" }]);
+
+  const waiting = withDay(3, { ...THREE, lakeview: { question }, palm: { question } });
+  assert.equal(askingOf(waiting, "gulmohar", 3).open, 2);
+  assert.deepEqual(questionFor(waiting.find((s) => s.id === "palm"), 3), question);
+  assert.equal(questionFor(site("palm"), 3), null, "one press answers it");
+  const byHome = withDay(3, { ...THREE, lakeview: { question, dirty: 1 }, palm: { question } });
+  assert.deepEqual([askingOf(byHome, "gulmohar", 3).open, questionFor(byHome.find((s) => s.id === "lakeview"), 3)], [1, null], "any home's answer settles it too");
+});
+
+test("one report alone finds nothing, one press more by a secretary finds the place", () => {
+  const placeOf = (facts) => { const { trace } = follow(withDay(3, facts), 3); return { ...whereItEnters(trace), signs: trace.signs }; };
+  assert.deepEqual([placeOf(THREE).kind, placeOf(THREE).signs], ["none", 1]);
+  const found = placeOf({ ...THREE, lakeview: { dirty: 1, pipeTap: "dirty", question, looked: "06:14" } });
+  assert.deepEqual([found.kind, found.before, found.signs], ["pipe", "gulmohar", 3]);
+  const only = placeOf({ ...THREE, lakeview: { clean: 1, pipeTap: "clean", question, looked: "06:14" }, palm: { clean: 1, pipeTap: "clean" } });
+  assert.equal(only.kind, "none", "the others are clean, so no street is blamed for one home");
+});
 
 test("reads Hindi, Roman Hindi and English", () => {
   const cases = [
@@ -65,11 +113,11 @@ test("the town: finds the stretch before Gulmohar on day 3", () => {
   const place = whereItEnters(trace);
   assert.equal(place.kind, "pipe");
   assert.equal(place.before, "gulmohar");
-  assert.ok(place.sure > 0.9, `sure ${place.sure}`);
+  assert.ok(place.sure > 0.8, `sure ${place.sure}`);
   assert.equal(place.roads[0].from, "vidyalaya");
   assert.equal(buildings.ashirwad.message, "strong", "no complaint there yet, but it is on the pipe");
   assert.equal(onDay(site("ashirwad"), 3).dirty, 0);
-  for (const id of ["shanti", "vidyalaya", "palm"]) {
+  for (const id of ["shanti", "vidyalaya", "palm", "greenpark"]) {
     assert.equal(buildings[id].message, "none", id);
   }
 });
@@ -93,8 +141,8 @@ test("the assistant gets the place, the counts and who to warn in short words", 
   const told = traceFacts(all);
   assert.equal(told.contaminationEnters, "in the pipe just before Gulmohar Residency");
   assert.match(told.possiblePipes[0], /^from Saraswati School, \d+%$/);
-  assert.equal(told.homesSayingDirty, "Gulmohar Residency 6, Lakeview Towers 3, Sai Krupa Society 2, Green Park 1");
-  assert.deepEqual(told.noAnswersYet, ["Ashirwad Apartments"]);
+  assert.equal(told.homesSayingDirty, "Gulmohar Residency 1, Lakeview Towers 1");
+  assert.deepEqual(told.onlyCleanAnswers, ["Saraswati School", "Palm Grove"]);
   assert.equal(told.neighboursSaid, undefined, "nobody was asked");
   assert.doesNotMatch(told.nowAnswer, /neighboursSaid|pointsTo/);
   assert.ok(told.tellNotToDrink.includes("Ashirwad Apartments") && !told.tellNotToDrink.includes("Saraswati School"));
@@ -114,7 +162,7 @@ test("what the neighbours tell counts, and only the page's code says which pipe 
     return traceFacts({ day: 3, town, facts: Object.fromEntries(town.map((s) => [s.id, onDay(s, 3)])), buildings, place: whereItEnters(trace), alone, nameOf, silent: [], asked });
   };
   const settled = facts(askedOf("vidyalaya", "palm"), ["vidyalaya", "palm"]);
-  assert.match(settled.pointsTo, /^the pipe from Saraswati School, 9\d%, up from \d\d% before/);
+  assert.match(settled.pointsTo, /^the pipe from Saraswati School, [89]\d%, up from \d\d% before/);
   assert.match(settled.neighboursSaid["Saraswati School"][0], /^Day 1: Road dug up outside Gate 2/);
   assert.equal(settled.neighboursSaid["Palm Grove"], "nothing happened near us");
   assert.deepEqual(Object.keys(settled).slice(-3), ["neighboursSaid", "pointsTo", "nowAnswer"], "the last words a small model reads");
@@ -170,7 +218,7 @@ test("a repair claim does not end a warning, residents do", () => {
 
 test("the record keeps every day as it was", () => {
   const { history } = follow(TOWN_SITES, 5);
-  assert.deepEqual(history.map((h) => [h.day, h.buildings.gulmohar.case]), [[1, "none"], [2, "open"], [3, "open"], [4, "closed"], [5, "closed"]]);
+  assert.deepEqual(history.map((h) => [h.day, h.buildings.gulmohar.case]), [[1, "none"], [2, "none"], [3, "open"], [4, "closed"], [5, "closed"]]);
 });
 
 test("silence never closes a case", () => {
@@ -191,9 +239,9 @@ test("one lying site cannot move the leak", () => {
   for (const [dirty, clean] of [[500, 0], [0, 500]]) {
     const sites = TOWN_SITES.map((s) => (s.id === "greenpark"
       ? { ...s, days: s.days.map((d) => ({ ...d, dirty, clean, pipeTap: undefined })) } : s));
-    const place = whereItEnters(traceDirt(sites.map((s) => onDay(s, 3))));
-    const all = traceDirt(sites.map((s) => onDay(s, 3)));
-    assert.ok(all.chance.gulmohar > 0.9 && all.chance.ashirwad > 0.9, `${dirty}/${clean}: ${JSON.stringify(all.chance)}`);
+    const all = traceDirt(sites.map((s) => knownOn(s, 3)));
+    const place = whereItEnters(all);
+    assert.ok(all.chance.gulmohar > 0.8 && all.chance.ashirwad > 0.7, `${dirty}/${clean}: ${JSON.stringify(all.chance)}`);
     assert.ok(place.before === "gulmohar" || dirty > 0, JSON.stringify(place));
   }
 });
@@ -298,10 +346,13 @@ test("the caretaker gets the time, the reason and what to do, in both languages"
 });
 
 test("clear water without chlorine is a sign, and never an alarm by itself", () => {
-  const before = storyOf(TOWN_SITES, 2);
-  const after = storyOf(withStrip("lakeview", 2, "none"), 2);
+  // Three homes of Gulmohar say dirty, and at Lakeview one says dirty and one clean.
+  const two = withDay(2, { shanti: { clean: 3 }, vidyalaya: { clean: 3 }, gulmohar: { dirty: 3, clean: 1 }, lakeview: { dirty: 1, clean: 1 }, saikrupa: { clean: 1 }, palm: { clean: 2 }, greenpark: { clean: 2 } }, withDay(1, {}));
+  const strip = (chlorine) => two.map((s) => (s.id === "lakeview" ? { ...s, days: s.days.map((d) => (d.day === 2 ? { ...d, chlorine } : d)) } : s));
+  const before = storyOf(two, 2);
+  const after = storyOf(strip("none"), 2);
   assert.deepEqual([before.buildings.lakeview.message, after.buildings.lakeview.message], ["careful", "strong"], "warned a day earlier");
-  assert.ok(storyOf(withStrip("lakeview", 2, "ok"), 2).trace.chance.lakeview < before.trace.chance.lakeview / 3);
+  assert.ok(storyOf(strip("ok"), 2).trace.chance.lakeview < before.trace.chance.lakeview / 3);
   const alone = storyOf(withStrip("shanti", 1, "none"), 1);
   assert.equal(alone.trace.alarm, false);
   assert.equal(alone.buildings.shanti.message, "careful", "boil it, although it looks clear");
@@ -385,12 +436,14 @@ const waterAt = (id, day, sites = TOWN_SITES) => {
 const pressedOn = (day, came) => TOWN_SITES.map((s) => ({ ...s, days: s.days.map((d) => (d.day === day ? { ...d, came: came[s.id] } : d)) }));
 
 test("water on its way: a building sees the last building on its own pipe that pressed", () => {
-  const gulmohar = waterAt("gulmohar", 3);
+  const before = pressedOn(3, { shanti: "06:00", vidyalaya: "06:04", palm: "06:06" });
+  const gulmohar = waterAt("gulmohar", 3, before);
   assert.equal(gulmohar.state, "coming");
   assert.deepEqual(gulmohar.seen, { id: "vidyalaya", came: "06:04" }, "not Palm Grove, which is on another pipe");
   assert.equal(gulmohar.about, "06:08");
   assert.deepEqual(gulmohar.next.map((n) => `${n.id} ${n.about}`), ["lakeview 06:12", "saikrupa 06:16", "ashirwad 06:21"]);
   assert.deepEqual(waterAt("greenpark", 3).seen, { id: "palm", came: "06:06" });
+  assert.deepEqual(waterAt("lakeview", 3).seen, { id: "gulmohar", came: "06:08" });
 });
 
 test("when the whole supply is late, every building that waits gets the later time", () => {

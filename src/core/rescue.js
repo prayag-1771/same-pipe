@@ -1,5 +1,6 @@
-// The whole loop, morning by morning: ask the homes, find the pipe, close it, bring water another way,
-// ask again, and read what changed. Nobody has to approve a step; the answers of the next morning do.
+// The whole loop, morning by morning: one building reports bad water, all the others are asked, the pipe is found and
+// closed, water comes another way, and the homes are asked again. The valves close by themselves. The way round starts
+// after one click by the water department (works.js), and the answers of the next morning say whether it was right.
 //
 // The loop never knows what really leaks. It gets answers from one of two sides: `madeUp` below, which breaks
 // pipes in a simulated city and makes up what homes say, or the buildings' own websites (works.js). So the
@@ -11,8 +12,11 @@ import { SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, seeded } from "./pipe.js";
 import { halve, shareWater } from "./share.js";
 import { CLEAN_TO_CLOSE } from "./story.js";
 
-/** Street taps looked at on one morning, at most. */
+/** Secretaries asked for one more look on a morning, at most, before a valve moves. */
 const LOOKS = 4;
+/** In a simulated city: how many of the websites have an answer from the last two days when the first bad water is
+ *  reported, how many of those answers are from a day or two before, and how many of the asked secretaries press. */
+export const ASKING = { records: 0.7, older: 0.3, press: 0.9 };
 export const LONGEST = 12;
 /** Pipes less likely than this are not worth a line. */
 const WORTH = 0.03;
@@ -23,22 +27,27 @@ const ranked = (pipes) => [...pipes].filter(([, chance]) => chance >= WORTH).sor
 
 /**
  * The loop on a network of pipes. `city` answers for the homes and the workers:
- *   morning(state, day)  {said: {place: {dirty, clean, tap?, chlorine?}}, dry: [places without water], truth}, or
- *                        null when that morning has not come yet. `truth` is only passed on, never read here.
+ *   morning(state, day, first) {said: {place: {dirty, clean, tap?, chlorine?, ago?}}, dry: [places without water], truth},
+ *                        or null when that morning has not come yet. `first` says that a case starts with it, so
+ *                        answers of the two days before may stand in: `ago` is their age. `truth` is only passed on.
  *   tap(place)           what somebody sees at the street tap there, or null when nobody can look today
+ *   starts(day)          whether somebody at the water department has started the backup supply on that day, with one
+ *                        click. Valves close without it, but no backup pipe opens before. Left out: always.
  *   wash(places)         these buildings are told to wash their own tanks. Returns those that did.
  *   repair(pipes, {ready}) the work done on the closed pipes that day, or null. `ready` says that the answers have
  *                        shown the right ones are closed: [{pipe, real, metres, tests, from, to}]
  *   goesOn               true when mornings go on after a case has closed
  * Returns {steps, desk, days, closed}: `steps` is everything that happens, in order. `desk` holds for each day
- * how the valves stood when the water came (`came`), how they stand after the day's decision (`now`), the pipes
- * found so far, and how likely the others are.
+ * how the valves stood when the water came (`came`), how they stand after the day's decision (`now`), how they will
+ * stand once the backup supply is started (`wanted`), the pipes found so far, and how likely the others are.
  */
 export function loop(net, city, { now = {}, most = LONGEST } = {}) {
   const steps = [];
   const desk = [];
   let found = [];
-  let state = NORMAL();
+  let state = NORMAL(); // As it is meant to be, with every backup pipe in it.
+  let planned = []; // The backup pipes that still wait for the department's click.
+  const running = () => (planned.length ? { ...state, open: state.open.filter((id) => !planned.includes(id)) } : state);
   let rounds = [];
   let fixedOn = null;
   const hit = new Map(); // Buildings behind the pipes found, and how many of their homes said "clean" since the repair.
@@ -56,6 +65,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
     for (const group of cut.groups) {
       steps.push({ kind: "ways", day, pipe: worst.pipe, ...group });
     }
+    planned.push(...cut.state.open.filter((id) => !state.open.includes(id)));
     state = cut.state;
     if (cut.dry.length) {
       const at = new Map(net.places.map((p) => [p.id, p]));
@@ -67,7 +77,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
   };
 
   while (day < most && (!closed || city.goesOn)) {
-    const morning = city.morning(state, day + 1);
+    const morning = city.morning(running(), day + 1, !rounds.length);
     if (!morning) {
       break;
     }
@@ -77,9 +87,9 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
     }
     day += 1;
     const { said, dry, truth } = morning;
-    const came = state;
-    rounds.push({ state, said });
-    steps.push({ kind: "morning", day, state, said, truth, homes: count(said, (s) => (s.dirty ?? 0) + (s.clean ?? 0)), dirty: count(said, (s) => s.dirty ?? 0), repaired: fixedOn !== null });
+    const came = running();
+    rounds.push({ state: came, said });
+    steps.push({ kind: "morning", day, state: came, said, truth, homes: count(said, (s) => (s.dirty ?? 0) + (s.clean ?? 0)), dirty: count(said, (s) => s.dirty ?? 0), repaired: fixedOn !== null, ...(morning.by && { by: morning.by, without: morning.without }) });
     if (fixedOn !== null) {
       for (const [id, homes] of hit) {
         const s = said[id];
@@ -92,10 +102,12 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
       if ((suspects(net, rounds, { found: others, now }).pipes.get(id) ?? 1) < 0.25) {
         found = others;
         state = cutAll(found);
+        planned = planned.filter((link) => state.open.includes(link));
         steps.push({ kind: "reopen", day, pipe: id, state });
       }
     }
     const looked = new Set(Object.keys(said).filter((id) => said[id].tap)); // Somebody has been at these street taps already.
+    let looks = 0;
     let acted = false;
     let calm = true;
     let view = null;
@@ -105,7 +117,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
       calm = !worst || worst.sure < 0.1;
       const enough = !calm && worst.sure >= SURE && heard(net, state, worst.piece, rounds);
       let ask = null;
-      if (!calm && looked.size < LOOKS) {
+      if (!calm && looks < LOOKS) {
         if (worst.sure < CERTAIN) {
           ask = bestQuestion(net, view, new Set([...looked, ...dry]));
         } else if (!enough) { // Likely, but too few people have said so: the tap behind it decides.
@@ -125,6 +137,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
         continue;
       }
       if (ask) {
+        looks += 1;
         looked.add(ask.id);
         const tap = city.tap(ask.id);
         if (tap) {
@@ -140,10 +153,14 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
       steps.push({ kind: "tank", day, places: tanks });
       rounds.at(-1).washed = city.wash(tanks);
     }
-    desk.push({ day, came, now: state, found: [...found], view: ranked(view.pipes), none: view.none, tanks: [...view.tank].filter(([, chance]) => chance >= 0.5).map(([id]) => id), repaired: fixedOn !== null });
+    if (city.starts?.(day) ?? true) {
+      planned = [];
+    }
+    desk.push({ day, came, now: running(), wanted: state, found: [...found], view: ranked(view.pipes), none: view.none, tanks: [...view.tank].filter(([, chance]) => chance >= 0.5).map(([id]) => id), repaired: fixedOn !== null });
     const jobs = found.length && fixedOn === null ? city.repair([...found], { day, ready: calm && !acted }) : null;
     if (jobs) {
       state = NORMAL();
+      planned = [];
       fixedOn = day;
       rounds = []; // From here on the pipes are other pipes, so the answers count anew.
       steps.push({ kind: "repair", day, jobs, state });
@@ -154,17 +171,57 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
       closed = true;
       steps.push({ kind: "nothing", day });
     }
+    if (!found.length && fixedOn === null && !Object.values(said).some((s) => s.dirty || s.tap === "dirty")) {
+      rounds = []; // Nobody reports bad water, so no case has begun.
+    }
   }
   return { steps, desk, days: day, closed };
 }
 
 /** What really happens in a simulated city. Only the answers it gives may be used to find the leaks. */
-function madeUp(net, leaks, { random, answers, takesPart, washes, own }) {
+function madeUp(net, leaks, { random, answers, takesPart, washes, own, asking }) {
   const joined = new Set(net.places.filter(() => random() < takesPart).map((p) => p.id));
   const spot = new Map(leaks.map((id) => [id, 0.12 + random() * 0.76]));
   const fixed = new Set();
   const inTank = new Set(own); // Buildings whose own tank stays dirty until somebody washes it.
   let bad = new Set();
+  let begun = false;
+  /** How `homes` homes answer when they get dirty water, or clean water. */
+  const answer = (p, dirtyWater) => {
+    const homes = Math.min(p.homes, Math.max(1, Math.round(answers * (0.5 + random()))));
+    const dirty = Array.from({ length: homes }, () => random() < (dirtyWater ? SAYS_DIRTY_IF_DIRTY : SAYS_DIRTY_IF_CLEAN)).filter(Boolean).length;
+    return { dirty, clean: homes - dirty };
+  };
+  const look = (id) => (random() < (bad.has(id) ? TAP.dirtyIfDirty : TAP.dirtyIfClean) ? "dirty" : "clean");
+  /** The first morning: a home reports bad water, and its building's website asks all the others at once. Those that
+   *  have an answer from the last two days give it. The others ask their secretary to look at the tap at the gate. */
+  const firstMorning = (dirtyNow) => {
+    const said = {};
+    const without = [];
+    const { fed } = supply(net, {});
+    const here = net.places.filter((p) => joined.has(p.id));
+    const sick = here.filter((p) => dirtyNow(p.id));
+    // The water comes to the building nearest the tank first, so somebody there sees it first.
+    const by = (sick.length ? sick : here).reduce((a, b) => (fed.get(b.id)?.metres < fed.get(a.id)?.metres ? b : a));
+    for (const p of here) {
+      const has = random() < asking.records;
+      const older = random() < asking.older;
+      if (p.id === by.id) {
+        said[p.id] = { dirty: 1, clean: 0 };
+      } else if (has && older) {
+        said[p.id] = { ...answer(p, inTank.has(p.id)), ago: random() < 0.6 ? 1 : 2 }; // From before the leak.
+      } else if (has) {
+        said[p.id] = answer(p, dirtyNow(p.id));
+      } else {
+        without.push(p.id);
+        if (random() < asking.press) {
+          const tap = look(p.id);
+          said[p.id] = { dirty: tap === "dirty" ? 1 : 0, clean: tap === "dirty" ? 0 : 1, tap };
+        }
+      }
+    }
+    return { said, by: by.id, without };
+  };
   return {
     fixed, joined,
     morning(state) {
@@ -178,19 +235,16 @@ function madeUp(net, leaks, { random, answers, takesPart, washes, own }) {
         }
       }
       const old = random() < washes ? new Set() : new Set([...were].filter((id) => !without.has(id))); // Not washed out well.
-      const said = {};
-      for (const p of net.places) {
-        if (without.has(p.id) || !joined.has(p.id)) {
-          continue;
-        }
-        const homes = Math.min(p.homes, Math.max(1, Math.round(answers * (0.5 + random()))));
-        const chance = bad.has(p.id) || inTank.has(p.id) || old.has(p.id) ? SAYS_DIRTY_IF_DIRTY : SAYS_DIRTY_IF_CLEAN;
-        const dirty = Array.from({ length: homes }, () => random() < chance).filter(Boolean).length;
-        said[p.id] = { dirty, clean: homes - dirty };
+      const truth = { dirty: new Set(bad), tank: new Set(inTank), dry: without };
+      const dirtyNow = (id) => bad.has(id) || inTank.has(id) || old.has(id);
+      if (!begun && joined.size) {
+        begun = true;
+        return { ...firstMorning(dirtyNow), dry, truth };
       }
-      return { said, dry, truth: { dirty: new Set(bad), tank: new Set(inTank), dry: without } };
+      const said = Object.fromEntries(net.places.filter((p) => !without.has(p.id) && joined.has(p.id)).map((p) => [p.id, answer(p, dirtyNow(p.id))]));
+      return { said, dry, truth };
     },
-    tap: (id) => (random() < (bad.has(id) ? TAP.dirtyIfDirty : TAP.dirtyIfClean) ? "dirty" : "clean"),
+    tap: look,
     wash: (ids) => ids.filter((id) => inTank.delete(id) || true),
     repair(found, { ready }) {
       if (!ready) {
@@ -213,8 +267,8 @@ function madeUp(net, leaks, { random, answers, takesPart, washes, own }) {
  * where that differs from the map `net`, and `own` the buildings whose own tank is dirty to begin with.
  * Returns {steps, desk, days, leaks, wrong, unseen, fixed, closed, good}.
  */
-export function rescue(net, leaks, { seed = 1, answers = 4, takesPart = 1, washes = 1, own = [], real = net, now = {}, most = LONGEST } = {}) {
-  const city = madeUp(real, leaks, { random: seeded(seed * 7919 + 101), answers, takesPart, washes, own });
+export function rescue(net, leaks, { seed = 1, answers = 4, takesPart = 1, washes = 1, own = [], real = net, now = {}, most = LONGEST, asking = ASKING } = {}) {
+  const city = madeUp(real, leaks, { random: seeded(seed * 7919 + 101), answers, takesPart, washes, own, asking });
   const run = loop(net, city, { now, most });
   const wrong = run.steps.filter((s) => s.kind === "close" && !leaks.some((id) => s.piece.pipes.includes(id))).map((s) => s.pipe);
   // A leak behind which nobody takes part cannot be seen by anyone who answers.

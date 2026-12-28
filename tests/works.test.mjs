@@ -27,38 +27,65 @@ const SITES = withWorks(RAW, works);
 const on = (day) => works.days.find((d) => d.day === day);
 const homesOf = (id) => BUILDINGS.find((b) => b.id === id).homes;
 const nameOf = (id) => { const b = BUILDINGS.find((x) => x.id === id); return { en: b?.name ?? id, hi: b?.nameHi ?? id }; };
+/** The town as it is on day 3 while nobody at the department has pressed the button yet. */
+const WAITING = checkedWorks({ ...file, days: worksDays(net, RAW, 3, { ...LOG, approved: {} }) }, `${address(WORKS.id)}works.json`);
 /** Everything one building's page works out on a day. */
-const pageOf = (id, day) => {
-  const town = withUsualTimes(SITES, day);
+const pageOf = (id, day, department = works) => {
+  const town = withUsualTimes(withWorks(RAW, department), day);
   const { trace, buildings } = follow(town, day);
   const place = whereItEnters(trace);
-  const news = newsFor(id, works, day);
+  const news = newsFor(id, department, day);
   const water = waterToday({ sites: town, day, id, feeders: trace.feeders });
   const facts = Object.fromEntries(town.map((s) => [s.id, onDay(s, day)]));
   const plan = valvePlan({ town, place, buildings });
   return { town, trace, buildings, place, news, water, facts, plan, valve: valveFor(id, plan, buildings[id], { news, water }) };
 };
-const kinds = (id, day) => newsFor(id, works, day).map((n) => n.kind);
+const kinds = (id, day, department = works) => newsFor(id, department, day).map((n) => n.kind);
+/** Day 3 with other answers: {id: {dirty, clean, ...}}. Whoever is named has only these on that day. */
+const three = (facts) => RAW.map((s) => (facts[s.id] ? { ...s, days: s.days.map((d) => (d.day === 3 ? { day: 3, dirty: 0, clean: 0, ...facts[s.id] } : d)) } : s));
+const BEHIND = ["gulmohar", "lakeview", "saikrupa", "ashirwad"];
 
-test("the department closes nothing until several buildings say dirty, and first asks for a look at the street tap", () => {
-  assert.deepEqual(on(1).closed, []);
-  assert.deepEqual(on(2).closed, []);
-  assert.deepEqual(on(2).buildings, { gulmohar: { look: true } });
+test("one report alone closes nothing, and one press more by a secretary is enough", () => {
+  assert.deepEqual([on(1).closed, on(2).closed, on(1).buildings, on(2).buildings], [[], [], {}, {}]);
+  const closedWith = (facts) => worksDays(net, three(facts), 3, LOG)[2].closed.map((p) => `${p.from}>${p.to}`);
+  const [quiet, brown, clear] = [{}, { dirty: 1, pipeTap: "dirty" }, { clean: 1, pipeTap: "clean" }];
+  assert.deepEqual(closedWith({ lakeview: quiet, palm: quiet }), [], "only Gulmohar's own report");
+  assert.deepEqual(closedWith({ lakeview: quiet, palm: clear }), []);
+  assert.deepEqual(closedWith({ lakeview: brown, palm: quiet }), ["vidyalaya>gulmohar"], "Palm Grove's secretary need not have pressed");
+  assert.deepEqual(closedWith({ lakeview: brown, palm: clear }), ["vidyalaya>gulmohar"]);
+  assert.deepEqual(closedWith({ lakeview: clear, palm: clear }), [], "clean water behind Gulmohar: it is not the street pipe");
+  assert.deepEqual(closedWith({ lakeview: brown, palm: brown }), [], "with Palm Grove dirty too it can be several pipes");
 });
 
-test("day 3: the pipe before Gulmohar is closed, and the water comes round by Green Park", () => {
-  const { closed, buildings, early } = on(3);
+test("day 3: the pipe before Gulmohar is closed the same morning, and the water comes round by Green Park", () => {
+  const { closed, buildings, turned, approved, starts } = on(3);
   assert.deepEqual(closed.map((p) => [p.from, p.to, p.metres]), [["vidyalaya", "gulmohar", 126]]);
-  assert.ok(closed[0].sure > 0.95, `only ${closed[0].sure} sure`);
-  assert.equal(early, true, "the valves turned before the morning water reached Gulmohar");
-  for (const id of ["gulmohar", "lakeview", "saikrupa", "ashirwad"]) {
+  assert.ok(closed[0].sure > 0.93, `only ${closed[0].sure} sure`);
+  assert.deepEqual([turned, approved, starts], ["06:15", "06:18", 0]);
+  for (const [i, id] of BEHIND.entries()) {
     const { water } = buildings[id];
-    assert.deepEqual([water.by, water.into, water.later, water.wash], ["greenpark", "gulmohar", 8, 60], id);
+    assert.deepEqual([water.by, water.into, water.later, water.wash, water.at], ["greenpark", "gulmohar", 8, 60, ["06:24", "06:28", "06:32", "06:36"][i]], id);
   }
   for (const id of ["shanti", "vidyalaya", "palm", "greenpark"]) {
     assert.equal(buildings[id]?.water, undefined, `${id} keeps its usual water`);
   }
-  assert.deepEqual(buildings.greenpark.through, ["gulmohar", "lakeview", "saikrupa", "ashirwad"]);
+  assert.deepEqual(buildings.greenpark.through, BEHIND);
+});
+
+test("the valves close by themselves, and the backup supply waits for one click by the department", () => {
+  const { closed, buildings, turned, approved, starts } = WAITING.days[2];
+  assert.deepEqual([closed.length, turned, approved], [1, "06:15", undefined]);
+  assert.equal(starts, BEHIND.reduce((n, id) => n + homesOf(id), 0), "the button says how many homes get water");
+  for (const id of BEHIND) {
+    assert.deepEqual([buildings[id].wait, buildings[id].water, buildings[id].none], [{ by: "greenpark", into: "gulmohar" }, undefined, undefined], id);
+  }
+  assert.equal(buildings.greenpark?.through, undefined, "nobody's water runs there yet");
+  // Pressed only the next day: the homes stay dry until then, and get the water after it.
+  const late = worksDays(net, RAW, 4, { turned: LOG.turned, approved: { 4: "06:30" }, repairs: {} });
+  assert.ok(late[2].buildings.gulmohar.wait && late[3].buildings.gulmohar.water.at >= "06:36");
+  // A pipe without a way round has nothing to press.
+  assert.equal(on(4).starts, 0);
+  assert.equal(on(4).approved, undefined);
 });
 
 test("day 4: clean water passes Lakeview, so a second leak shows behind it, and that pipe is closed too", () => {
@@ -127,7 +154,7 @@ test("the town's picture: the closed pipe stays where it was, empty, and the wat
   assert.equal(shutValves(four.plan).length, 4, "two closed pipes, two valves each");
   assert.deepEqual(four.view.buildings.filter((b) => b.dry).map((b) => b.id), ["saikrupa", "ashirwad"]);
   assert.deepEqual([shutValves(five.plan).length, pipes(five.plan.still)], [0, ["greenpark gulmohar"]]);
-  // Yesterday's dirt still stands in the pipes when the clean water comes round.
+  // The brown water of the morning still stands in the pipes when the clean water comes round.
   const { chance, was } = three.view.buildings.find((b) => b.id === "lakeview");
   assert.ok(chance === 0 && was > 0.9);
   for (const { plan } of [two, three, four, five]) {
@@ -141,21 +168,22 @@ test("a real building never gets anything from the invented department", () => {
 });
 
 test("the department's file is read field by field, and anything strange is left out", () => {
-  assert.deepEqual(works.days, file.days.map((d) => ({ turned: undefined, early: false, ...d })));
+  assert.deepEqual(works.days, file.days.map((d) => ({ turned: undefined, approved: undefined, starts: 0, ...d })));
   assert.equal(checkedWorks(null, "https://x.example/works.json"), null);
   assert.equal(checkedWorks({ version: 2, id: "waterworks" }, "https://x.example/works.json"), null);
   const odd = checkedWorks({
     version: 1, id: "waterworks", name: "A\u0000B".repeat(60), page: "javascript:alert(1)",
-    days: [{ day: 3, turned: "25:99", closed: [{ from: "<b>", to: "x" }, { from: "a", to: "b", metres: -3, sure: 7 }], buildings: { "<img>": { none: true }, a: { water: { by: "b" }, from: [{ id: "b", homes: "many" }], tanker: 1e9 } } }],
+    days: [{ day: 3, turned: "25:99", approved: "now", starts: "all", closed: [{ from: "<b>", to: "x" }, { from: "a", to: "b", metres: -3, sure: 7 }], buildings: { "<img>": { none: true }, a: { water: { by: "b" }, wait: { by: "<b>", into: "a" }, from: [{ id: "b", homes: "many" }], tanker: 1e9 } } }],
   }, "https://x.example/works.json");
   assert.ok(odd.name.length <= 60 && !/\p{C}/u.test(odd.name));
   assert.equal(odd.page, null);
-  assert.deepEqual(odd.days[0], { day: 3, turned: undefined, early: false, closed: [{ from: "a", to: "b", metres: 0, sure: 1, since: 0 }], repaired: [], buildings: { a: { tanker: 5000 } } });
+  assert.deepEqual(odd.days[0], { day: 3, turned: undefined, approved: undefined, starts: 0, closed: [{ from: "a", to: "b", metres: 0, sure: 1, since: 0 }], repaired: [], buildings: { a: { tanker: 5000 } } });
 });
 
 test("every building is told what the department did, the most urgent first", () => {
-  assert.deepEqual(kinds("gulmohar", 2), ["look"]);
+  assert.deepEqual(kinds("gulmohar", 2), []);
   assert.deepEqual(kinds("gulmohar", 3), ["drink", "round"]);
+  assert.deepEqual(kinds("gulmohar", 3, WAITING), ["drink", "wait"]);
   assert.deepEqual(kinds("saikrupa", 4), ["drink", "dry"]);
   assert.deepEqual(kinds("lakeview", 4), ["round", "give"]);
   assert.deepEqual(kinds("vidyalaya", 4), ["dig"]);
@@ -165,10 +193,13 @@ test("every building is told what the department did, the most urgent first", ()
   assert.deepEqual(newsFor("gulmohar", null, 3), [], "without the department's file the page says nothing about it");
 });
 
-test("the four buildings behind the closed pipe expect today's water later, by the new way", () => {
-  assert.deepEqual(["gulmohar", "lakeview", "saikrupa", "ashirwad"].map((id) => pageOf(id, 3).water).map((w) => [w.usual, w.about, w.late, w.seen.id]), [
-    ["06:08", "06:16", 8, "palm"], ["06:12", "06:20", 8, "palm"], ["06:16", "06:24", 8, "palm"], ["06:21", "06:29", 8, "palm"],
+test("the four buildings behind the closed pipe wait for the button, and then expect new water by the new way", () => {
+  assert.deepEqual(BEHIND.map((id) => pageOf(id, 3, WAITING).water.state), ["stopped", "stopped", "stopped", "stopped"]);
+  assert.deepEqual(pageOf("shanti", 3, WAITING).water.next.map((n) => n.id), ["greenpark"], "no water is on its way to a closed pipe");
+  assert.deepEqual(BEHIND.map((id) => pageOf(id, 3).water).map((w) => [w.state, w.usual, w.about, w.seen.id]), [
+    ["coming", "06:08", "06:24", "palm"], ["coming", "06:12", "06:28", "palm"], ["coming", "06:16", "06:32", "palm"], ["coming", "06:21", "06:36", "palm"],
   ]);
+  assert.deepEqual([pageOf("gulmohar", 3).water.before, pageOf("lakeview", 3).water.before], ["06:08", undefined], "the brown water that came first is not the new one");
 });
 
 test("a way round is not mistaken for a late supply, nor for a new usual time", () => {
@@ -181,14 +212,18 @@ test("a way round is not mistaken for a late supply, nor for a new usual time", 
 
 test("the tank waits while the new water washes the pipes, and while no water comes", () => {
   const wash = pageOf("gulmohar", 3).valve;
-  assert.deepEqual(wash, { act: "wash", by: "greenpark", wash: 60, about: "06:16", until: "07:16" });
+  assert.deepEqual(wash, { act: "wash", by: "greenpark", wash: 60, about: "06:24", until: "07:24" });
+  const wait = pageOf("gulmohar", 3, WAITING).valve;
+  assert.deepEqual(wait, { act: "wait", by: "greenpark" });
   const dry = pageOf("ashirwad", 4).valve;
   assert.deepEqual(dry, { act: "dry", mended: true });
   assert.equal(pageOf("gulmohar", 4).valve.act, "open");
   const said = (valve, id) => ["en", "hi"].map((language) => caretakerMessage(valve, { me: id, nameOf, language }));
   for (const words of said(wash, "gulmohar")) {
-    assert.ok(words.includes("07:16"));
+    assert.ok(words.includes("07:24"));
   }
+  assert.match(said(wait, "gulmohar")[0], /comes round by Green Park as soon as the water department starts it/);
+  assert.match(said(wait, "gulmohar")[1], /ग्रीन पार्क/);
   assert.ok(said(wash, "gulmohar")[0].includes("Green Park") && said(wash, "gulmohar")[1].includes("ग्रीन पार्क"));
   assert.ok(said(dry, "ashirwad")[0].includes("no other pipe reaches us"));
 });
@@ -218,7 +253,7 @@ test("the homes read where to get drinking water, and the letter knows what is c
   assert.match(hi, /सरस्वती विद्यालय, 126 मीटर दूर/);
   const shut = { ...on(3).closed[0], turned: on(3).turned };
   const letter = departmentLetter({ place, rows: [], roads: [], notes: [], names: (id) => nameOf(id).en, day: 3, town: "Motipura", closed: 4, shut });
-  assert.match(letter, /Saraswati School to Gulmohar Residency was closed at 06:02 today/);
+  assert.match(letter, /Saraswati School to Gulmohar Residency was closed at 06:15 today/);
   assert.doesNotMatch(letter, /by tanker/);
 });
 

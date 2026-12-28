@@ -24,8 +24,12 @@ export function waterFile(building, address) {
     if (building.chlorine?.[day]) {
       facts.chlorine = building.chlorine[day];
     }
-    if (building.came?.[day]) {
-      facts.came = building.came[day];
+    // Beside the counts, a building publishes four times: when its water came, when a home first reported bad water,
+    // when another website asked its secretary, and when the secretary pressed.
+    for (const key of ["came", "reported", "question", "looked"]) {
+      if (building[key]?.[day]) {
+        facts[key] = building[key][day];
+      }
     }
     const claim = building.claims?.find((c) => c.day === day);
     if (claim) {
