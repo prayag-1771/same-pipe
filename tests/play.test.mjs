@@ -79,10 +79,31 @@ test("One building's own tank: no valve moves at all", () => {
   assert.ok(frames.every((f) => !f.view.red.length));
 });
 
-test("Whichever pipe a visitor breaks, every picture is complete", () => {
-  for (const p of net.pipes) {
-    whole(play({ leaks: [p.id], seed: 3 }).frames, p.id);
+test("The examples end with a city where no building says dirty", () => {
+  for (const [id, { frames }] of cases) {
+    assert.ok([...frames.at(-1).view.homes.values()].every((l) => l.state !== "dirty"), id);
   }
+});
+
+test("Whichever pipe a visitor breaks, every picture is complete, and the words fit what the buildings say", () => {
+  let some = 0;
+  for (const p of net.pipes) {
+    const { frames } = play({ leaks: [p.id], seed: 3 });
+    whole(frames, p.id);
+    const last = frames.at(-1);
+    const dirty = [...last.view.homes.values()].filter((l) => l.state === "dirty").length;
+    some += dirty ? 1 : 0;
+    assert.equal(/^Everyone says clean/.test(last.title), last.kind === "closed" && !dirty, p.id);
+    assert.equal(/elsewhere say/.test(last.text.join(" ")), dirty > 0, p.id);
+  }
+  assert.ok(some > 0, "no run where somebody still says dirty, so this test shows nothing");
+});
+
+test("With dry taps behind the valves, only the tests inside the pipe show whether it is the right one", () => {
+  const read = cases.get("none").frames.find((f) => f.reads === "repair").text[0];
+  assert.match(read, /no tap water, so the tests inside the pipe show/);
+  const others = net.pipes.slice(0, 30).flatMap((p) => play({ leaks: [p.id], seed: 3 }).frames.filter((f) => f.reads === "repair").map((f) => f.text[0]));
+  assert.ok(others.some((t) => /clean again\. So the right pipe was closed\.$/.test(t)), others.join(" | "));
 });
 
 test("Red wheels are the valves that are closed, and all are open again at the end", () => {

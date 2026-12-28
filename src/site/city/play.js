@@ -40,6 +40,9 @@ export function inShort(net, id) {
   return `${net.isLink.has(id) ? "Backup pipe" : "Pipe"} ${namesIn(net).pipe(id)}, ${whole(metres)} m, ${mm} mm`;
 }
 
+/** Buildings away from the repaired pipe that say "dirty" when a case closes: too few to point to a pipe. */
+const elsewhere = (n) => `${many(n, "building")} elsewhere ${n === 1 ? "says" : "say"} dirty. That is too little to point to a pipe, so ${n === 1 ? "it is" : "they are"} asked again tomorrow.`;
+
 /** Why a way round is not taken, or what speaks for it, in one short sentence. */
 export function verdict(net, way) {
   const { place, pipe } = namesIn(net);
@@ -167,14 +170,18 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
       homes = looks;
       state = step.state;
       const turned = again.length ? `${many(again.length, "building")} that had dirty water ${again.length === 1 ? "is" : "are"} clean again.` : "";
+      // Only buildings behind a closed pipe that are clean again prove that it was the right one.
+      const proof = again.some((id) => [...red.keys()].some((shut) => behind.get(shut).includes(id)));
+      const without = step.truth.dry.size;
       const earlier = does === "reopen" ? dirty.filter((id) => !behind.get(next.pipe).includes(id)).length : 0;
       const read = {
         reopen: earlier ? `${turned} But ${many(earlier, "building")} before the closed valves ${earlier === 1 ? "is" : "are"} still dirty. So the sewage gets in earlier: it was the wrong pipe.` : "Behind the closed valves nothing has changed. So it was the wrong pipe.",
         found: found ? `${turned} ${many(dirty.length, "building")} further on ${dirty.length === 1 ? "is" : "are"} still dirty.` : `${many(dirty.length, "building")} ${dirty.length === 1 ? "says" : "say"} the water is dirty.`,
         tank: `${turned} ${many(dirty.length, "building")} ${dirty.length === 1 ? "is" : "are"} still dirty.`,
-        repair: `${turned} So the right pipe${red.size > 1 ? "s were" : " was"} closed.`,
-        closed: "All valves stand as they did before, and the homes say that their water is clean.",
-        nothing: "Everyone says clean again.",
+        repair: proof ? `${turned} So the right pipe${red.size > 1 ? "s were" : " was"} closed.`
+          : `${dirty.length ? elsewhere(dirty.length) : "No building says dirty."} ${without ? `The ${many(without, "building")} behind the closed valves ${without === 1 ? "has" : "have"} no tap water, so` : "So"} the tests inside the pipe show whether it is the right one.`,
+        closed: dirty.length ? `All valves stand as they did before, and everyone behind the repaired pipe says clean. ${elsewhere(dirty.length)}` : "All valves stand as they did before, and the homes say that their water is clean.",
+        nothing: dirty.length ? elsewhere(dirty.length) : "Everyone says clean again.",
         wait: [turned, dirty.length ? `${many(dirty.length, "building")} still ${dirty.length === 1 ? "says" : "say"} dirty, but that is not enough to be sure. No valve moves; the homes are asked again tomorrow.` : step.repaired ? "All valves are open again. The homes are asked once more tomorrow." : "The homes are asked once more tomorrow."].filter(Boolean).join(" "),
       }[does];
       const marks = [
@@ -299,10 +306,11 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
       trucks = [];
       found = 0;
     } else {
+      const still = [...homes.values()].filter((l) => l.state === "dirty").length;
       add({
-        day, kind, seconds: 12, title: kind === "closed" ? "Everyone says clean, so the case is closed" : "No street pipe leaks",
-        text: [kind === "closed" ? "The homes close it, not the department: behind every repaired pipe they have said that their water is clean." : "Only single buildings had dirty water, from their own tanks. No valve had to move."],
-        table: kind === "closed" ? run.steps.filter((s) => s.kind === "morning").map((m) => [`Day ${m.day}`, whole(homesIn([...m.truth.dirty]))]) : [],
+        day, kind, seconds: 12, title: kind !== "closed" ? "No street pipe leaks" : still ? "Clean behind the repaired pipe, so the case is closed" : "Everyone says clean, so the case is closed",
+        text: [kind === "closed" ? "The homes close it, not the department: behind every repaired pipe they have said that their water is clean." : "Only single buildings had dirty water, from their own tanks. No valve had to move.", ...(still ? [elsewhere(still)] : [])],
+        table: kind === "closed" ? run.steps.filter((s) => s.kind === "morning").map((m) => [`Day ${m.day}`, whole(homesIn([...new Set([...m.truth.dirty, ...m.truth.tank])]))]) : [],
       });
     }
   }
@@ -315,7 +323,7 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
  */
 export const CASES = [
   { id: "rain", name: "Heavy rain, two leaks", leaks: ["bazar>chitrakoot-heights", "sadbhav-society>ekta-apartments"], seed: 62, rain: true },
-  { id: "none", name: "No backup pipe", leaks: ["vrindavan-society>sadbhav-society"], seed: 28 },
+  { id: "none", name: "No backup pipe", leaks: ["vrindavan-society>sadbhav-society"], seed: 177 },
   { id: "wrong", name: "A wrong valve closes", leaks: ["clock-tower-flats>pragati-heights"], seed: 155, rain: true },
   { id: "tank", name: "Only one building's tank", leaks: [], own: ["greenpark"], seed: 100 },
 ];
