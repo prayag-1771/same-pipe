@@ -17,6 +17,7 @@ import { LOG, WORKS } from "../src/town/works.mjs";
 import { caseParts } from "./case.mjs";
 import { frontParts, worksParts } from "./front.mjs";
 import { localAddress, publicAddress } from "./ports.mjs";
+import { roundOf } from "./rounds.mjs";
 
 const run = promisify(execFile);
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -172,6 +173,19 @@ async function publishNetwork(out, network, source, about) {
   return report;
 }
 
+/** The site's small server for try-outs, as one file for Vercel, with everything it needs to know in it. */
+async function buildRound(id, out) {
+  const { open, facts } = roundOf(id, address);
+  await bundle({
+    stdin: {
+      resolveDir: ROOT, sourcefile: "round.mjs",
+      contents: `import { ${open} } from "./src/live/round.mjs";\nimport { onVercel } from "./src/live/vercel.mjs";\nexport const { GET, POST } = onVercel((tools) => ${open}({ ...${JSON.stringify(facts)}, ...tools }));\n`,
+    },
+    outfile: path.join(out, "api/round.mjs"), bundle: true, format: "esm", platform: "node", target: "node22", minify: true, legalComments: "eof", logLevel: "warning",
+    banner: { js: 'import { createRequire as __make } from "node:module"; const require = __make(import.meta.url);' },
+  });
+}
+
 async function buildSite(building) {
   const out = path.join(OUT, building.id);
   await rm(out, { recursive: true, force: true });
@@ -201,6 +215,7 @@ async function buildSite(building) {
     writeFile(path.join(out, "notes.json"), `${JSON.stringify(notesFile(building), null, 2)}\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
     writeFile(path.join(out, "favicon.svg"), ICON),
+    buildRound(building.id, out),
   ]);
   return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules, { department }), manifest(building, partners, { department }));
 }
@@ -313,7 +328,9 @@ function hostSettings(network) {
   const open = [...read, "water.json", "works.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
   return {
     ...PLAIN_HOST,
-    rewrites: hosts ? [{ source: "/neighbours/works.json", destination: `${hosts.works}works.json` }, { source: "/neighbours/:id([a-z0-9]+).json", destination: `${hosts.building}water.json` }] : [],
+    // The small servers of the try-outs run in Mumbai, near the people who need this.
+    ...(network !== GUIDE && { regions: ["bom1"], functions: { "api/round.mjs": { maxDuration: 30 } } }),
+    rewrites: hosts ? [...(network === GUIDE ? [] : [{ source: "/live/:code/:file*", destination: "/api/round?code=:code&file=:file*" }]), { source: "/neighbours/works.json", destination: `${hosts.works}works.json` }, { source: "/neighbours/:id([a-z0-9]+).json", destination: `${hosts.building}water.json` }] : [],
     headers: [
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
       { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
@@ -391,6 +408,7 @@ export const LOG = ${JSON.stringify(LOG, null, 2)};
       greeting: "This is the duty desk. Ask which pipe is closed and why, how the water comes round it, or where the crew tests next. Tell me what a test showed and I write it down. हिन्दी में भी पूछ सकते हैं।",
     })),
   ]);
+  await buildRound(WORKS.id, out);
   await writeFile(path.join(out, "index.html"), await filled("works.html", { ...await worksParts(address), assistantFiles: `${early(network)}\n  ${await assistantFiles(out, "./works.js")}` }));
   const partners = partnersOf(BUILDINGS.map((b) => b.id));
   return publishNetwork(out, network, deskSource(WORKS, partners, rulesFrom(kitTemplate, "website_read_desk")), deskManifest(WORKS, partners));

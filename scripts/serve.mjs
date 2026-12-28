@@ -1,23 +1,55 @@
-// Serves the front page and every built site on its own port, only to this computer.
+// Serves the front page and every built site on its own port, only to this computer. Each site also gets its own small
+// server for try-outs, and they talk to each other over these ports, as the public ones do.
 // Usage: node scripts/serve.mjs [--without lakeview]   (leaves one site down, to try that)
 import { readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as live from "../src/live/round.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 import { WORKS } from "../src/town/works.mjs";
 import { SITES, localAddress, portOf } from "./ports.mjs";
+import { roundOf } from "./rounds.mjs";
 
 const DIST = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "dist");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain" };
 const OPEN = /^(water|works|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
+const MOST_BYTES = 10000;
 const NEIGHBOUR = /^neighbours\/(\d+|works)\.json$/;
 const without = process.argv.includes("--without") ? process.argv[process.argv.indexOf("--without") + 1] : null;
 
+/** One site's server for try-outs, or nothing for the front page. */
+function tryOuts(id) {
+  const round = roundOf(id, localAddress);
+  return round && live[round.open]({ ...round.facts, store: live.memory(), later: (work) => work.catch(console.error) });
+}
+
+/** Hand a request of node's own server to one that speaks the web's Request and Response. */
+async function pass(handle, request, response) {
+  const parts = [];
+  let size = 0;
+  for await (const part of request) {
+    size += part.length;
+    if (size > MOST_BYTES) {
+      response.writeHead(413).end();
+      return;
+    }
+    parts.push(part);
+  }
+  const headers = Object.fromEntries(["content-type", "x-who"].filter((name) => request.headers[name]).map((name) => [name, request.headers[name]]));
+  const answer = await handle(new Request(new URL(request.url, localAddress("front")), { method: request.method, headers, ...(parts.length && { body: Buffer.concat(parts) }) }));
+  response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
+}
+
 for (const id of SITES.filter((b) => b !== without)) {
   const root = path.join(DIST, id);
+  const round = tryOuts(id);
   http.createServer(async (request, response) => {
     try {
+      if (round && request.url.startsWith("/live/")) {
+        await pass(round, request, response);
+        return;
+      }
       const wanted = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html");
       const neighbour = wanted.match(NEIGHBOUR)?.[1];
       const relayed = neighbour === "works" ? `${localAddress(WORKS.id)}works.json` : BUILDINGS.some((b) => portOf(b.id) === Number(neighbour)) ? `http://localhost:${neighbour}/water.json` : null;
