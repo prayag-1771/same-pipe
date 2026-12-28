@@ -120,7 +120,7 @@ export class CityDrawing {
     }
     this.write();
     if (this.lit) {
-      this.pointOut(this.lit);
+      this.relit?.(this.pointOut(this.lit));
     }
     this.see(this.eyes);
   }

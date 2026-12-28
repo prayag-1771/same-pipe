@@ -76,8 +76,12 @@ export function listenToStrip(strip, stage) {
   strip.append(says);
   let kept = null;
   const light = (kind) => {
-    const found = stage()?.pointOut(kind);
-    says.textContent = kind && found ? litSays(kind, found) : "";
+    const city = stage();
+    const say = (found) => { says.textContent = kind && found ? litSays(kind, found) : ""; };
+    if (city) {
+      city.relit = say; // The case can go on while they are lit.
+    }
+    say(city?.pointOut(kind));
   };
   const back = () => light(kept);
   const keep = (kind) => {

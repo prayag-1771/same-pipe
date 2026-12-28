@@ -431,13 +431,20 @@ class Page {
         $(id).value = value;
       }
     }
-    const today = planWith(0);
+    const today = world.pipesPlan(world.net, world.city.better); // Before any money is spent.
     const plan = openPlan({ built: typed("money") && typed("price") ? now.built : today.list.length });
     const rupees = (n) => `₹${world.whole(n)}`;
+    const things = plan.list.slice(0, plan.built);
+    const pipes = things.filter((t) => t.kind === "pipe").map((t) => { const { title, small } = world.thingToBuild(world.net, t); return `${title}, ${small.replace(/^New pipe, /, "")}${t.cost ? `, ${rupees(t.cost)}` : ""}`; });
+    const valves = things.filter((t) => t.kind === "valve").map((t) => world.thingToBuild(world.net, t).title.replace(/^Valve at /, ""));
+    const { can, of } = today;
+    // Finished sentences: from a list a small model only says that there is one.
     return {
-      ok: true, today: `${today.can} of ${plan.of} pipes can be closed without dry homes`, withThisBuilt: $("plan-says").textContent,
-      toBuildInThisOrder: plan.list.slice(0, plan.built).map((thing) => { const { title, small } = world.thingToBuild(world.net, thing); return `${title}: ${small}${thing.cost ? `, ${rupees(thing.cost)}` : ""}`; }),
-      total: `${world.whole(plan.metres)} m of pipe and ${plan.valves} valves${plan.cost ? `, ${rupees(plan.cost)}` : ""}`,
+      ok: true,
+      newPipesToBuild: pipes.length ? `First ${pipes.join(". Then ")}.` : "The money does not pay for a new pipe.",
+      ...(valves.length && { newValvesInOldPipes: `At ${valves.join(", ")}.` }),
+      together: `${world.whole(plan.metres)} m of pipe and ${plan.valves} valves${plan.cost ? `, ${rupees(plan.cost)}${typed("valve") ? "" : " without the valves, whose price is not known"}` : ""}.`,
+      whatItGives: `Then ${plan.can} of ${of} pipes can be closed without dry homes. Today it is ${can}.`,
       ...(!typed("price") && { cost: "Not known: prices differ from state to state. Ask for the price of one metre laid." }),
     };
   }

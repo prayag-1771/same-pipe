@@ -422,6 +422,7 @@ export class App {
     return {
       ok: true, counted: answer, homesDirtyHere: facts[this.me.id].dirty, homesCleanHere: facts[this.me.id].clean, advice: mine.message, ...this.drinking(mine, why), reason: why.en, reasonHindi: why.hi,
       ...(answer.water === "dirty" && {
+        ...(this.today().steps.length > 0 && { whatHappenedByItself: this.stepWords() }),
         contaminationEnters: this.entry(place), tankValve: this.valveNow(valve),
         warning: LIVE ? "written on this page, ready to share with the WhatsApp button" : "written on this page for the homes, not sent: it waits for the visitor's yes",
         neighboursWhoMayKnowWhy: this.toAsk().map((id) => this.name(id, "en")),

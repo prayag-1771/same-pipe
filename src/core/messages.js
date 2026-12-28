@@ -34,7 +34,7 @@ export function homesMessage(level, why, language = "en", { news = [], nameOf } 
   }
   if (level === "look") {
     return [hi ? "पीने से पहले नल का पानी देख लें।" : "Look at your tap water before you drink it.", why[language],
-      hi ? "पानी साफ़ न दिखे या गंध आए, तो उसे न पिएँ और यहाँ बताएँ।" : "If it is not clear, or smells, do not drink it and tell this page."].join("\n");
+      hi ? "पानी साफ़ न दिखे या गंध आए, तो उसे न पिएँ और यहाँ बताएँ।" : "If yours is not clear, or smells, do not drink it and tell this page."].join("\n");
   }
   return hi ? "आज आपके पानी में कोई दिक्कत नहीं दिखी। कुछ बदले तो यहाँ बताएँ।" : "Nothing points to a problem with your water today. If that changes, tell this page.";
 }

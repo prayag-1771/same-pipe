@@ -114,8 +114,14 @@ export class Plates {
           if (!hit) {
             break;
           }
-          y = hit.y - hit.h - 4;
-          x = inside(spot.x, y, p.size);
+          const up = hit.y - hit.h - 4;
+          if (up < (this.room ? top : 0) + p.size.h && !this.leaves.includes(p.kind)) {
+            // No room is left above it, and this label has to stay. It moves aside.
+            x = hit.x + ((hit.w + p.size.w) / 2 + 5) * (x < hit.x ? -1 : 1);
+          } else {
+            y = up;
+            x = inside(spot.x, y, p.size);
+          }
         }
         const outside = this.room ? spot.x < left || spot.x > left + across || spot.y < top - 40 || spot.y > top + down || y < top + p.size.h : corner && (spot.x < 0 || spot.x > wide || spot.y > high || y < p.size.h);
         if (this.leaves.includes(p.kind) && (spot.y - y > most || outside)) {

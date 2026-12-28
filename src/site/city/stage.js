@@ -182,7 +182,7 @@ export class CityStage extends Viewer {
     }
     this.writeMarks();
     if (this.lit) {
-      this.pointOut(this.lit);
+      this.relit?.(this.pointOut(this.lit));
     }
     this.stir();
   }
