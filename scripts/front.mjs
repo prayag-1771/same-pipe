@@ -44,7 +44,8 @@ export async function frontParts(address) {
     cases: CASES.slice(1).map((c) => `<li><button type="button" data-case="${c.id}">${safe(c.name)}</button></li>`).join(""),
     homes: whole(sum(city.places, (p) => p.homes)), pipes: of, closable: can, better: list.length,
     marks: "", tests: testTable(tests),
-    sites: [...BUILDINGS].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}">${safe(b.name)}</a></li>`).join(""),
+    sites: [...BUILDINGS].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((b) => `<li><a href="${address(b.id)}" data-building="${b.id}" data-live>${safe(b.name)}</a></li>`).join(""),
+    first: address("gulmohar"),
     preview: `${address("front")}preview.jpg`, address: address("front"), desk: address(WORKS.id),
     deskDays: deskDays.map(({ day, headline }) => `<li><a href="${address(WORKS.id)}?day=${day}"><b>Day ${day}</b> ${safe(headline)}</a></li>`).join(""),
   };

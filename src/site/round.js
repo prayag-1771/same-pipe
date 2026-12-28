@@ -23,6 +23,37 @@ export function startRound(now) {
   return code;
 }
 
+const KEPT = "same-pipe:round";
+
+/**
+ * Let these links lead into one and the same try-out: the websites opened from here know of each other. It begins when
+ * somebody first reaches for one of them, and stays the same in this tab until it is over.
+ */
+export function leadIntoRound(links) {
+  let code = null;
+  const lead = (event) => {
+    try {
+      code ??= sessionStorage.getItem(KEPT);
+    } catch {
+      // Private windows may refuse storage. The try-out then lasts as long as this page.
+    }
+    if (!roundIsOn(code, Date.now())) {
+      code = newRound(Date.now());
+      try {
+        sessionStorage.setItem(KEPT, code);
+      } catch {
+        // As above.
+      }
+    }
+    const { origin, pathname } = new URL(event.currentTarget.href);
+    event.currentTarget.href = pageInRound(origin + pathname, code);
+  };
+  for (const link of links) {
+    link.addEventListener("pointerdown", lead);
+    link.addEventListener("focus", lead);
+  }
+}
+
 /** This page's address in a try-out, without anything else in it. */
 export const pageHere = (code) => pageInRound(`${location.origin}${location.pathname}`, code);
 

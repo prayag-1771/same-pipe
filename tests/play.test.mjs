@@ -23,13 +23,16 @@ const of = (id, kind) => cases.get(id).frames.filter((f) => f.kind === kind);
 /** Every word, label and line of a frame has to be there, and has to lie somewhere in the city. */
 function whole(frames, name) {
   for (const f of frames) {
-    const words = [f.title, ...f.text, ...f.rows.flat(), ...f.table.flatMap((r) => r.slice(0, 2)), ...f.view.marks.map((m) => m.text)];
+    const views = [f.view, ...(f.early ? [{ ...f.view, ...f.early.view }] : [])];
+    const words = [f.title, ...f.text, ...f.rows.flat(), ...f.table.flatMap((r) => r.slice(0, 2)), ...views.flatMap((v) => v.marks.map((m) => m.text)), ...Object.values(f.phone ?? {})];
     words.forEach((w) => assert.ok(typeof w === "string" && w.trim() && !/undefined|NaN|Infinity|null|\[object/.test(w), `${name}, ${f.id}: "${w}"`));
     assert.ok(f.text.length, `${name}, ${f.id} says nothing`);
-    f.view.marks.forEach((m) => { const at = spotOn(plan, m.on); assert.ok(at && Number.isFinite(at.x) && Number.isFinite(at.z), `${name}, ${f.id}: ${m.key} has no spot`); });
-    f.view.bands.forEach((b) => { const line = lineOf(plan, b); assert.ok(line.length > 1 && line.every((p) => Number.isFinite(p.x)), `${name}, ${f.id}: ${b.key} has no line`); });
-    assert.equal(new Set(f.view.marks.map((m) => m.key)).size, f.view.marks.length, `${name}, ${f.id}: two labels with one name`);
-    assert.ok(f.view.flow.pipes.size === net.all.size && f.view.homes.size === net.places.length);
+    for (const view of views) {
+      view.marks.forEach((m) => { const at = spotOn(plan, m.on); assert.ok(at && Number.isFinite(at.x) && Number.isFinite(at.z), `${name}, ${f.id}: ${m.key} has no spot`); });
+      view.bands.forEach((b) => { const line = lineOf(plan, b); assert.ok(line.length > 1 && line.every((p) => Number.isFinite(p.x)), `${name}, ${f.id}: ${b.key} has no line`); });
+      assert.equal(new Set(view.marks.map((m) => m.key)).size, view.marks.length, `${name}, ${f.id}: two labels with one name`);
+      assert.ok(view.flow.pipes.size === net.all.size && view.homes.size === net.places.length);
+    }
     f.asks.forEach((pair) => pair.forEach((id) => assert.ok(net.at.has(id))));
   }
 }
@@ -41,6 +44,41 @@ test("Every example is told in full, ends well, and says nothing broken", () => 
     assert.ok(frames.length <= 24, `${id} takes ${frames.length} pictures`);
     assert.ok(["closed", "nothing"].includes(frames.at(-1).kind), id);
   }
+});
+
+test("One building reports, its website asks all the others, and those without an answer ask their secretary", () => {
+  for (const [id, { run, frames }] of cases) {
+    const [first] = run.steps;
+    const [report, question] = [of(id, "report")[0], of(id, "question")[0]];
+    assert.equal(frames.indexOf(question), frames.indexOf(report) + 1);
+    const dirty = (homes) => [...homes].filter(([, l]) => l.state === "dirty").map(([place]) => place);
+    assert.deepEqual(dirty(report.early.view.homes), [first.by], "before the answers only the building that reports is known");
+    assert.deepEqual(new Set(report.asks.map(([to]) => to)).size, net.places.length - 1);
+    assert.ok(report.asks.every(([, from]) => from === first.by));
+    first.without.forEach((place) => assert.equal(report.view.homes.get(place).state, "wait", "no answer yet"));
+    assert.deepEqual(question.early.view.marks.filter((m) => m.kind === "asked").map((m) => m.on.place), first.without);
+    const pressed = first.without.filter((place) => question.view.homes.get(place).state !== "wait");
+    assert.ok(pressed.length > first.without.length * 0.7);
+    assert.match(question.text[0], new RegExp(pressed.length === first.without.length ? "All of them press" : `${pressed.length} of ${first.without.length} press`));
+    assert.equal(question.phone.asker, net.at.get(first.by).name);
+  }
+});
+
+test("The valves close by themselves, and the backup supply waits for one click", () => {
+  for (const [id, { frames }] of cases) {
+    for (const f of of(id, "ways")) {
+      const next = frames[frames.indexOf(f) + 1];
+      const works = f.table.some((r) => r[2]);
+      assert.equal(f.click, works, `${id}, ${f.id}`);
+      assert.equal(next.kind === "start", works);
+      if (works) {
+        const dry = [...f.view.homes].filter(([, l]) => l.state === "dry").map(([place]) => place);
+        assert.ok(dry.length && dry.some((place) => next.view.homes.get(place).state !== "dry"), "the homes behind the valves wait for the click");
+        assert.ok(next.view.open.length > f.view.open.length && next.fresh);
+      }
+    }
+  }
+  assert.ok(of("rain", "start").length === 2 && !of("none", "start").length);
 });
 
 test("Heavy rain: a second leak shows only after the first pipe is closed, and pipes are refused for all three reasons", () => {

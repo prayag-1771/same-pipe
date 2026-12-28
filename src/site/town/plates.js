@@ -34,6 +34,7 @@ export class Plates {
     this.room = picture.parentElement.querySelector("[data-label-room]");
     this.all = new Map();
     this.leaves = ["building"]; // Kinds of label that go away when what they name is out of the picture.
+    this.loose = []; // Kinds that stay right over what they name, also when they cover each other.
   }
 
   /** One label for each building and each mark. The first keep their place when two would meet. */
@@ -100,6 +101,7 @@ export class Plates {
     const corner = this.corner && { left: this.corner.offsetLeft, bottom: this.corner.offsetTop + this.corner.offsetHeight };
     const inside = (x, y, { w, h }) => this.room ? Math.max(left + w / 2 + 4, Math.min(left + across - w / 2 - 4, x)) : corner ? Math.max(w / 2 + 5, Math.min((y - h < corner.bottom ? corner.left : wide) - w / 2 - 5, x)) : x;
     for (const p of this.all.values()) {
+      const loose = this.loose.includes(p.kind);
       let show = Boolean(p.at) && !(waiting && p.kind === "building");
       if (show) {
         p.size ||= { w: p.node.offsetWidth, h: p.node.offsetHeight };
@@ -107,7 +109,7 @@ export class Plates {
         const gap = GAP[p.kind] ?? 14;
         let y = this.room ? Math.max(spot.y - gap, top + p.size.h) : corner && spot.y > -20 ? Math.max(spot.y - gap, p.size.h + 5) : spot.y - gap;
         let x = inside(spot.x, y, p.size);
-        for (let tries = 0; tries < 6 && p.size.w && !p.pointed; tries += 1) {
+        for (let tries = 0; tries < 6 && p.size.w && !p.pointed && !loose; tries += 1) {
           const hit = taken.find((t) => Math.abs(t.x - x) < (t.w + p.size.w) / 2 + 4 && y > t.y - t.h - 3 && y - p.size.h < t.y + 3);
           if (!hit) {
             break;
@@ -118,7 +120,7 @@ export class Plates {
         const outside = this.room ? spot.x < left || spot.x > left + across || spot.y < top - 40 || spot.y > top + down || y < top + p.size.h : corner && (spot.x < 0 || spot.x > wide || spot.y > high || y < p.size.h);
         if (this.leaves.includes(p.kind) && (spot.y - y > most || outside)) {
           show = false;
-        } else if (p.size.w) {
+        } else if (p.size.w && !loose) {
           taken.push({ x, y, w: p.size.w, h: p.size.h });
         }
         const ease = (was, to) => (atOnce || was === undefined ? to : was + (to - was) * 0.2);

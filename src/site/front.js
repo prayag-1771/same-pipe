@@ -7,6 +7,9 @@ import { nameOf as siteName, sites } from "./motipura.js";
 import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
 import { $, make, writeRows, writeSteps } from "./parts.js";
+import { phonePicture } from "./phone.js";
+import { leadIntoRound } from "./round.js";
+import { ASK_WORDS } from "./words-ask.js";
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const page = $("city");
@@ -14,12 +17,12 @@ const panels = [...document.querySelectorAll(".panel")];
 
 let w = null; // The city and its calculations, once they are loaded.
 let stage = null;
-/** What is on screen. `frames` are the steps of the case that is open, `at` the one shown. */
-const now = { panel: "start", place: null, pipe: null, under: false, first: null, rain: false, hours: true, mark: null, built: 0, frames: [], at: 0, given: null, playing: false, timer: null };
+/** What is on screen. `frames` are the steps of the case that is open, `at` the one shown, and `early` says that its answers are still coming in. */
+const now = { panel: "start", place: null, pipe: null, under: false, first: null, rain: false, hours: true, mark: null, built: 0, frames: [], at: 0, early: false, given: null, playing: false, timer: null, turn: null };
 
 const AREAS = { shanti: "Tank Road", tekdi: "Tekdi hill", old: "Old Bazar", east: "East side", ghat: "Ghat Road" };
 const KINDS = { flats: "Apartment building", lane: "Row of houses", school: "School", clinic: "Clinic" };
-const SAYS = { dirty: "dirty water", clean: "clean water", dry: "no water", wait: "not asked yet" };
+const SAYS = { dirty: "dirty water", clean: "clean water", dry: "no water", wait: "no answer yet" };
 /** The causes of a leak that the map can mark, and which pipes each is true for. */
 const CAUSE = {
   old: { name: "Older than 35 years", has: (p) => w.THIS_YEAR - p.year > 35 },
@@ -29,6 +32,8 @@ const CAUSE = {
 };
 const goingOn = () => ({ rain: now.rain, hours: now.hours });
 const frame = () => (now.panel !== "start" && now.frames[now.at]) || null;
+/** What the map shows of that step at this moment. */
+const inFrame = () => { const f = frame(); return f && (now.early ? { ...f.view, ...f.early.view } : f.view); };
 
 // ---- what the city shows -------------------------------------------------------------------------------
 
@@ -36,7 +41,7 @@ const frame = () => (now.panel !== "start" && now.frames[now.at]) || null;
 const fixed = () => [...w.city.tanks.map((t) => ({ key: t.id, kind: "note", text: w.net.at.get(t.id).name, on: { tank: t.id } })), { key: "plant", kind: "note", text: "Sewage treatment plant", on: { plant: true } }];
 
 function view() {
-  const under = frame()?.view ?? w.calm;
+  const under = inFrame() ?? w.calm;
   const more = { bands: [], marks: [] };
   const { panel } = now;
   const strip = (id, colour, strong) => ({ key: `p ${id}`, look: "strip", colour, strong, wide: 3.1, nodes: [w.net.all.get(id).a, w.net.all.get(id).b] });
@@ -133,15 +138,21 @@ function start(given, { playing = true } = {}) {
 
 function showFrame(at) {
   clearTimeout(now.timer);
+  clearTimeout(now.turn);
   now.at = Math.max(0, Math.min(now.frames.length - 1, at));
   const f = now.frames[now.at];
   const last = now.at === now.frames.length - 1;
-  $("run-day").textContent = f.day ? `Day ${f.day}${f.kind === "morning" ? ", when the water comes" : ""}` : f.kind === "carry" ? "The next morning" : "The night before";
+  now.early = Boolean(f.early) && !CALM;
+  $("run-day").textContent = f.day ? `Day ${f.day}${["report", "morning"].includes(f.kind) ? ", when the water comes" : ""}` : f.kind === "carry" ? "The next morning" : "The night before";
   $("run-title").textContent = f.title;
   $("run-text").replaceChildren(...f.text.map((textContent) => make("p", { textContent })));
   $("run-causes").hidden = f.kind !== "soil";
   $("run-causes").replaceChildren(...(f.causes ?? []).map((c) => make("li", { textContent: w.CAUSE_TAGS[c](w.net.all.get(f.pipe)) })));
   writeRows($("run-rows"), f.rows);
+  $("run-phone").hidden = !f.phone;
+  $("run-phone").replaceChildren(...(f.phone ? phonePicture({ w: ASK_WORDS.en, ...f.phone, clock: "06:12", also: ["whatsapp", "telegram"] }) : []));
+  $("run-click").hidden = !f.click;
+  $("run-start").classList.remove("pressed");
   writeSteps($("run-table"), f.kind, f.head, f.table);
   $("run-end").hidden = !last;
   now.panel = "run";
@@ -149,12 +160,25 @@ function showFrame(at) {
   $("step-back").disabled = now.at === 0;
   $("step-next").disabled = last;
   draw({ where: f.look, fresh: f.fresh ? (f.kind === "carry" ? 7 : 3) : 0 });
-  f.asks.forEach(([to, from], i) => setTimeout(() => frame() === f && stage?.ask(to, from), 1400 + i * 190));
+  // One website asking all the others is one wave of lines. A few that ask each other follow one another slowly.
+  f.asks.forEach(([to, from], i) => setTimeout(() => frame() === f && stage?.ask(to, from), 1400 + i * Math.min(190, 1700 / f.asks.length)));
+  if (now.early) {
+    now.turn = setTimeout(() => {
+      now.early = false;
+      if (now.panel === "run") {
+        draw();
+      }
+    }, f.early.until);
+  }
   if (now.playing && last) {
     halt();
     writeBar();
   } else if (now.playing) {
-    now.timer = setTimeout(() => showFrame(now.at + 1), f.seconds * 1000);
+    now.timer = setTimeout(() => {
+      // Nobody is there to click while the case plays by itself, so it presses the button too.
+      $("run-start").classList.toggle("pressed", Boolean(f.click));
+      now.timer = setTimeout(() => showFrame(now.at + 1), f.click ? 500 : 0);
+    }, f.seconds * 1000);
   }
 }
 
@@ -220,7 +244,7 @@ async function hundredTimes() {
   }
   says.textContent = `Solved ${sum.good} of 100 times`;
   says.dataset.level = sum.good > 89 ? "none" : "careful";
-  writeRows($("hundred-rows"), [["A wrong pipe closed on the way", `${sum.wrong} times`], ["Mornings until the case closed", `${w.one(sum.days / 100)} on average`]]);
+  writeRows($("hundred-rows"), [["A wrong pipe closed on the way", `${sum.wrong} of 100`], ["Mornings until the case closed", `${w.one(sum.days / 100)} on average`]]);
   $("hundred-box").scrollIntoView({ block: "nearest", behavior: CALM ? "auto" : "smooth" });
 }
 
@@ -228,7 +252,7 @@ async function hundredTimes() {
 
 const names = () => w.namesIn(w.net);
 /** The valves as they stand now: of the step on screen, or of a normal day. */
-const valves = () => ({ shut: [...new Set((frame()?.view.red ?? []).map((v) => v.pipe))], open: frame()?.view.open ?? [] });
+const valves = () => ({ shut: [...new Set((inFrame()?.red ?? []).map((v) => v.pipe))], open: inFrame()?.open ?? [] });
 const normal = () => { now.usual ??= { ...w.supply(w.net, {}), ...w.pressures(w.net, {}) }; return now.usual; };
 
 /** What happens to one place when its own pipe is closed, in a few words. */
@@ -249,7 +273,7 @@ function openPlace(id) {
   $("building").value = id;
   $("place-name").textContent = p.name;
   writeRows($("place-rows"), [
-    ["Homes", w.whole(p.homes)], ...(frame() ? [["Its homes say", SAYS[frame().view.homes.get(id).state]]] : []),
+    ["Homes", w.whole(p.homes)], ...(frame() ? [["Its homes say", SAYS[inFrame().homes.get(id).state]]] : []),
     ["Water comes from", from ? `${names().place(from.tank)}, ${w.whole(from.metres)} m` : "nowhere now"], ["Pressure, normal day", `${w.one(normal().at.get(id))} m`], ["If its pipe is closed", ifClosed(id)],
   ]);
   const site = document.querySelector(`#sites a[data-building="${id}"]`);
@@ -355,7 +379,7 @@ class Page {
       ok: true, city: `Motipura, an invented city: ${w.whole(w.city.places.reduce((n, p) => n + p.homes, 0))} homes in ${w.city.places.length} buildings, ${w.city.tanks.length} water tanks, ${w.city.pipes.length} street pipes, ${w.city.links.length} backup pipes, sewers beside every pipe that end at one treatment plant. The layout follows Nagpur.`,
       onScreen: f ? { step: `${now.at + 1} of ${now.frames.length}`, day: f.day || "the night before", title: f.title, says: f.text, facts: f.rows.map((r) => r.join(": ")), [f.head || "table"]: f.table.map((r) => r.slice(0, 2).join(": ")) } : { panel: $(now.panel).querySelector("h2").textContent },
       whyNoSensorInEveryStreet: "The homes are the sensors. The water leaves the tank clean. Homes before the leaking pipe have clean water, homes after it have dirty water, so the leak lies between them. A sensor at the tank would show nothing wrong. A city with good sensors in every lane should use those.",
-      theLoop: ["The homes' answers show which pipe leaks.", "The valve before it and the valve after it close by themselves.", "Clean water comes by the shortest backup pipe that passes all checks. Without one, clean buildings nearby share water, and a tanker brings the rest.", "The next morning the homes are asked again, and their answers check the step.", "The worker tests the closed pipe in the middle, again and again, until about 16 metres are left to dig up.", "The case closes only when the homes say their water is clean."],
+      theLoop: ["One building reports bad water. Its website asks all the other buildings' websites at once.", "A website with an answer from the last two days replies at once. The others ask their secretary, on the website and on the phone, and one press answers it.", "The answers show which pipe leaks.", "The valve before it and the valve after it close by themselves.", "One click at the water department starts the backup supply: the shortest backup pipe that passes all checks. Without one, clean buildings nearby share water, and a tanker brings the rest.", "The next morning the homes are asked again, and their answers check the step.", "The worker tests the closed pipe in the middle, again and again, until about 16 metres are left to dig up.", "The case closes only when the homes say their water is clean."],
       whatAnswersMean: words("#method .board:first-child tbody tr"), backupPipeChecks: words("#method .board:last-child tbody tr"),
       newPipes: `Today ${planNow(0).can} of ${w.net.pipes.length} pipes can be closed without dry homes. ${w.city.better.length} new pipes, ${w.whole(w.city.better.reduce((n, p) => n + p.metres, 0))} m in all, and ${planNow(0).list.filter((x) => x.kind === "valve").length} missing valves would make that every pipe.`,
       note: "Pipes, valves and answers here are simulated.",
@@ -432,11 +456,13 @@ function listen() {
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => stage?.zoom(Number(b.dataset.zoom))));
   document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
   listenToStrip($("legend"), () => stage);
+  leadIntoRound(document.querySelectorAll("a[data-live]"));
   press("view-whole", () => stage?.look("whole"));
   press("play", play);
   press("step-back", () => turn(-1));
   press("step-next", () => turn(1));
   press("step-close", close);
+  press("run-start", () => showFrame(now.at + 1));
   press("hundred", hundredTimes);
   press("place-break", () => start({ leaks: [normal().fed.get(now.place).pipe], ...goingOn() }));
   press("pipe-break", () => start({ leaks: now.first ? [now.first, now.pipe] : [now.pipe], ...goingOn() }));

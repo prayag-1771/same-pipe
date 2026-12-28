@@ -6,6 +6,7 @@ export class Marks extends Plates {
   constructor(picture, onPick) {
     super(picture, onPick);
     this.leaves = ["building", "note", "size"];
+    this.loose = ["asked"];
   }
 
   /** `list` is [{key, kind, text, at, level}], the most important first: those keep their place when two would meet. */

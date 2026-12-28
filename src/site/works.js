@@ -106,6 +106,7 @@ function work() {
   today = deskDay(desk, now.sites, now.day, { taps: now.taps[now.day], tests: now.tests });
   $("n-shut").textContent = today.shut;
   $("n-dirty").textContent = world.whole(today.homes.dirty);
+  $("n-dirty").nextElementSibling.textContent = today.homes.dirty === 1 ? " home" : " homes";
   $("n-dry").textContent = world.whole(today.homes.dry);
   $("days").replaceChildren(...(ROUND ? [] : DAYS).map(({ day }) => {
     const button = make("button", { type: "button", textContent: `Day ${day}` });

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Same Pipe: find the leaking water pipe, close it, send clean water round it</title>
-  <meta name="description" content="When sewage leaks into a street water pipe, buildings' websites find the pipe from their homes' answers. The valves around it close, clean water comes another way, and the homes are asked again.">
+  <meta name="description" content="One building reports bad water, and its website asks all the others at once. Their answers show the leaking pipe, its valves close by themselves, and one click starts the backup supply.">
   <meta name="theme-color" content="#d2dfcf">
   <meta property="og:title" content="Same Pipe: find the leaking water pipe, close it, send clean water round it">
-  <meta property="og:description" content="When sewage leaks into a street water pipe, buildings' websites find the pipe from their homes' answers. The valves around it close, clean water comes another way, and the homes are asked again.">
+  <meta property="og:description" content="One building reports bad water, and its website asks all the others at once. Their answers show the leaking pipe, its valves close by themselves, and one click starts the backup supply.">
   <meta property="og:image" content="{{preview}}">
   <meta property="og:url" content="{{address}}">
   <meta name="twitter:card" content="summary_large_image">
@@ -39,8 +39,8 @@
         <section class="panel on" id="start">
           <h2>Find the leaking pipe, close it, send clean water round it</h2>
           <p>Many street water pipes have no sensors. When sewage leaks into one, nobody knows which street it is, and families can go weeks without safe tap water.</p>
-          <p>In this city the buildings’ websites ask their homes, and the valves act on the answers.</p>
-          <div class="act"><button type="button" class="button solid" data-case="rain">Play: heavy rain, two leaks</button></div>
+          <p>One building reports bad water, its website asks all the others, and the valves close.</p>
+          <div class="act"><button type="button" class="button solid" data-case="rain">Play an example</button><a class="button" data-live href="{{first}}">Try it live</a></div>
           <ul class="cases">{{cases}}<li><button type="button" data-open="causes">What makes a pipe leak</button></li><li><button type="button" data-open="plan">Cheapest new pipes and valves</button></li></ul>
           <p class="fine">Or press any pipe on the map to break it. Motipura is an invented city with {{homes}} homes. Its pipes and valves are simulated.</p>
         </section>
@@ -50,6 +50,8 @@
           <div id="run-text"></div>
           <ul class="tags" id="run-causes" hidden></ul>
           <dl id="run-rows"></dl>
+          <div class="phone" id="run-phone" hidden></div>
+          <div class="act" id="run-click" hidden><button type="button" class="button solid" id="run-start">Start the backup supply</button></div>
           <table class="steps" id="run-table"></table>
           <div class="act" id="run-end" hidden>
             <button type="button" class="button solid" id="hundred">Do it 100 times</button>
@@ -60,7 +62,7 @@
         <section class="panel" id="place">
           <h2 id="place-name"></h2>
           <dl id="place-rows"></dl>
-          <div class="act"><button type="button" class="button solid" id="place-break">Break the pipe before it</button><a class="button" id="place-site" hidden>Open its website</a><button type="button" class="button" data-resume hidden>Back to the case</button></div>
+          <div class="act"><button type="button" class="button solid" id="place-break">Break the pipe before it</button><a class="button" id="place-site" data-live hidden>Open its website</a><button type="button" class="button" data-resume hidden>Back to the case</button></div>
         </section>
         <section class="panel" id="pipe">
           <h2 id="pipe-name"></h2>
@@ -133,6 +135,12 @@
 
     <section class="sheet" id="method">
       <h2>How it works</h2>
+      <ol class="asks">
+        <li><b>One building reports bad water.</b> Its website asks all the other buildings' websites at once.</li>
+        <li><b>A website that has an answer from the last two days replies at once.</b> The others ask their secretary: a question comes up on the website and on the phone, by WhatsApp or Telegram too if the secretary wants. One press answers it.</li>
+        <li><b>The answers show the pipe, and its valves close by themselves.</b> A valve moves only when the pipe is at least 90% sure and more than one building, or a look at the tap at the gate, agrees.</li>
+        <li><b>One click at the water department starts the backup supply.</b> The next morning the homes are asked again, and a wrong step is taken back.</li>
+      </ol>
       <div class="two">
         <div class="board"><h3>What the answers mean, the morning after a valve closed</h3>
           <table class="facts"><thead><tr><th scope="col">The homes say</th><th scope="col">So</th></tr></thead><tbody>
@@ -151,7 +159,6 @@
           </tbody></table>
           <p class="fine">Of the ways that pass, the shortest is taken. The pressures are the same as in EPANET, the free program engineers use.</p></div>
       </div>
-      <p>No step waits for a button. The next morning's answers check every step, and a wrong one is taken back. A valve moves only when the pipe is at least 90% sure and homes in more than one building, or one look at the street tap, agree.</p>
       <p><b>And SCADA?</b> With water quality sensors in every lane, a city should use those. Many have them only at the tanks. There SCADA shows that the water leaves the tank clean. Same Pipe shows where it turns dirty after that, without a sensor in every lane.</p>
     </section>
 
@@ -191,7 +198,7 @@
         <div class="board"><h3>The water department: Motipura Water Works</h3>
           <p>Its duty desk reads what the buildings publish. It shows which pipe is closed and why, which way the water comes round, who needs drinking water, where the crew tests next, and which new pipes to build first.</p>
           <ol class="day-list">{{deskDays}}</ol>
-          <a class="button solid" href="{{desk}}">Open the duty desk</a></div>
+          <a class="button solid" data-live href="{{desk}}">Open the duty desk</a></div>
       </div>
       <div class="ninth"><div><h3>Five days on Tank Road</h3><p>The whole case step by step: one leak, a second one behind it, and a recorded run of the agents.</p></div><a class="button solid" href="case/">Open the case</a></div>
       <div class="ninth"><div><h3>Add your building</h3><p>A short form makes a page for one more building. For a real building it hands over the whole website, ready to start.</p></div><a class="button" href="add/">Add a building</a></div>
