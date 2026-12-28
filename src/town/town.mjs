@@ -31,6 +31,10 @@ export const TOWN = {
  *  it out. Only the blind test on the front page uses it, to know what broke. */
 export const FEEDS = { shanti: "main", vidyalaya: "shanti", gulmohar: "vidyalaya", lakeview: "gulmohar", saikrupa: "lakeview", ashirwad: "saikrupa", palm: "shanti", greenpark: "palm" };
 
+/** The first building behind the leak that is there on the third morning. Only the try-out uses it, to know what the
+ *  asked buildings really have in their taps. */
+export const LEAK_BEFORE = "gulmohar";
+
 const claim = (day, text) => ({ day, text });
 const FIRST_CLAIM = claim(4, "Leaking pipe outside the school closed. Problem resolved.");
 const SECOND_CLAIM = claim(5, "Both leaking pipes replaced, lines flushed.");

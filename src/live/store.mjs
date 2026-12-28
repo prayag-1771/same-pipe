@@ -41,8 +41,9 @@ const dayOf = (state, date) => {
  * answer replaces the first. Each one changes `state` or throws Refused.
  */
 export const TELL = {
-  /** How a tap looks today, or nothing in `water` to take the answer back. */
-  tap(state, { water, colour, smell, ill }, { who, date, homes }) {
+  /** How a tap looks today, or nothing in `water` to take the answer back. `gate` says that somebody looked at the tap
+   *  at the gate, before the building's own tank: that is what the secretary does when another building asks. */
+  tap(state, { water, colour, smell, ill, gate }, { who, date, clock, homes }) {
     const { taps } = dayOf(state, date);
     if (water === null) {
       delete taps[who];
@@ -54,7 +55,8 @@ export const TELL = {
     if (!taps[who] && Object.keys(taps).length >= homes) {
       refuse(409, "Every home here has already answered today.");
     }
-    taps[who] = { water, ill: ill === true, ...(water === "dirty" && { colour: ["yellow", "brown", "black"].includes(colour) ? colour : null, smell: smell === true }) };
+    const before = taps[who]?.water === water ? taps[who].at : null;
+    taps[who] = { water, at: before ?? clock, ill: ill === true, ...((gate === true || (before && taps[who].gate)) && { gate: true }), ...(water === "dirty" && { colour: ["yellow", "brown", "black"].includes(colour) ? colour : null, smell: smell === true }) };
   },
   /** When today's water came. The first press counts. Whoever pressed can correct it or take it back. */
   came(state, { at }, { who, date, clock }) {
@@ -132,6 +134,36 @@ export const TELL = {
   },
 };
 
+/** Another building's website asks how the water is here. Returns whether the secretary has to be told: once a day at
+ *  most, however many websites ask. */
+export function takeQuestion(state, { by, at }, date) {
+  const day = dayOf(state, date);
+  if (day.question) {
+    return false;
+  }
+  day.question = { by, at };
+  return true;
+}
+
+/** What one day's answers come to: counts and times, never who answered. */
+export function factsOf(day) {
+  const taps = Object.values(day?.taps ?? {});
+  const dirty = taps.filter((t) => t.water === "dirty");
+  const ill = taps.filter((t) => t.ill).length;
+  const gate = taps.filter((t) => t.gate).sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+  // The first home that told of bad water by itself. A secretary's answer to another building's question is none.
+  const [reported] = dirty.filter((t) => t.at && !t.gate).map((t) => t.at).sort();
+  const pipeTap = day?.street?.water ?? gate?.water;
+  return {
+    dirty: dirty.length, clean: taps.length - dirty.length,
+    // Under three ill homes, neighbours could guess which ones, so no number is given.
+    ill: ill >= 3 ? "3 or more" : ill ? "some" : "none",
+    ...(dirty.length && { colours: [...new Set(dirty.map((t) => t.colour).filter(Boolean))], smell: dirty.some((t) => t.smell) }),
+    ...(day?.came && { came: day.came.at }), ...(day?.strip && { chlorine: day.strip.level }), ...(pipeTap && { pipeTap }),
+    ...(reported && { reported }), ...(day?.question && { question: day.question }), ...(gate && { looked: gate.at }),
+  };
+}
+
 /** Forget what is older than two weeks. */
 export function tidy(state, date) {
   const [oldest] = lastDates(date);
@@ -152,21 +184,11 @@ export function waterOf(building, state, date) {
     id: building.id, name: building.name, nameHi: building.nameHi || "", kind: building.kind, homes: building.homes,
     page: "./", x: building.x, y: building.y, arrives: building.arrives, ...(building.fedBy && { fedBy: building.fedBy }),
     neighbours: neighboursOf(building, state),
-    days: lastDates(date).map((when, i) => {
-      const day = state.days[when] ?? { taps: {} };
-      const taps = Object.values(day.taps);
-      const dirty = taps.filter((t) => t.water === "dirty");
-      const ill = taps.filter((t) => t.ill).length;
-      return {
-        day: i + 1, date: when, dirty: dirty.length, clean: taps.length - dirty.length,
-        // Under three ill homes, neighbours could guess which ones, so no number is given.
-        ill: ill >= 3 ? "3 or more" : ill ? "some" : "none",
-        ...(dirty.length && { colours: [...new Set(dirty.map((t) => t.colour).filter(Boolean))], smell: dirty.some((t) => t.smell) }),
-        ...(day.came && { came: day.came.at }), ...(day.strip && { chlorine: day.strip.level }), ...(day.street && { pipeTap: day.street.water }),
-        // The question stays open until the homes answer, so it is asked again every day.
-        ...(state.claim && state.claim.date <= when && { repairClaim: state.claim.text }),
-      };
-    }),
+    days: lastDates(date).map((when, i) => ({
+      day: i + 1, date: when, ...factsOf(state.days[when]),
+      // The question stays open until the homes answer, so it is asked again every day.
+      ...(state.claim && state.claim.date <= when && { repairClaim: state.claim.text }),
+    })),
   };
 }
 

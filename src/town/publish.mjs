@@ -47,6 +47,14 @@ export function waterFile(building, address) {
   };
 }
 
+/** The same file as it is when a try-out begins: the third morning, before anybody has reported bad water. */
+export function morningFile(building, day, address) {
+  const file = waterFile(building, address);
+  const asked = building.reported?.[day] || building.question?.[day];
+  const quiet = ({ day: today, came }) => ({ day: today, dirty: 0, clean: 0, ill: "none", ...(came && { came }) });
+  return { ...file, days: file.days.filter((d) => d.day <= day).map((d) => (d.day === day && asked ? quiet(d) : d)) };
+}
+
 export function notesFile(building) {
   return {
     version: 1,
