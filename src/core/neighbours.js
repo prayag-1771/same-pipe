@@ -112,6 +112,9 @@ export async function readAll(list, { read = readPublicFile, onAnswer = () => {}
   return { sites: answers.filter(Boolean), silent: list.filter((_, i) => !answers[i]).map(({ id }) => id) };
 }
 
+/** The sites of `list` among the files that a try-out's own server read: `answers` is {address: file}. */
+export const sitesAmong = (answers, list) => Object.entries(answers).map(([address, file]) => checkedSite(file, address)).filter((site) => site && list.some(({ id }) => id === site.id));
+
 /** Fetch a site's public file, without cookies, and give up after a few seconds. */
 export async function readPublicFile(address) {
   const response = await fetch(address, { credentials: "omit", signal: AbortSignal.timeout(PATIENCE_MS) });

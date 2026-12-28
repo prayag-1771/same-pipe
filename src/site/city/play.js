@@ -383,7 +383,7 @@ export function framesOf(net, run, { now = {}, start = true } = {}) {
 export const CASES = [
   { id: "rain", name: "Heavy rain, two leaks", leaks: ["bazar>chitrakoot-heights", "sadbhav-society>ekta-apartments"], seed: 64, rain: true },
   { id: "none", name: "No backup pipe", leaks: ["vrindavan-society>sadbhav-society"], seed: 74 },
-  { id: "wrong", name: "A wrong valve closes", leaks: ["pragati-heights>hill-road-school"], seed: 95, rain: true },
+  { id: "wrong", name: "A wrong valve closes", leaks: ["gulmohar>lakeview"], seed: 125, rain: true },
   { id: "tank", name: "Only one building's tank", leaks: [], own: ["greenpark"], seed: 4 },
 ];
 

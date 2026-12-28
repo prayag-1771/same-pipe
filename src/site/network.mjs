@@ -1,10 +1,13 @@
 import { nearKey } from "../core/notes.js";
+import { TRY_OUT } from "../core/round.js";
 
 // Writes one building's agent network. Three agents, each with one job:
 // - the desk talks to residents and answers other buildings,
 // - the pipe tracer asks the neighbours and works out where the contamination enters,
 // - the message keeper writes warnings and letters, and alone may send one.
 const text = (s) => `"""\n${s.trim()}\n"""`;
+/** An agent that asks other websites hands down which try-out the page is in, and nothing else. */
+const HANDS_DOWN = `"to_downstream": { "sly_data": [${JSON.stringify(TRY_OUT)}] }`;
 const request = (description) => `{ "type": "object", "properties": { "request": { "type": "string", "description": ${JSON.stringify(description)} } }, "required": ["request"] }`;
 
 export const SAMPLES = [
@@ -67,19 +70,19 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
-You are the assistant on the {site_name} water notice board. You tell people how this building's tap water is and what to do.
+You are the assistant on the {site_name} water notice board: how this building's tap water is, and what to do.
 {grounding_rules}
 {site_rules}
 How to work:
-- When a visitor says how their water looks or smells, first count it with website_report_my_tap. Yellow, brown, black or smelly water (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in a few sentences how many homes say the same, doNow, where the contamination enters, by when to close the tank valve, and that the warning for the homes is written and ${live ? "can be shared from the page" : "waits for their yes"}.
-- When a visitor tells of digging or a broken drain nearby, note it with website_add_notice.
-- When the water has come (पानी आ गया), call website_water_has_come and say who gets it next. When it comes: todaysWater in website_get_water_status.
-${department ? `- For a closed pipe, or where to get clean drinking water: tell fromTheWaterDepartment from website_get_water_status. To have the department asked, call pipe_tracer with "Ask the water department:" and the question.
+- When a visitor says how their water looks or smells, first count it with website_report_my_tap. Yellow, brown, black or smelly (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in short how many homes say the same, doNow, where the contamination enters, by when to close the tank valve, and that the warning for the homes ${live ? "can be shared from the page" : "waits for their yes"}.
+- The page then asks all other websites by itself. Who answered and what followed: whatHappenedByItself in website_get_water_status. If anotherBuildingAsked says nobody here has answered, ask how the tap at the gate looks and count it with gate true.
+- When water comes: todaysWater in website_get_water_status.
+${department ? `- For a closed pipe, or where to get drinking water: fromTheWaterDepartment in website_get_water_status. To have the department asked, call pipe_tracer with "Ask the water department:" and the question.
 ` : ""}- For where the contamination enters, who else has it or what neighbours know, call pipe_tracer at once with the question.
 - For a warning, the caretaker's message or the letter to the department, call message_keeper at once and ask nothing back. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English. Ask pipe_tracer and message_keeper in English, and never name them to a visitor.
 - When another building asks, answer only that, from this building's own facts, in two or three plain sentences, no list. If it asks what happened, say everything in happenedNearUs, each with its day, or that nothing happened. Do not ask pipe_tracer.
-- If someone has loose motions with blood, high fever, or a child cannot drink, tell them to see a doctor today first.
+- For loose motions with blood, high fever, or a child who cannot drink: tell them to see a doctor today first.
 - For a repair or plumber, offer the letter.
 {cruse_rules}
 `)},
@@ -106,7 +109,7 @@ ${partners.length ? `Your partners are ${partnerLines}. If website_trace_pipe na
 {partner_rules}
 Do not call render_cruse.
 `)},
-            "allow": { "from_downstream": { "sly_data": ${JSON.stringify(partners.map((p) => nearKey(p.id)))} } },
+            "allow": { ${live ? "" : `${HANDS_DOWN}, `}"from_downstream": { "sly_data": ${JSON.stringify(partners.map((p) => nearKey(p.id)))} } },
             "tools": ["website_trace_pipe", "website_get_water_status"${[...partners, department].filter(Boolean).map((p) => `, ${JSON.stringify(p.url)}`).join("")}]
         },
         {
@@ -176,6 +179,7 @@ Only a building's own assistant knows what happened near it. ${reads} does not: 
 {partner_rules}
 Do not call render_cruse.
 `)},
+            "allow": { ${HANDS_DOWN} },
             "tools": [${[reads, ...[...partners, department].filter(Boolean).map((p) => p.url)].map((t) => JSON.stringify(t)).join(", ")}]
         }`;
 
@@ -232,7 +236,7 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
-You are the assistant on the front page of {site_name}. The page shows a model city. When sewage leaks into a street water pipe, the buildings' websites ask their homes and work out which pipe it is, the valves around it close by themselves, clean water comes another way, and the homes are asked again. Eight of the buildings and the water department have a real website, each with its own assistant. You explain all this and how it was tested.
+You are the assistant on the front page of {site_name}. The page shows a model city. When one building reports bad water, its website asks all the others at once. A website with an answer from the last two days gives it, any other asks its secretary, who presses once. The answers show which street pipe leaks, the valves around it close by themselves, one click at the water department starts the backup supply, and the homes are asked again next morning. Eight of the buildings and the water department have a real website, each with its own assistant. You explain all this and how it was tested.
 {grounding_rules}
 {site_rules}
 How to work:
@@ -243,7 +247,7 @@ How to work:
 - Call first and then answer. Never offer to look something up.
 - When the visitor wants to see an example or a part of the page, call website_show_step.
 - When the visitor wants to test it, try it or break a pipe, call website_break_a_pipe with the building they name, or Mogra Lane. Say which pipe was closed, how the water came round, and honestly whether it was the right one.
-- To report their own tap, a visitor opens their building's page: give its link from buildingPages in website_read_case. You cannot count a tap here.
+- To try it live or report a tap, a visitor opens a building's page: give its link from buildingPages in website_read_case. You cannot count a tap here.
 - Answer in two to five short sentences. Reply in Hindi to Hindi and in English to English.
 {cruse_rules}
 `)},
@@ -264,6 +268,7 @@ const DESK_SAMPLES = [
   "What happens if we close the pipe before Palm Grove?",
   "We have 5 lakh rupees, and one metre costs 2500. Which new pipes first?",
   "किन इमारतों को टैंकर चाहिए?",
+  "Start the backup supply.",
   "Can you open the valve at Gulmohar?",
 ];
 const DESK_ABOUT = "Ask which street water pipe leaks and is closed, how clean water comes round it, who needs a tanker, and where the crew tests next.";
@@ -272,7 +277,7 @@ const DESK_ABOUT = "Ask which street water pipe leaks and is closed, how clean w
 export const deskManifest = (works, partners) => manifestOf({
   brand: `${works.name} duty desk`, network: `${works.id}_water`, front: "duty_desk", partners, samples: DESK_SAMPLES, description: DESK_ABOUT,
   policy: "Asks only the eight buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
-  tools: ["read_desk", "show_day", "record_test", "record_street_tap", "plan_closure", "read_new_pipes"],
+  tools: ["read_desk", "show_day", "start_backup_supply", "record_test", "record_street_tap", "plan_closure", "read_new_pipes"],
 });
 
 /** Two agents: the desk's own, which knows the pipes, and the one that asks a building's assistant. `works` is WORKS. */
@@ -295,7 +300,7 @@ ${partners.map((p) => `        ${JSON.stringify(p.url)}: ${JSON.stringify(p.name
             "site_rules": ${text(`
 Never say water is safe to drink: say what homes report and what to do. Numbers, chances and causes come only from tool results. The city, its department, pipes, valves and crews are invented and simulated: say so if asked if it is real. Never ask for a name, flat or phone number.
 `)},
-            "grounding_rules": ${text(kitRules.grounding_rules.replace(/^TODO: .*$/m, "This page cannot turn a valve, send a crew or a tanker, order a pipe, test water, or say water is safe."))},
+            "grounding_rules": ${text(kitRules.grounding_rules.replace(/^TODO: .*$/m, "Apart from starting a backup supply that waits, this page cannot turn a valve, send a crew or a tanker, order a pipe, test water, or say water is safe."))},
             "partner_rules": ${text(kitRules.partner_rules)},
             "cruse_rules": ${text(kitRules.cruse_rules)}
         }
@@ -308,24 +313,24 @@ Never say water is safe to drink: say what homes report and what to do. Numbers,
                 "parameters": ${request("The question in plain language, with the day if it is about one.")}
             },
             "instructions": ${text(`
-You are the assistant of the duty desk at {site_name}, the water department. The desk works out from what eight buildings' websites publish which street pipe leaks. The valves around it close by themselves, clean water comes another way, and the next morning's answers check it.
+You are the assistant of the duty desk at {site_name}, the water department. The desk works out from eight buildings' websites which street pipe leaks. The valves around it close by themselves, the backup supply waits for one click here, and the next morning's answers check it.
 {grounding_rules}
 {site_rules}
 How to work:
 - For a closed pipe and why, how the water comes round, its pressure, refused pipes, shared water, the tanker, the crew's tests, or what the buildings say, call website_read_desk. The page opens on day 3 of 5. Give a day only if one is named.
+- When the visitor asks to start the backup supply, call website_start_backup_supply. The browser asks them to confirm. Say which homes get water and how, or why nothing waits.
 - When the visitor tells what a test in the closed pipe showed, call website_record_test. Then say what it returns as written and next.
 - When somebody looked at a building's street tap, call website_record_street_tap and say what the desk decided.
 - For planned work, or what happens if a pipe is closed, call website_plan_closure with the building behind the pipe. Say how many homes, how the water still comes or who has none, and which pipes were refused and why.
 - For new pipes, missing valves, their order or cost, call website_read_new_pipes. Give a price or money only if the visitor did.
-- To see another day on the page: website_show_day.
 - When the visitor wants a building to be asked, or what happened near one, call building_caller with its name and the question. It cannot see this chat.
 - When another website's assistant asks, answer only what it asks, from website_read_desk, in two or three plain sentences without a list.
 - Call first and then answer. Never offer to look something up.
-- If asked to turn a valve or send somebody, say that this page cannot, and what the desk shows instead.
+- If asked to turn any other valve or send somebody, say that this page cannot, and what the desk shows instead.
 - Answer in two to five short sentences. Reply in Hindi to Hindi and in English to English.
 {cruse_rules}
 `)},
-            "tools": ["website_read_desk", "website_show_day", "website_record_test", "website_record_street_tap", "website_plan_closure", "website_read_new_pipes", "building_caller"]
+            "tools": ["website_read_desk", "website_show_day", "website_start_backup_supply", "website_record_test", "website_record_street_tap", "website_plan_closure", "website_read_new_pipes", "building_caller"]
         },
         ${buildingCaller({ partners, asker: "desk", reads: "website_read_desk" })}
     ]

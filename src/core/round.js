@@ -41,3 +41,8 @@ export function roundClock(code, now) {
 export const inRound = (base, code) => `${base}live/${code}/`;
 /** Its page, for people. */
 export const pageInRound = (base, code) => `${base}?live=${code}`;
+/** The name under which a page's own code tells another website's assistant which try-out it is asked about. It travels
+ *  beside the words (the kit's sly_data), so no language model can change it. */
+export const TRY_OUT = "try_out";
+/** The code an assistant was handed with a question, or null for the recorded days. */
+export const roundAsked = (slyData, now) => (roundIsOn(slyData?.[TRY_OUT], now) ? slyData[TRY_OUT] : null);

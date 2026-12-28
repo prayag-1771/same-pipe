@@ -53,7 +53,7 @@ const kitTemplate = (await readFile(path.join(KIT, "templates/network.hocon"), "
 const kitRules = rulesFrom(kitTemplate);
 
 /** The kit's own assistant mount, with a page's words filled in: `page` is the module that exports App. */
-async function mountScript({ page, greeting, dialogs = "{}", review = "    return {};" }) {
+async function mountScript({ page, greeting, dialogs = "{}", review = "    return {};", rounds = false }) {
   let source = await readFile(path.join(KIT, "templates/site.js"), "utf8");
   const swap = (from, to) => {
     if (source.search(from instanceof RegExp ? from : new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))) < 0) {
@@ -66,12 +66,16 @@ async function mountScript({ page, greeting, dialogs = "{}", review = "    retur
   swap(/static DIALOGS = \{[\s\S]*?\n {2}\};/, `static DIALOGS = ${dialogs};`);
   swap(/ {4}\/\/ TODO: return details[\s\S]*?\n {4}return \{\};/, review);
   // The page draws every call between two buildings' assistants, from the kit's own events.
-  swap("AssistantMount.engine = booted.engine;", "AssistantMount.engine = booted.engine;\n      booted.engine.trace.addEventListener(\"event\", (event) => App.page.heard(event.detail));");
+  // In a try-out every question goes out with its code, beside the words, so another website knows which morning is meant.
+  swap("AssistantMount.engine = booted.engine;", `AssistantMount.engine = booted.engine;
+      booted.engine.trace.addEventListener("event", (event) => App.page.heard(event.detail));${rounds ? `
+      const runTurn = booted.engine.runTurn.bind(booted.engine);
+      booted.engine.runTurn = (text, options = {}) => runTurn(text, { ...options, slyData: { ...options.slyData, ...App.page.tryOut } });` : ""}`);
   return source.replace(/^\/\/ TODO:.*\n\/\/ Use the URL.*\n\/\/ keeps the page.*\n\/\/ live URL mode\.\n/m, "");
 }
 
 const buildingMount = (building, live = false) => mountScript({
-  page: "app.js",
+  page: "app.js", rounds: !live,
   greeting: `नमस्ते! Tell me how your tap looks, or ask if ${building.name}'s water is safe today. I can also ask the neighbouring buildings what they know. Hindi or English is fine.`,
   ...(!live && {
   dialogs: `{
@@ -409,8 +413,20 @@ export const LOG = ${JSON.stringify(LOG, null, 2)};
     writeFile(path.join(out, "favicon.svg"), ICON),
     writeFile(path.join(out, "styles.css"), [...await styles("styles.css", "front.css", "city.css", "works.css"), kitStyles, ...await styles("assistant.css")].join("\n")),
     writeFile(path.join(out, "site.js"), await mountScript({
-      page: "works.js",
-      greeting: "This is the duty desk. Ask which pipe is closed and why, how the water comes round it, or where the crew tests next. Tell me what a test showed and I write it down. हिन्दी में भी पूछ सकते हैं।",
+      page: "works.js", rounds: true,
+      greeting: "This is the duty desk. Ask which pipe is closed and why, how the water comes round it, or where the crew tests next. I can start a backup supply that waits, after your yes. हिन्दी में भी पूछ सकते हैं।",
+      dialogs: `{
+    "start_backup_supply": {
+      title: "Start the backup supply?",
+      sentence: "The backup pipe opens, and water comes to the homes behind the closed pipe.",
+      confirm: "Start the backup supply",
+      decline: "Not now",
+    },
+  }`,
+      review: `    if (action === "start_backup_supply") {
+      return App.page.checkStart();
+    }
+    return {};`,
     })),
   ]);
   await buildRound(WORKS.id, out);

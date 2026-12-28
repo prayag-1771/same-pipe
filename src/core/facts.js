@@ -1,3 +1,4 @@
+import { questionFor } from "./ask.js";
 import { dayAt } from "./story.js";
 
 /** Where the contamination enters while the answers do not show it, in words for an assistant. */
@@ -11,6 +12,7 @@ export function ownFacts(site, day) {
     homesSilent: Math.max(0, site.homes - (d.dirty || 0) - (d.clean || 0)), homesWithIllness: d.ill || "none",
     colours: d.colours || [], smell: d.smell === true, streetPipeTap: d.pipeTap || "not checked",
     chlorineStrip: { none: "almost no chlorine", ok: "chlorine is there" }[d.chlorine] ?? "not tested", waterArrives: site.arrives, waterCameThisDay: d.came || "nobody here pressed that it came",
+    ...(d.question && { anotherBuildingAsked: `At ${d.question.at} another building asked how the water is. ${questionFor(site, day) ? "The secretary here has not answered yet." : `The secretary here looked at the tap at the gate at ${d.looked ?? d.question.at}.`}` }),
     repairClaim: d.repairClaim || "none",
     happenedNearUs: (site.notes ?? []).filter((note) => note.day <= day).map((note) => `${dayAt(site, note.day)}: ${note.text}`),
     page: site.page,

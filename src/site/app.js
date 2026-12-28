@@ -8,7 +8,7 @@ import { neighbourFile } from "../core/building.js";
 import { recordOf } from "../core/ask.js";
 import { newcomerAddress, newcomerFile, unpacked } from "../core/newcomer.js";
 import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
-import { ROUND_DAY, inRound, pageInRound } from "../core/round.js";
+import { ROUND_DAY, TRY_OUT, inRound, pageInRound } from "../core/round.js";
 import { stepsOf } from "../core/steps.js";
 import { chanceOfPipe, dayAt, dayName, follow, minutes, onDay, placeFor } from "../core/story.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../core/valve.js";
@@ -301,6 +301,11 @@ export class App {
   toAsk() {
     const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
     return stillToAsk({ place: this.today().alone, direct, asked: new Set([...this.asked, ...this.toldToday()]) });
+  }
+
+  /** What goes beside the words of every question in a try-out: which one it is. */
+  get tryOut() {
+    return ROUND ? { [TRY_OUT]: ROUND } : {};
   }
 
   /** This building's own facts and today's advice. Counts only. */

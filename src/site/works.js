@@ -2,8 +2,8 @@
 // the side and in the city, and takes down a look at a street tap or a crew's test. In a try-out (core/round.js) it
 // follows the answers as they come, and one click here starts the backup supply. What the answers mean, and every
 // sentence and number, comes from desk.js.
-import { checkedSite, readAll } from "../core/neighbours.js";
-import { ROUND_DAY, pageInRound } from "../core/round.js";
+import { readAll, sitesAmong } from "../core/neighbours.js";
+import { ROUND_DAY, TRY_OUT, pageInRound } from "../core/round.js";
 import { Ledger, askInChat } from "./chat.js";
 import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
@@ -359,11 +359,26 @@ class Page {
     return this.facts();
   }
 
-  /** The click that starts the backup supply, for a visitor who asks the assistant for it. */
+  /** What goes beside the words of every question in a try-out: which one it is. */
+  get tryOut() {
+    return ROUND ? { [TRY_OUT]: ROUND } : {};
+  }
+
+  /** What the confirmation shows before the backup supply starts, or why nothing waits to be started. */
+  checkStart() {
+    const { start, approved } = today;
+    if (start) {
+      return { "Homes without water": world.whole(start.homes), "Water comes round by": world.net.at.get(start.by).name };
+    }
+    return { refusal: approved ? `The backup supply was started at ${approved}.` : ROUND ? "No backup supply waits to be started. First a building has to report bad water, and the leaking pipe has to be found." : `These are the recorded days. The live desk is at ${new URL("./", location.href).href}` };
+  }
+
+  /** The click that starts the backup supply, for a visitor who asked the assistant for it and confirmed it. */
   async startSupply() {
     await loading;
-    if (!today.start) {
-      return { ok: false, reason: today.approved ? `The backup supply was started at ${today.approved}.` : ROUND ? "No backup supply waits to be started. First a building has to report bad water, and the leaking pipe has to be found." : "These are the recorded days. On the live desk the backup supply starts with one click.", ...(!ROUND && { liveDesk: new URL("./", location.href).href }) };
+    const { refusal } = this.checkStart();
+    if (refusal) {
+      return { ok: false, reason: refusal };
     }
     return (await startSupply()) ? { ...this.facts(), started: true } : { ok: false, reason: "The desk's server did not answer. Nothing was started." };
   }
@@ -457,7 +472,7 @@ async function read() {
     if (!town || seen === now.seen) {
       return false;
     }
-    const sites = Object.entries(town.answers).map(([address, file]) => checkedSite(file, address)).filter((s) => s && BUILDINGS.some((b) => b.id === s.id));
+    const sites = sitesAmong(town.answers, BUILDINGS);
     Object.assign(now, { sites, silent: BUILDINGS.filter((b) => !sites.some((s) => s.id === b.id)).map((b) => b.id), read: at(), seen, changedAt: Date.now(), log: town.log });
     if (desk) {
       desk.log = town.log;

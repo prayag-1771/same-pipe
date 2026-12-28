@@ -46,7 +46,7 @@ export function registerActions(actions) {
   });
   actions.register({
     name: "water_has_come",
-    description: "Note that water has come into this building on the day shown, only when the visitor says it has come. Returns whether that is late, and when the next buildings on the pipe can expect it.",
+    description: "Note that water has come into this building on the day shown, only when the visitor says it has come (पानी आ गया). Returns whether that is late, and when the next buildings on the pipe can expect it. Tell the visitor both.",
     effect: "write",
     inputSchema: {
       type: "object", additionalProperties: false,
