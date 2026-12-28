@@ -12,7 +12,7 @@ import { Marks } from "./marks.js";
 import { bridges, buildings, cityGround, cityTrees, corners, smallHouses, streetValves, treatment } from "./model.js";
 import { band, bandMaterial, rainfall, sewerMaterial } from "./paint.js";
 import { SEWER_Y, SIDE, WATER_Y } from "./plan.js";
-import { along, lineOf, spotOn } from "./spots.js";
+import { ASIDE, along, lineOf, openSide, spotOn } from "./spots.js";
 
 /** Where the front of the water stands before it starts, and for water that has been there all along. */
 const BEHIND = -8;
@@ -21,7 +21,6 @@ const NEVER = 1e6;
 /** How wide a street is opened to look at both pipes. */
 const PIT = 2.7;
 /** How far around it small houses and trees step aside. */
-const ASIDE = 6.4;
 /** How a building looks for each state of its water: the plate around it, its roof, its windows. */
 const LOOK = {
   wait: [PAINT.plot, PAINT.slab, PAINT.quiet],
@@ -64,6 +63,7 @@ export class CityStage extends Viewer {
     this.town.add(...filling);
     this.filling = filling.flatMap((g) => g.children);
     const made = tower(plan.name, coat);
+    this.sides = new Map(); // From which side a street is shown close up.
     this.towers = new Map(plan.tanks.map((t) => {
       const group = made.group.clone();
       group.position.set(t.x, 0, t.z);
@@ -477,10 +477,10 @@ export class CityStage extends Viewer {
     const narrow = free.w < 520;
     if (kind === "street" && this.pipe.has(what)) {
       const p = this.pipe.get(what);
-      const [line, spot] = [along(p.points[1], p.points[2]), along(p.from, p.to)];
-      const away = THREE.MathUtils.radToDeg(Math.atan2(spot.x - line.x, spot.z - line.z));
+      const spot = along(p.from, p.to);
+      this.sides.set(what, this.sides.get(what) ?? openSide(plan, what, (id) => this.places.get(id).top));
       const r = narrow ? 2.6 : 3.4;
-      return { points: [-r, r].flatMap((x) => [-1.4, 1.2].flatMap((y) => [-r * 0.8, r * 0.8].map((z) => new THREE.Vector3(spot.x + x, y, spot.z + z)))), yaw: Math.max(-62, Math.min(62, away)), pitch: 44 };
+      return { points: [-r, r].flatMap((x) => [-1.4, 1.2].flatMap((y) => [-r * 0.8, r * 0.8].map((z) => new THREE.Vector3(spot.x + x, y, spot.z + z)))), ...this.sides.get(what) };
     }
     if (kind === "pipe" && this.pipe.has(what)) {
       const p = this.pipe.get(what);

@@ -9,7 +9,9 @@ import { SURE, heard, suspects, worstPiece } from "../src/core/isolate.js";
 import { LEAST_PRESSURE, THIS_YEAR, flowsIn, resistance } from "../src/core/pressure.js";
 import { rescue } from "../src/core/rescue.js";
 import { GIVES, JUST_ENOUGH, halve, shareWater } from "../src/core/share.js";
+import { layCity } from "../src/site/city/plan.js";
 import { pipesPlan } from "../src/site/city/play.js";
+import { hiddenFrom, openSide } from "../src/site/city/spots.js";
 import { BUILDINGS, FEEDS } from "../src/town/town.mjs";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -296,4 +298,14 @@ test("an old pipe close to the sewer in low ground is the likeliest to leak in t
   assert.ok(risk(bad, { rain: true }) > 2 * risk(bad));
   assert.ok(risk(bad, { rain: true, hours: false }) < 0.05 * risk(bad, { rain: true }));
   assert.deepEqual(causesOf(bad, { rain: true }), ["rain", "close", "old", "hours"]);
+});
+
+test("every street can be shown close up without a building in front of its two pipes", () => {
+  const read = (name) => JSON.parse(readFileSync(new URL(`../src/city/${name}.json`, import.meta.url), "utf8"));
+  const plan = layCity(read("city"), read("drawn"));
+  for (const { id } of plan.pipes) {
+    const side = openSide(plan, id);
+    assert.ok(hiddenFrom(plan, id)(side) < 0.1, `${id} is hidden behind a building`);
+    assert.ok(Math.abs(side.yaw) <= 75 && side.pitch >= 44 && side.pitch <= 64);
+  }
 });

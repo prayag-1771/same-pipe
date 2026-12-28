@@ -1,6 +1,9 @@
 // Where the labels and lines of a step sit in the city: for the 3D model and for the flat drawing alike.
 import { SEWER_Y, WATER_Y } from "./plan.js";
 
+/** Small houses and trees this near to a leak shown close up make room for it. */
+export const ASIDE = 6.4;
+
 const known = new WeakMap();
 /** Look-ups for one plan, made once. */
 export function parts(plan) {
@@ -90,4 +93,53 @@ export function lineOf(plan, band) {
     return band.part.map((t) => along(p.from, p.to, t));
   }
   return band.points ?? band.nodes.map((id) => plan.node.get(id));
+}
+
+const turned = (degrees) => (degrees / 180) * Math.PI;
+
+/** A function that says how much of a street's two pipes stands behind buildings, seen from one side: 0 is a free view, 1 nothing to see. The crack in the middle counts most. */
+export function hiddenFrom(plan, id, topOf = () => 6) {
+  const p = parts(plan).pipe.get(id);
+  const middle = along(p.from, p.to);
+  const away = (h) => Math.hypot(h.x - middle.x, h.z - middle.z);
+  const near = (h) => away(h) < 18;
+  const boxes = [
+    ...plan.places.filter(near).map((h) => ({ x: h.x, z: h.z, w: h.w, d: h.d, turn: 0, top: topOf(h.id) + 0.5 })),
+    ...plan.houses.filter((h) => near(h) && away(h) >= ASIDE).map((h) => ({ x: h.x, z: h.z, w: h.w, d: h.d, turn: h.turn, top: h.h + 0.4 })),
+    ...plan.tanks.filter(near).map((h) => ({ x: h.x, z: h.z, w: 3, d: 3, turn: 0, top: 7 })),
+  ].map((h) => ({ ...h, c: Math.cos(h.turn), s: Math.sin(h.turn) }));
+  const highest = Math.max(0, ...boxes.map((h) => h.top));
+  const seen = [[0.5, 3], [0.38, 1], [0.62, 1], [0.25, 0.5], [0.75, 0.5]].flatMap(([share, weight]) => ["water", "sewer"].map((kind) => [spotOn(plan, { [kind]: id, share }), weight])).filter(([spot]) => spot);
+  const all = seen.reduce((sum, [, weight]) => sum + weight, 0);
+  return ({ yaw, pitch }) => {
+    const [sideways, up, ahead] = [Math.sin(turned(yaw)) * Math.cos(turned(pitch)), Math.sin(turned(pitch)), Math.cos(turned(yaw)) * Math.cos(turned(pitch))];
+    const free = (from) => {
+      for (let far = 0.4; from.y + up * far < highest; far += 0.4) {
+        const [x, y, z] = [from.x + sideways * far, from.y + up * far, from.z + ahead * far];
+        if (boxes.some((h) => y < h.top && Math.abs((x - h.x) * h.c - (z - h.z) * h.s) < h.w / 2 && Math.abs((x - h.x) * h.s + (z - h.z) * h.c) < h.d / 2)) {
+          return false;
+        }
+      }
+      return true;
+    };
+    return seen.reduce((sum, [spot, weight]) => sum + (free(spot) ? 0 : weight), 0) / all;
+  };
+}
+
+/** From which side a street is shown close up: across the street where that view is free, otherwise the nearest side where no building stands in front of the pipes. */
+export function openSide(plan, id, topOf) {
+  const p = parts(plan).pipe.get(id);
+  const [line, middle] = [along(p.points[1], p.points[2]), along(p.from, p.to)];
+  const across = Math.max(-62, Math.min(62, (Math.atan2(middle.x - line.x, middle.z - line.z) / Math.PI) * 180));
+  const hidden = hiddenFrom(plan, id, topOf);
+  const sides = [44, 54, 64].flatMap((pitch) => Array.from({ length: 61 }, (_, i) => ({ yaw: across + (i - 30) * 5, pitch, far: Math.abs(i - 30) * 0.6 + (pitch - 44) * 0.6 })));
+  let best = { cost: Infinity };
+  for (const side of sides.filter((s) => Math.abs(s.yaw) <= 75).sort((one, other) => one.far - other.far)) {
+    if (side.far >= best.cost) {
+      break; // Nothing further round can be better.
+    }
+    const cost = hidden(side) * 100 + side.far;
+    best = cost < best.cost ? { ...side, cost } : best;
+  }
+  return { yaw: best.yaw, pitch: best.pitch };
 }
