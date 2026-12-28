@@ -9,7 +9,7 @@ import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
 import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled, testWords } from "./desk.js";
 import { House } from "./house.js";
-import { $, make, writeRows, writeSteps } from "./parts.js";
+import { $, make, stayAtPart, writeRows, writeSteps } from "./parts.js";
 import { keepLooking, nextLook, roundIn, startRound } from "./round.js";
 import { BUILDINGS, LOG, TOWN, WORKS } from "./town.js";
 
@@ -560,6 +560,7 @@ async function begin() {
   }, AGAIN_MS);
 }
 
+stayAtPart();
 const loading = begin();
 loading.then(async () => {
   await document.fonts.load("600 13px Inter");

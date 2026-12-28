@@ -3,12 +3,12 @@
 import { circle } from "../core/story.js";
 import { TOWN } from "../town/town.mjs";
 import { adviceCounts, cardOf } from "./card.js";
-import { ME, dayStory, nameOf, sites, told, works, worksOn } from "./motipura.js";
+import { ME, atReport, dayStory, nameOf, sites, told, works, worksOn } from "./motipura.js";
+import { $, stayAtPart } from "./parts.js";
 import { openTown } from "./town/open.js";
 import { modelView } from "./town/view.js";
 import { WORDS } from "./words.js";
 
-const $ = (id) => document.getElementById(id);
 /** Seconds each step stays while the case plays by itself: long enough to read it. */
 const STEP_SECONDS = 13;
 /** Seconds between two rounds of questions, while that step is shown. */
@@ -28,21 +28,24 @@ let playing = null;
 let place = ME;
 let day = TOWN.today;
 
+/** The case begins at the minute of the first report, when the others have not answered yet. */
+const townNow = () => ("first" in shown.dataset ? atReport : told);
+
 /** The town as the page shows it: the building looked up is marked, or the one that asks in the case. The case's
  *  first steps are what the buildings find out by themselves, before the department closes a pipe. */
 function view() {
   const story = shown !== card;
   const department = !story || "works" in shown.dataset;
   return modelView({
-    ...dayStory(day, told), town: told, day, me: !story ? place : department ? null : ME, name: TOWN.name, nameOf,
+    ...dayStory(day, townNow()), town: townNow(), day, me: !story ? place : department ? null : ME, name: TOWN.name, nameOf,
     words: { ...WORDS.en, here: story ? "asking" : "" }, usual: "circle" in shown.dataset ? circle(sites, day) : null,
     works: department ? worksOn(day) : null, links: works.backup,
   });
 }
 
-/** Every site is asked in turn, for as long as this step is shown. */
+/** All the other sites are asked at once, for as long as this step is shown. */
 function askAll() {
-  sites.slice(1).forEach((s, i) => setTimeout(() => shown?.dataset.ask && stage?.ask(s.id), 500 + i * 260));
+  sites.slice(1).forEach((s, i) => setTimeout(() => shown?.dataset.ask && stage?.ask(s.id), 500 + i * 60));
   asking = setTimeout(askAll, ASK_AGAIN * 1000);
 }
 
@@ -65,7 +68,8 @@ function showTown() {
 /** What the building looked up says on this day, and how many buildings get each advice. */
 function writeCard() {
   const c = cardOf(place, day);
-  const { href } = document.querySelector(`#buildings [data-building="${place}"]`);
+  const { origin, pathname } = document.querySelector(`#buildings [data-building="${place}"]`);
+  const recorded = `${origin}${pathname}?day=${day}`;
   $("building").value = place;
   $("line").textContent = c.name;
   $("card-day").textContent = day;
@@ -76,11 +80,11 @@ function writeCard() {
   }
   $("card-sure-row").hidden = !c.sure;
   $("card-department-row").hidden = !c.department;
-  $("go-tap").href = `${href}#tap`;
-  $("go-warn").href = `${href}#warn`;
+  $("go-tap").href = `${origin}${pathname}#tap`;
+  $("go-warn").href = `${recorded}#warn`;
   $("go-warn").hidden = c.level === "none";
-  $("go-letter").href = `${href}#letter`;
-  Object.entries(adviceCounts(day)).forEach(([level, n]) => { $(`n-${level}`).textContent = n; });
+  $("go-letter").href = `${recorded}#papers`;
+  Object.entries(adviceCounts(day, townNow())).forEach(([level, n]) => { $(`n-${level}`).textContent = n; });
   days.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pickDay) === day)));
 }
 
@@ -156,4 +160,5 @@ async function start() {
   });
 }
 
+stayAtPart();
 start().catch((error) => console.warn("The live town could not start. The words say the same.", error));

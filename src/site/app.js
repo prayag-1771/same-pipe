@@ -18,12 +18,13 @@ import { TOO_FEW, ownFacts, stillToAsk, traceFacts } from "../core/facts.js";
 import { House } from "./house.js";
 import { closedWords, newsWords } from "./news.js";
 import { shuffledPanes } from "./panes.js";
+import { stayAtPart } from "./parts.js";
 import { openTown } from "./town/open.js";
 import { coatOf } from "./town/paint.js";
 import { modelView } from "./town/view.js";
 import { Playback } from "./playback.js";
 import { Progress, stepSentence } from "./progress.js";
-import { Question } from "./question.js";
+import { Question, glassOf } from "./question.js";
 import { keepLooking, nextLook, pageHere, roundHere, startRound } from "./round.js";
 import { StripTest } from "./strip.js";
 import { WORDS } from "./words.js";
@@ -700,6 +701,7 @@ export class App {
     this.opened = true;
     this.progress.showAll(this.today().steps);
     this.render();
+    this.pressFromLink();
     this.keepLooking();
     // The town is heavy, so it loads last, and on a phone only when it is about to be seen.
     new IntersectionObserver((entries, eye) => {
@@ -723,6 +725,17 @@ export class App {
     this.near = Object.fromEntries(Object.entries(this.near).map(([day, notes]) => [day, notes.map((note) => (typeof note === "string" ? { kind: "other", text: note } : note))]));
     if (LIVE) {
       this.valve = this.shared;
+    }
+  }
+
+  /** The question went out by WhatsApp or Telegram, and one of the two links in it was opened: that is the press. */
+  pressFromLink() {
+    const url = new URL(location.href);
+    const said = url.searchParams.get("gate");
+    if (said && COUNTED) {
+      url.searchParams.delete("gate");
+      history.replaceState(null, "", url); // A reload must not answer again.
+      this.question.press(glassOf(said === "clean" ? "clean" : "brown"));
     }
   }
 
@@ -1698,6 +1711,7 @@ if (typeof window !== "undefined") {
     console.error("This building's water file could not be read", error);
     $("verdict").textContent = "This page could not read its own water file. Please reload.";
   });
+  stayAtPart();
   // The front page's link to the recorded run plays it at once.
   if (App.page.playback && new URLSearchParams(location.search).has("run")) {
     App.page.ready.then(() => {

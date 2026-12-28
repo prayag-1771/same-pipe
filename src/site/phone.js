@@ -1,5 +1,6 @@
 // The secretary's phone: the question as it arrives there, and real notifications for this device. A notification
-// costs nothing and always comes. WhatsApp and Telegram are drawn: a building needs an account of its own for them.
+// costs nothing and comes by itself. WhatsApp and Telegram open with the question ready, and a person sends it: to
+// send there by itself, a building needs an account of its own.
 import { $, make } from "./parts.js";
 
 const DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.900 5.200 6.500 7.900 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 10.900 8.100 8.200 12 3z"/></svg>';
@@ -24,6 +25,28 @@ export function phonePicture({ w, name, asker, clock, also, press = null }) {
     make("div", { className: "alert" }, app, make("p", { className: "alert-title", textContent: w.askUs(asker) }), make("p", { textContent: w.phoneBody }), buttons()),
     ...also.map((messenger) => make("div", { className: `alert ${messenger}` }, make("p", { className: "alert-app" }, make("span", { textContent: w.messenger[messenger] })), make("p", { className: "bubble", textContent: w.askUs(asker) }), buttons())),
   ];
+}
+
+/** A phone number as the messengers want it: digits with the country in front, or "" when it cannot be one. Ten digits
+ *  alone are a number in India. */
+export function phoneDigits(text) {
+  const digits = String(text ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const whole = digits.length === 10 && !/^\s*(\+|00)/.test(text) ? `91${digits}` : digits;
+  return whole.length >= 8 && whole.length <= 15 ? whole : "";
+}
+
+/** The links that open a messenger with `text` ready to send: to `number`, or without one to whomever the person picks. */
+export const sendLinks = (text, number, page) => ({
+  whatsapp: `https://wa.me/${number}?text=${encodeURIComponent(text)}`,
+  telegram: number ? `https://t.me/+${number}?text=${encodeURIComponent(text)}` : `https://t.me/share/url?url=${encodeURIComponent(page)}&text=${encodeURIComponent(text)}`,
+});
+
+/** The page's address with an answer in it, "clean" or "brown". In a message, opening it is the one press. */
+export function pressAddress(address, said) {
+  const url = new URL(address);
+  url.searchParams.set("gate", said);
+  url.hash = "";
+  return url.href;
 }
 
 /** So long the page waits for the browser's push service. Some networks and browsers never answer. */

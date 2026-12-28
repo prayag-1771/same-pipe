@@ -6,7 +6,7 @@ import { caseFacts, tableFacts } from "./guide.js";
 import { nameOf as siteName, sites } from "./motipura.js";
 import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
-import { $, make, writeRows, writeSteps } from "./parts.js";
+import { $, make, stayAtPart, writeRows, writeSteps } from "./parts.js";
 import { phonePicture } from "./phone.js";
 import { leadIntoRound } from "./round.js";
 import { ASK_WORDS } from "./words-ask.js";
@@ -490,6 +490,7 @@ async function begin() {
   }
 }
 
+stayAtPart();
 const loading = begin();
 loading.then(async () => {
   await document.fonts.load("600 13px Inter");

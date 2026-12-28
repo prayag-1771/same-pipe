@@ -46,25 +46,25 @@
             <div id="card-sure-row"><dt>How sure</dt><dd id="card-sure">{{cardSure}}</dd></div>
             <div id="card-department-row"><dt>Water department</dt><dd id="card-department">{{cardDepartment}}</dd></div>
           </dl>
-          <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}#warn">Warn this building's homes</a><a class="button" id="go-letter" href="{{gulmohar}}#letter">Letter to the water office</a></div>
+          <div class="act"><a class="button solid" id="go-tap" href="{{gulmohar}}#tap">Report my tap</a><a class="button" id="go-warn" href="{{gulmohar}}?day=3#warn">Warn this building's homes</a><a class="button" id="go-letter" href="{{gulmohar}}?day=3#papers">Letter to the water office</a></div>
         </section>
-        <section class="panel" id="one" data-day="1" data-look="home">
-          <h2>Day 1: one home reports brown water</h2>
-          <p>At Gulmohar Residency it looks like a fault in the building's own tank. By day 2 it is four homes in two buildings, and each building still sees only its own.</p>
-          {{growth}}
+        <section class="panel" id="one" data-day="3" data-look="home" data-first>
+          <h2>{{reported}}: one home sees brown water</h2>
+          <p>Somebody at Gulmohar Residency presses the brown glass on the building's website. Is it the building's own tank or the street pipe? One building alone cannot tell.</p>
+          <p class="next">From here on nobody has to phone around. Everything until the valves are closed happens by itself.</p>
         </section>
-        <section class="panel" id="asking" data-day="3" data-look="asking" data-ask="all">
-          <h2>Each site asks the sites next to it</h2>
-          <p>Every building publishes its own counts at its own address: how many homes report dirty or clean water, and the minute the morning supply arrives. No names and no flat numbers.</p>
-          <p>There is no central list. Each site knows a few neighbours, and the question passes from site to site. The water department's site reads the same files.</p>
-          <pre class="exchange">{{exchange}}</pre>
+        <section class="panel" id="asking" data-day="3" data-look="asking" data-ask="all" data-first>
+          <h2>Its website asks the {{others}} others at once</h2>
+          <p>{{withRecord}} have an answer from the last two days. {{without}} have none, so their secretaries get one question, on the website and on the phone. One press answers it.</p>
+          {{answers}}
+          <p class="next">There is no central list. Each site knows a few neighbours and finds the others through them.</p>
         </section>
         <section class="panel" id="found" data-day="3" data-look="leak">
           <h2>The answers locate the entry point</h2>
-          <p>Water reaches the buildings nearest the tank first. Where it is clean above and dirty below, contamination enters in between.</p>
-          <p>Two pipes still fit. So the agents ask the two neighbours beside them. The school's agent knows that the road was dug up outside Gate 2 and that the crew hit the drain. That counts as evidence.</p>
+          <p>Water reaches the buildings nearest the tank first. Clean above and dirty below means that it enters in between.</p>
+          <p>Two pipes still fit, so the agents ask the buildings beside them. The school's agent knows that a crew dug outside Gate 2 and hit the drain.</p>
           {{roads}}
-          <p class="next">The residents know what comes out of the tap. The water department knows where the pipes run. With both, it is {{mapSure}} sure of this one piece.</p>
+          <p class="next">The water department also has the pipe map. That makes it {{mapSure}} sure of this one piece.</p>
         </section>
         <section class="panel" id="circle" data-day="3" data-look="above" data-circle>
           <h2>A radius warns the wrong buildings</h2>
@@ -72,16 +72,16 @@
           {{warned}}
         </section>
         <section class="panel" id="cut" data-day="3" data-look="whole" data-works>
-          <h2>Only the leaking piece is closed</h2>
-          <p>At {{turned}}, before the morning water comes past, the valves at both ends of this piece close by themselves. No building has to close its tank.</p>
-          <p>A backup pipe from Green Park opens, and the water comes round the other way. Its pressure is checked first: enough at every tap, not too much for an old pipe.</p>
+          <h2>The pipe closes by itself</h2>
+          <p>At {{turned}}, {{after}} minutes after the first report, the valves at both ends of this piece close. The {{waiting}} homes behind it get no water for the moment.</p>
+          <p>The backup supply for them is worked out too, with enough pressure at every tap. One click at the water department starts it.</p>
           {{closedFacts}}
           <p class="next">The new water first washes the pipes for {{wash}}. Until the homes say clean, they drink from next door or a tanker.</p>
           <a class="button" href="{{desk}}?day=3">See day 3 at the water department</a>
         </section>
         <section class="panel" id="again" data-day="4" data-look="leak" data-works>
           <h2>Two buildings are still dirty: a second leak</h2>
-          <p>The next morning the homes are asked again. {{cleanAgain}} are clean, so the right piece was closed. {{stillDirty}} are not, so more dirty water gets in further on.</p>
+          <p>The next morning the homes are asked again. {{cleanAgain}} are clean, so the right piece was closed. The two behind them are not, so more dirty water gets in further on.</p>
           {{change}}
           <p class="next">That piece is closed as well. No backup pipe reaches the {{dryHomes}} homes behind it, so {{sharing}} gives them drinking water until the repair.</p>
           <a class="button" href="{{desk}}?day=4">See day 4 at the water department</a>
@@ -95,7 +95,7 @@
         <section class="panel" id="closed" data-day="5" data-look="whole" data-works>
           <h2>The case closes when the homes say clean</h2>
           <p>On day 4 the department writes “Problem resolved”. {{last}} still has dirty water, so its case stays open.</p>
-          <p>By day 5 both leaking pipes are replaced and the homes report clean water. Only then does the case close. The same morning Green Park has trouble, but its neighbours are clean, so its site points at its own roof tank and no valve moves.</p>
+          <p>On day 5 both pipes are replaced and the homes say clean. Only then does the case close. Green Park reports dirt that morning, but its neighbours are clean: it is its own roof tank, so no valve moves.</p>
           {{closing}}
           <a class="button solid" href="../">Break pipes yourself, in the whole city</a>
         </section>

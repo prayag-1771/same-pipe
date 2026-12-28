@@ -5,8 +5,9 @@ import { readFile } from "node:fs/promises";
 import city from "../src/city/city.json" with { type: "json" };
 import { checkedSite } from "../src/core/neighbours.js";
 import { HOMES_FOR_ALARM, MAPS_TRIED, METRES_PER_MINUTE, NEAR, NO_CHLORINE_IF_CLEAN, NO_CHLORINE_IF_DIRTY, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, STRONG, likelyFeeders } from "../src/core/pipe.js";
-import { chanceOfPipe, circle, onDay } from "../src/core/story.js";
-import { ME, dayStory, nameOf, sites, told } from "../src/site/motipura.js";
+import { askingOf } from "../src/core/ask.js";
+import { chanceOfPipe, circle, minutes, onDay } from "../src/core/story.js";
+import { ME, dayStory, nameOf, sites, told, waterOn, worksOn } from "../src/site/motipura.js";
 import { adviceCounts, cardOf } from "../src/site/card.js";
 import { listed, percent, whole } from "../src/site/city/play.js";
 import { closingPlan, deskDay, openDesk, pipeLine } from "../src/site/desk.js";
@@ -23,6 +24,9 @@ const words = WORDS.en;
 /** Escaped for HTML, and a number keeps its unit on the same line. */
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]).replace(/(\d) (GB|m|s)\b/g, "$1&nbsp;$2");
 const count = (n) => ["no buildings", "one building", "two buildings", "three buildings", "four buildings", "five buildings"][n] ?? `${n} buildings`;
+
+const short = (s) => (s.kind === "school" ? "School" : s.name.replace(/ (Residency|Towers|Society|Apartments)$/, ""));
+const inShort = (id) => safe(short(sites.find((s) => s.id === id)));
 
 const alone = dayStory(TOWN.today, sites);
 const asked = dayStory(TOWN.today, told);
@@ -45,22 +49,17 @@ const days = [1, 2, 3, 4, 5].map((d) => `<button type="button" data-pick-day="${
 
 // ---- the small tables beside the scenes --------------------------------------------------
 
-const onDays = [1, 2, 3].map((day) => Object.values(dayStory(day, sites).facts));
-const growth = table(["", "Day&nbsp;1", "Day&nbsp;2", "Day&nbsp;3"], [
-  ["Homes reporting dirty water", ...onDays.map((facts) => reading(facts.reduce((sum, f) => sum + f.dirty, 0)))],
-  ["Buildings they live in", ...onDays.map((facts) => reading(facts.filter((f) => f.dirty).length))],
-  [`At ${nameOf(ME)} alone`, ...onDays.map((facts) => reading(facts.find((f) => f.id === ME).dirty))],
+/** What the others' websites answered when Gulmohar Residency's asked them, or what their secretaries pressed. */
+const asking = askingOf(sites, ME, TOWN.today);
+const SAYS = { clean: "clear", dirty: "dirty" };
+const answers = table([], [
+  [asking.records.map((r) => inShort(r.id)).join(", "), plain([...new Set(asking.records.map((r) => SAYS[r.says]))].join(" or "))],
+  ...asking.asked.map((q) => [safe(nameOf(q.id)), plain(`its secretary pressed “${SAYS[q.says]}” at ${q.looked}`)]),
 ]);
-
-/** What one neighbour's site really answers, cut down to the lines that matter here. */
-function exchange(address) {
-  const file = waterFile(BUILDINGS.find((b) => b.id === likely.from), address);
-  const day = file.days.find((d) => d.day === TOWN.today);
-  return safe(`GET ${address(file.id)}water.json\n\n{ "id": "${file.id}", "homes": ${file.homes}, "arrives": "${file.arrives}",\n  "days": [ …,\n    { "day": ${day.day}, "dirty": ${day.dirty}, "clean": ${day.clean}, "ill": "${day.ill}" } ] }`);
-}
+const inWords = (n) => ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven"][n] ?? String(n);
 
 const sums = [likely.from, other.from].map(chances);
-const between = (from) => `${safe(nameOf(from))} to ${safe(nameOf(entry))}`;
+const between = (from) => `${inShort(from)} to ${inShort(entry)}`;
 const roads = table(["Pipe", "From the answers", "After asking two agents"], [
   [between(likely.from), ...sums[0].map(bar)], [between(other.from), ...sums[1].map(bar)],
   ["Anywhere else", ...[0, 1].map((i) => bar(1 - sums[0][i] - sums[1][i]))],
@@ -84,9 +83,13 @@ const [closedPipe, round] = [job(found, "closed"), job(found, "round")];
 const fact = (name) => round.rows.find(([key]) => key === name)[1];
 const main = desk.net.pipes.find((p) => desk.net.isTank.has(p.a)).id;
 const [tankShut, pieceShut] = [main, closedPipe.pipe].map((id) => closingPlan(desk, id).without);
+const { approved, turned, buildings: served } = worksOn(TOWN.today);
+const behindIt = sites.filter((s) => served[s.id]?.water?.at);
+const waiting = behindIt.reduce((sum, s) => sum + s.homes, 0);
+const newWater = behindIt.map((s) => waterOn(s.id, TOWN.today).at).sort();
 const closedFacts = `<dl>${[
-  ["Closed", closedPipe.small.replace(/, at .*/, "")], ["Weakest tap now", fact("Weakest tap")], ["Pressure at night", fact("Pressure at night")], ["Water comes later by", fact("Water comes later by")],
-  ["Homes without water", String(pieceShut)], ["With the whole tank closed", String(tankShut)],
+  ["Click at the water department", approved], ["New water arrives", `${newWater[0]} to ${newWater.at(-1)}`], ["Weakest tap then", fact("Weakest tap")],
+  ["Homes without water then", String(pieceShut)], ["With the whole tank closed", String(tankShut)],
 ].map(([name, value]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join("")}</dl>`;
 
 const said = ({ dirty, clean } = {}) => (dirty + clean ? `${dirty} of ${dirty + clean}` : "no answer");
@@ -111,8 +114,6 @@ const closing = table(["", "Department", "Homes report", "Case"], [3, 4, 5].map(
 }));
 
 // ---- how the possible pipes narrow down --------------------------------------------------
-
-const short = (s) => (s.kind === "school" ? "School" : s.name.replace(/ (Residency|Towers|Society|Apartments)$/, ""));
 
 /** One small plan of the town. `lines` is [{from, to, chance, mark}], `under` the words below each building. */
 function plan(label, lines, under, kind) {
@@ -157,7 +158,7 @@ const rows = (address) => [...sites].sort((a, b) => a.arrives.localeCompare(b.ar
   const level = asked.buildings[s.id].message;
   const { across } = facade(s);
   const windows = shuffledPanes({ homes: s.homes, dirty, clean }, TOWN.today).map((state) => `<i class="${state}"></i>`).join("");
-  return `<li class="${level}"><span class="front" aria-hidden="true"><span class="wall" style="--across: ${across}; --coat: ${coatOf(s.id)}">${windows}</span></span><h3><a href="${address(s.id)}" data-building="${s.id}">${safe(s.name)}</a> <span lang="hi">${safe(s.nameHi)}</span></h3><p class="level">${words[level]}</p><p>${s.homes} homes: ${dirty + clean ? words.homesSaid(dirty, clean) : "no answers yet"}. Water arrives at <span class="reading">${s.arrives}</span>.</p></li>`;
+  return `<li class="${level}"><span class="front" aria-hidden="true"><span class="wall" style="--across: ${across}; --coat: ${coatOf(s.id)}">${windows}</span></span><h3><a href="${address(s.id)}?day=${TOWN.today}" data-building="${s.id}">${safe(s.name)}</a> <span lang="hi">${safe(s.nameHi)}</span></h3><p class="level">${words[level]}</p><p>${s.homes} homes: ${dirty + clean ? words.homesSaid(dirty, clean) : "no answers yet"}. Water arrives at <span class="reading">${s.arrives}</span>.</p></li>`;
 }).join("\n");
 
 // ---- the recorded run --------------------------------------------------------------------
@@ -215,8 +216,8 @@ export async function caseParts(address) {
   return {
     options, days, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
     ...Object.fromEntries(Object.entries(card).map(([key, value]) => [`card${key[0].toUpperCase()}${key.slice(1)}`, safe(value)])),
-    growth, exchange: exchange(address), roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
-    mapSure: `${closedPipe.table[0][1]}`, turned: found.turned, closedFacts, wash: fact("Washes the pipes first"), change,
+    reported: asking.at, others: asking.records.length + asking.asked.length === 7 ? "seven" : String(asking.records.length + asking.asked.length), withRecord: inWords(asking.records.length), without: inWords(asking.asked.length), answers, roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
+    mapSure: `${closedPipe.table[0][1]}`, turned, after: inWords(minutes(turned) - minutes(asking.at)).toLowerCase(), waiting, closedFacts, wash: fact("Washes the pipes first"), change,
     cleanAgain: safe(listed(behind.filter((a) => !stillDirty.includes(a)).map((a) => a.name))), stillDirty: safe(listed(stillDirty.map((a) => a.name))), dryHomes: whole(second.homes.dry), sharing: safe(sharing),
     firstPipe: mended[0].pipe.replace(">", "&gt;"), dug: whole(firstDug.to - firstDug.from), long: whole(firstDug.metres), bars: mended.map((j) => pipeBar(j.test)).join(""), last: safe(last.name),
     wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),

@@ -248,8 +248,11 @@
         </fieldset>
         <div class="buttons"><button type="button" id="phone-on" class="button solid" data-t="phoneOn">Turn on notifications on this device</button></div>
         <p id="phone-state" class="note" role="status"></p>
+        <label class="phone-number" for="phone-number"><span data-t="phoneNumber">The secretary's number, for WhatsApp and Telegram</span></label>
+        <div class="write"><input id="phone-number" type="tel" inputmode="tel" maxlength="24" autocomplete="off" placeholder="+91"></div>
+        <p class="fine" data-t="phoneNumberFine">It stays in this browser.</p>
         <div class="phone-scan" id="phone-scan" hidden><div id="phone-code"></div><p data-t="phoneScan">Open this page on a phone</p></div>
-        <p class="fine" data-t="phoneFine" data-demo>The notification is real. WhatsApp and Telegram are drawn here: a building needs its own account for them.</p>
+        <p class="fine" data-t="phoneFine">The notification comes by itself. WhatsApp and Telegram open with the question ready, and you press Send. To send there by itself too, a building needs its own account.</p>
       </div>
       <div class="phone" id="phone-picture"></div>
     </section>
@@ -301,6 +304,7 @@
         <button type="button" class="glass" data-gate="smell"><svg aria-hidden="true"><use href="#glass"/></svg><span data-t="gSmell">Clear but smells</span></button>
       </div>
       <p id="ask-problem" class="note" role="alert"></p>
+      <p class="ask-send" id="ask-send"><span data-t="sendOn">Somebody else is at the gate? Send it on:</span> <a id="ask-whatsapp" class="button" target="_blank" rel="noopener">WhatsApp</a> <a id="ask-telegram" class="button" target="_blank" rel="noopener">Telegram</a></p>
       <div class="buttons"><button type="button" id="ask-later" class="plain" data-t="askLater">Not now</button><button type="button" id="ask-done" class="button solid" data-t="askDone" hidden>Close</button></div>
     </div>
     <div class="ask-phone" id="ask-phone"><p data-t="phoneSame">The same question on the secretary's phone</p><div class="phone" id="ask-picture"></div></div>

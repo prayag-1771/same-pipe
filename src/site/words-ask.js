@@ -33,7 +33,9 @@ export const ASK_WORDS = {
     phoneBody: "Look at the tap at your gate and press once.", phoneButtons: { clean: "Clear", dirty: "Brown" }, phoneThanks: "Thank you. Your answer is counted.", messenger: { whatsapp: "WhatsApp", telegram: "Telegram" },
     phoneAlways: "Phone notification, always", phoneAlso: "Also by", phoneOn: "Turn on notifications on this device", phoneOff: "Turn off", phoneTurning: "One moment…", phoneIsOn: "Notifications are on for this device.",
     phoneOpenOnly: "On while this page is open. This browser's push service does not answer.", phoneRefused: "This browser does not allow notifications here.", phoneFailed: "That did not work. Please try again.",
-    phoneScan: "Open this page on a phone",
+    phoneScan: "Open this page on a phone", phoneNumber: "The secretary's number, for WhatsApp and Telegram", phoneNumberFine: "It stays in this browser.",
+    phoneFine: "The notification comes by itself. WhatsApp and Telegram open with the question ready, and you press Send. To send there by itself too, a building needs its own account.",
+    sendOn: "Somebody else is at the gate? Send it on:", askMessage: (name, clear, brown) => `${name} asks: how is your water?\nSomebody there has bad water. Look at the tap at your gate and tap one link.\n\nClear: ${clear}\n\nBrown: ${brown}`,
 
     nowhere: "Nothing points to one place yet. Every answer makes it surer.",
     entersPipe: (from, to, sure) => `In the pipe from ${from} to ${to}. ${sure}% sure.`, roadsMap: "The water department knows this from its pipe map. From the answers alone, two pipes would fit.", ago: { 1: "yesterday", 2: "2 days ago" },
@@ -72,7 +74,9 @@ export const ASK_WORDS = {
     phoneBody: "गेट वाला नल देखें और एक बार दबाएँ।", phoneButtons: { clean: "साफ़", dirty: "भूरा" }, phoneThanks: "धन्यवाद। आपका जवाब गिन लिया।", messenger: { whatsapp: "WhatsApp", telegram: "Telegram" },
     phoneAlways: "फ़ोन पर सूचना, हमेशा", phoneAlso: "साथ में", phoneOn: "इस फ़ोन या कंप्यूटर पर सूचना चालू करें", phoneOff: "बंद करें", phoneTurning: "एक पल…", phoneIsOn: "इस फ़ोन या कंप्यूटर पर सूचना चालू है।",
     phoneOpenOnly: "जब तक यह पेज खुला है, सूचना आएगी। इस ब्राउज़र की push सेवा जवाब नहीं दे रही।", phoneRefused: "यह ब्राउज़र यहाँ सूचना नहीं दिखाने देता।", phoneFailed: "यह नहीं हुआ। फिर से कोशिश करें।",
-    phoneScan: "यह पेज फ़ोन पर खोलें",
+    phoneScan: "यह पेज फ़ोन पर खोलें", phoneNumber: "सचिव का नंबर, WhatsApp और Telegram के लिए", phoneNumberFine: "यह नंबर इसी ब्राउज़र में रहता है।",
+    phoneFine: "सूचना अपने आप आती है। WhatsApp और Telegram में सवाल लिखा हुआ खुलता है, और आप भेजते हैं। वहाँ भी अपने आप भेजने के लिए इमारत का अपना खाता चाहिए।",
+    sendOn: "गेट पर कोई और है? सवाल उसे भेजें:", askMessage: (name, clear, brown) => `${name} पूछता है: आपका पानी कैसा है?\nवहाँ किसी के नल में गंदा पानी है। गेट वाला नल देखें और एक लिंक दबाएँ।\n\nसाफ़: ${clear}\n\nभूरा: ${brown}`,
 
     nowhere: "अभी किसी एक जगह का पता नहीं चलता। हर जवाब से भरोसा बढ़ता है।",
     entersPipe: (from, to, sure) => `${from} से ${to} तक की पाइप में। ${sure}% पक्का।`, roadsMap: "यह जल विभाग को पाइपों के नक्शे से पता है। सिर्फ़ जवाबों से दो पाइपें मेल खातीं।", ago: { 1: "बीते कल", 2: "2 दिन पहले" },
@@ -93,7 +97,6 @@ export const ROUND_WORDS = {
     tapFine: "No name, flat or phone number is asked.", waterFine: "Everybody in this try-out can see this.", nearAdded: "Added.", worksFine: "Valves, pipes and crews are simulated.", sent: (n) => `Sent. Here the ${n} homes are invented.`,
     askedAgain: "This page asks them again every few seconds.", runElsewhere: "No AI key? Play a recorded run on Gulmohar Residency's page",
     already: "Somebody here has already told this today.", busy: "That was a lot at once. Please start again.", notSaved: "That was not saved. Please try again.", over: "This try-out is over. Please start again.",
-    phoneFine: "The notification is real. WhatsApp and Telegram are drawn here: a building needs its own account for them.",
   },
   hi: {
     liveNow: "लाइव", liveNote: "वेबसाइटें सच में एक-दूसरे से पूछती हैं। शहर काल्पनिक है।", liveAgain: "फिर से शुरू करें", liveStory: "पाँचों दिन देखें",
@@ -104,6 +107,5 @@ export const ROUND_WORDS = {
     tapFine: "नाम, फ़्लैट या फ़ोन नंबर नहीं पूछा जाता।", waterFine: "इस बार जो भी इसे चला रहा है, वह यह देख सकता है।", nearAdded: "जोड़ दिया।", worksFine: "वाल्व, पाइपें और मरम्मत सिर्फ़ मॉडल हैं।", sent: (n) => `भेज दिया। यहाँ ये ${n} घर काल्पनिक हैं।`,
     askedAgain: "यह पेज हर कुछ सेकंड में उनसे फिर पूछता है।", runElsewhere: "AI key नहीं है? गुलमोहर रेज़िडेंसी के पेज पर रिकॉर्ड की हुई बातचीत देखें",
     already: "आज यहाँ कोई पहले ही बता चुका है।", busy: "एक साथ बहुत कुछ हो गया। फिर से शुरू करें।", notSaved: "यह सेव नहीं हुआ। फिर से कोशिश करें।", over: "यह समय पूरा हो गया। फिर से शुरू करें।",
-    phoneFine: "सूचना सच में आती है। WhatsApp और Telegram यहाँ सिर्फ़ चित्र हैं: उनके लिए इमारत का अपना खाता चाहिए।",
   },
 };

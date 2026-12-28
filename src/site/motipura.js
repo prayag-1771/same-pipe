@@ -6,8 +6,8 @@ import { checkedSite } from "../core/neighbours.js";
 import { checkedNotes } from "../core/notes.js";
 import { follow, minutes, onDay, whereItEnters } from "../core/story.js";
 import { checkedWorks, withWorks } from "../core/works.js";
-import { waterFile, worksFile } from "../town/publish.mjs";
-import { BUILDINGS } from "../town/town.mjs";
+import { morningFile, waterFile, worksFile } from "../town/publish.mjs";
+import { BUILDINGS, TOWN } from "../town/town.mjs";
 import { WORKS } from "../town/works.mjs";
 
 export const ME = "gulmohar";
@@ -20,12 +20,15 @@ export const nameOf = (id) => sites.find((s) => s.id === id)?.name ?? id;
 /** The same town after the agents beside the two possible pipes told what happened near them. */
 export const told = sites.map((s) => (["vidyalaya", "palm"].includes(s.id) ? { ...s, asked: true, notes: checkedNotes(BUILDINGS.find((b) => b.id === s.id).notes) } : s));
 
+/** The third morning at the minute of the first report: one home at Gulmohar Residency says dirty, and nobody has been asked. */
+export const atReport = sites.map((s) => (s.id === ME ? s : checkedSite(morningFile(BUILDINGS.find((b) => b.id === s.id), TOWN.today, address), address(s.id))));
+
 /** What the department did on one day, or undefined on a day it did nothing about. */
 export const worksOn = (day) => works.days.find((d) => d.day === day);
 /** When that day's water comes to a building, and by whom when it is not the usual way: {at: "HH:MM" or null, by}. */
 export function waterOn(id, day) {
   const { water, none } = worksOn(day)?.buildings[id] ?? {};
-  return none ? { at: null } : { at: clockOf(minutes(sites.find((s) => s.id === id).arrives) + (water?.later ?? 0)), by: water?.by };
+  return none ? { at: null } : { at: water?.at ?? clockOf(minutes(sites.find((s) => s.id === id).arrives) + (water?.later ?? 0)), by: water?.by };
 }
 
 /** Everything the town knows on one day, from its numbers alone (`sites`) or with what was `told`. */

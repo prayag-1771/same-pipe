@@ -7,6 +7,25 @@ export const make = (tag, props = {}, ...children) => {
   return node;
 };
 
+/** So long after opening a page still finds its final height. */
+const SETTLED_MS = 6000;
+
+/** A link to one part of a page: what is written above that part after the page has opened moves it. The page goes there
+ *  again each time, until somebody touches it. What stands on the map is always in view. */
+export function stayAtPart() {
+  const part = $(location.hash.slice(1));
+  if (!part || part.closest(".map-page")) {
+    return;
+  }
+  const eye = new ResizeObserver(() => part.scrollIntoView({ behavior: "instant" }));
+  eye.observe(document.body);
+  const stop = () => eye.disconnect();
+  for (const what of ["wheel", "touchstart", "keydown", "pointerdown"]) {
+    addEventListener(what, stop, { once: true, passive: true });
+  }
+  setTimeout(stop, SETTLED_MS);
+}
+
 /** A list of facts: [[name, value]]. */
 export const writeRows = (list, rows) => list.replaceChildren(...rows.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value }))));
 

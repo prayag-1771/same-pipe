@@ -1,9 +1,12 @@
 // Another building asks how our water is: the pop-up on the website with the four glasses, the same question on the
 // secretary's phone beside it, and a line at the top of the page for whoever closes the pop-up first.
 import { $, make } from "./parts.js";
-import { canNotify, drawAddress, phonePicture, showHere, turnOff, turnOn } from "./phone.js";
+import { canNotify, drawAddress, phoneDigits, phonePicture, pressAddress, sendLinks, showHere, turnOff, turnOn } from "./phone.js";
 
 const KEPT = "same-pipe:messengers";
+/** The secretary's number. It stays in this browser: no server and no other website gets it. */
+const KEPT_NUMBER = "same-pipe:secretary";
+const MESSENGERS = ["whatsapp", "telegram"];
 /** How `on` says that this device gets the question. */
 const ON = ["phoneIsOn", "phoneOpenOnly"];
 const GLASS = { clean: { water: "clean" }, smell: { water: "dirty", smell: true } };
@@ -12,15 +15,18 @@ export const glassOf = (sample) => GLASS[sample] ?? { water: "dirty", colour: sa
 
 export class Question {
   /** `answer(said)` counts a press at our gate, and gives nothing when it worked. `tell(subscription)` hands a device's address to our server.
-   *  `messengers` are the ones that are drawn beside the notification: at a real building none, because nothing is sent there. */
+   *  `messengers` are the ones that are drawn beside the notification: at a real building none, because nothing comes there by itself. */
   constructor({ answer, tell, again, messengers }) {
     Object.assign(this, { answer, tell, again });
     /** "ask" while the pop-up waits, "later" after it was closed, "thanks" after the press. */
     this.phase = null;
     this.on = null;
     this.also = messengers;
+    this.drawnToo = messengers.length > 0;
+    this.number = "";
     try {
       this.also = messengers.filter((m) => (JSON.parse(localStorage.getItem(KEPT)) ?? messengers).includes(m));
+      this.number = localStorage.getItem(KEPT_NUMBER) ?? "";
     } catch {
       // Private windows may refuse storage.
     }
@@ -49,6 +55,16 @@ export class Question {
         this.again();
       });
     }
+    $("phone-number").value = this.number;
+    $("phone-number").addEventListener("change", (event) => {
+      this.number = event.target.value.trim();
+      try {
+        localStorage.setItem(KEPT_NUMBER, this.number);
+      } catch {
+        // The number still holds until the page closes.
+      }
+      this.again();
+    });
     $("phone-on").addEventListener("click", async () => {
       const off = ON.includes(this.on);
       this.on = off ? null : "phoneTurning";
@@ -123,11 +139,20 @@ export class Question {
       $("ask-title").textContent = done ? w.askThanks : w.askUs(asker);
       $("ask-text").textContent = done ? w.askThanksText(asker, question.says) : w.askUsText;
     }
-    for (const id of ["ask-glasses", "ask-later", "ask-phone"]) {
+    for (const id of ["ask-glasses", "ask-later", "ask-phone", "ask-send"]) {
       $(id).hidden = done;
     }
     $("ask-done").hidden = !done;
     $("ask-problem").textContent = this.problem ? w[this.problem] : "";
+    if (waits) {
+      const links = sendLinks(w.askMessage(asker, pressAddress(address, "clean"), pressAddress(address, "brown")), phoneDigits(this.number), address);
+      const ticked = this.drawnToo ? this.also : MESSENGERS;
+      for (const messenger of MESSENGERS) {
+        $(`ask-${messenger}`).href = links[messenger];
+        $(`ask-${messenger}`).hidden = !ticked.includes(messenger);
+      }
+      $("ask-send").hidden = !ticked.length;
+    }
     if (question && !done) {
       $("ask-picture").replaceChildren(...phonePicture({ w, name: name(me), asker, clock, also: this.also, press: (water) => this.press(glassOf(water === "clean" ? "clean" : "brown")) }));
     }

@@ -32,7 +32,7 @@ export function cardOf(id, day) {
 }
 
 /** How many buildings get each advice on one day. */
-export function adviceCounts(day) {
-  const all = Object.values(dayStory(day, told).buildings);
+export function adviceCounts(day, town = told) {
+  const all = Object.values(dayStory(day, town).buildings);
   return Object.fromEntries(["strong", "careful", "none"].map((level) => [level, all.filter((b) => b.message === level).length]));
 }
