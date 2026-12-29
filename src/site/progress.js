@@ -3,7 +3,7 @@
 import { SURE } from "../core/isolate.js";
 import { tellingWords } from "../core/logbook.js";
 import { $, make } from "./parts.js";
-import { plainLines } from "./record.js";
+import { modelName, plainLines } from "./record.js";
 
 /** Between two new lines, so that people can read along. */
 const BEAT_MS = 650;
