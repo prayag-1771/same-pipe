@@ -43,8 +43,10 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8100/ --loca
 node tests/cross_site.mjs
 ```
 
-`npm test` runs 178 small tests of the calculations, the servers and what surrounds the language model.
+`npm test` runs 181 small tests of the calculations, the servers and what surrounds the language model.
 
-The last two need the sites running (`npm run serve`). The second is the challenge's own conformance check. The city, a building and the water department pass it, on this computer and on their public addresses. There a real model also accepts the page's request. Leave out `--local-site` to run it on a public address.
+One of them came from the public websites. The host runs several copies of each small server, and for up to two seconds after a press, one reading in four still showed the older state. So the water department sometimes looked too early. Now every file has a stamp, and nobody accepts an older one than they have seen. The test plays 30 mornings at random moments, with copies that are late.
+
+The last two need the sites running (`npm run serve`). The second is the challenge's own conformance check. All ten websites pass it on their public addresses. There a real model also accepts the page's request. Leave out `--local-site` to run it on a public address.
 
 The third opens Chrome and plays conversations in which one site's agent asks the visitor, then another site's agent: five on the recorded days, and with `--live` a whole live morning in five steps, from the first press on the brown glass to the backup supply. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right. No word of the school's book may show up on another website. `SITE`, `FRONT` and `DESK` point it at other addresses, and it passes on the public ones too.
