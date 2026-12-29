@@ -15,6 +15,9 @@ const ids = asked.length ? asked : SITES;
 const address = (id) => publicAddress(hosts, id);
 const TOGETHER = 3;
 const TRIES = 3;
+/** Vercel's free plan takes 100 uploads a day, and one round of every site is ten. After that nothing helps but waiting. */
+const DAY_IS_FULL = /api-deployments-free-per-day/;
+let full = false;
 
 function run(command, args, folder) {
   return new Promise((resolve) => {
@@ -29,13 +32,18 @@ function run(command, args, folder) {
 async function deploy(id, folder) {
   const project = new URL(address(id)).host.split(".")[0];
   for (let attempt = 1; ; attempt += 1) {
+    if (full) {
+      console.error(`${id}: not sent, today's uploads are used up`);
+      return false;
+    }
     const linked = await run("npx", ["vercel", "link", "--yes", "--project", project], folder);
     const sent = linked.code ? linked : await run("npx", ["vercel", "deploy", "--prod", "--yes"], folder);
     if (!sent.code) {
       console.log(`${id}: ${address(id)}`);
       return true;
     }
-    if (attempt === TRIES) {
+    full ||= DAY_IS_FULL.test(sent.said);
+    if (attempt === TRIES && !full) {
       console.error(`${id} failed:\n${sent.said.trim().split("\n").slice(-6).join("\n")}`);
       return false;
     }
