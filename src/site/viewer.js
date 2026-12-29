@@ -11,6 +11,8 @@ export const FOV = 24;
 const WATCH = 2.2;
 const ROUGH = 24;
 const STUCK = 9;
+/** The first picture waits so long at most for the graphics driver. */
+const PATIENCE_MS = 8000;
 export const ease = "power2.inOut";
 export const radians = THREE.MathUtils.degToRad;
 
@@ -70,10 +72,11 @@ export function arc(start, end, group, all, { thick = 0.07, line = [0.45, 0.66, 
  * `drawn(project)`, called after it, where `project` turns a spot in the model into pixels.
  */
 export class Viewer {
-  /** `holder` is the box to fill. With `still`, nothing moves by itself: each change is drawn once, finished. */
-  constructor(holder, { still = false, onPick = () => {}, onSlow = () => {} } = {}) {
+  /** `holder` is the box to fill, and `surface` what to draw on (surfaceFor3D() in town/open.js). With `still`, nothing
+   *  moves by itself: each change is drawn once, finished. Nothing is drawn before prepare(). */
+  constructor(holder, { surface, still = false, onPick = () => {}, onSlow = () => {} }) {
     Object.assign(this, { holder, still, onPick, onSlow });
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ canvas: surface.canvas, context: surface, antialias: true, alpha: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
@@ -103,9 +106,32 @@ export class Viewer {
     this.sharp = 1;
     this.stuck = 0;
     this.seen = true;
+    this.prepared = false;
+    this.starts = new Map();
     this.listen();
     this.step = (time, gone) => this.tick(gone / 1000);
     gsap.ticker.add(this.step);
+  }
+
+  /** Let the graphics driver translate all materials of the model side by side. The first picture would do that too, but
+   *  one after the other, and the page could not answer a press for seconds. Then the drawing begins. */
+  async prepare() {
+    const enough = new Promise((done) => { setTimeout(done, PATIENCE_MS); });
+    await Promise.race([this.renderer.compileAsync(this.scene, this.camera), enough]).catch(() => {});
+    this.prepared = true;
+    this.starts.forEach((start) => start());
+    this.starts.clear();
+    this.stir();
+  }
+
+  /** Start an animation now, or with the first picture if there was none yet, because before that nobody would see it. Of
+   *  several with the same name the last one counts. */
+  begin(name, start) {
+    if (this.prepared) {
+      start();
+    } else {
+      this.starts.set(name, start);
+    }
   }
 
   // ---- looking -----------------------------------------------------------------------------------
@@ -141,13 +167,14 @@ export class Viewer {
     }
     const to = this.fit(this.aim(name));
     this.flight?.kill();
+    this.starts.delete("look");
     gsap.killTweensOf(this.cam);
     gsap.to(this.pull, { yaw: 0, pitch: 0, duration: seconds });
     if (this.still || !seconds) {
       Object.assign(this.cam, to);
       this.stir();
     } else {
-      gsap.to(this.cam, { ...to, duration: seconds, ease });
+      this.begin("look", () => gsap.to(this.cam, { ...to, duration: seconds, ease }));
     }
   }
 
@@ -246,7 +273,7 @@ export class Viewer {
   }
 
   tick(gone) {
-    if (!this.plan || !this.seen || this.covered || document.hidden || (this.still && this.moving <= 0)) {
+    if (!this.plan || !this.prepared || !this.seen || this.covered || document.hidden || (this.still && this.moving <= 0)) {
       this.since = null;
       return;
     }
@@ -271,6 +298,7 @@ export class Viewer {
     camera.updateMatrixWorld();
     this.frame();
     this.renderer.render(this.scene, camera);
+    this.holder.classList.add("drawn"); // Now the still picture that stood here may go.
     const v = new THREE.Vector3();
     this.drawn((spot) => {
       v.copy(spot).project(camera);
@@ -281,6 +309,7 @@ export class Viewer {
 
   dispose() {
     gsap.ticker.remove(this.step);
+    this.starts.clear();
     this.watch.disconnect();
     this.eye.disconnect();
     this.renderer.dispose();

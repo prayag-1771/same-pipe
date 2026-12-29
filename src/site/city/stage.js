@@ -38,7 +38,7 @@ const reversed = (list) => [...list].reverse();
 
 export class CityStage extends Viewer {
   /** `holder` is the box to fill; `.town-window` inside it marks where the city should sit. `plan` is layCity(). */
-  constructor(holder, plan, options = {}) {
+  constructor(holder, plan, options) {
     super(holder, options);
     this.camera.near = 4;
     this.camera.far = 900;
@@ -173,10 +173,11 @@ export class CityStage extends Viewer {
       if (this.still) {
         this.water.open = this.plan.far + 5;
       } else {
-        gsap.to(this.water, { open: this.plan.far + 5, duration: 2.6, ease: "power1.inOut" });
+        this.begin("open", () => gsap.to(this.water, { open: this.plan.far + 5, duration: 2.6, ease: "power1.inOut" }));
       }
     }
     if (view.off) {
+      this.starts.delete("run");
       gsap.killTweensOf(this.water, "front");
       this.water.front = BEHIND;
     }
@@ -249,7 +250,7 @@ export class CityStage extends Viewer {
       return;
     }
     this.water.front = BEHIND;
-    gsap.to(this.water, { front: this.plan.far + 20, duration: seconds, ease: "none" });
+    this.begin("run", () => gsap.to(this.water, { front: this.plan.far + 20, duration: seconds, ease: "none" }));
   }
 
   /** Give a building its colours once the water has reached it. */

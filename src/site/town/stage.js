@@ -35,7 +35,7 @@ export class Stage extends Viewer {
    * With `brief`, the town is simply there, and only the water runs in.
    * `onSlow` is called when the computer cannot keep up, even with fewer dots.
    */
-  constructor(holder, { brief = false, onClock = () => {}, ...options } = {}) {
+  constructor(holder, { brief = false, onClock = () => {}, ...options }) {
     super(holder, options);
     Object.assign(this, { brief, onClock });
     this.plates = new Plates(this.canvas, this.onPick);
@@ -63,7 +63,7 @@ export class Stage extends Viewer {
       this.fill();
       if (first) {
         this.look(this.looking, 0);
-        this.open();
+        this.begin("open", () => this.open());
       } else if (newDay) {
         this.run();
         // Another day can have its leak elsewhere.

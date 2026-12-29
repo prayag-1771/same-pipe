@@ -121,11 +121,31 @@ async function assistantSection(building, live = false) {
 async function pageCode(...entries) {
   const out = path.join(OUT, ".code", path.basename(entries[0], ".js"));
   await rm(out, { recursive: true, force: true });
-  await bundle({
+  const { metafile } = await bundle({
     entryPoints: entries.map((entry) => path.join(ROOT, entry)), outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true,
-    legalComments: "eof", external: ["./town.js"], chunkNames: "chunks/[name]-[hash]", logLevel: "warning",
+    legalComments: "eof", external: ["./town.js"], chunkNames: "chunks/[name]-[hash]", logLevel: "warning", metafile: true,
   });
+  made.set(out, metafile.outputs);
   return out;
+}
+const made = new Map();
+const CITY_MODEL = ["src/site/city/world.js", "src/site/city/stage.js"];
+
+/** The page's own code asks for the 3D model only after it has run. Named in the page's head, those files come along
+    with it. `code` is what pageCode() gave, `models` are the modules that the page loads later. */
+function modelFiles(code, page, ...models) {
+  const outputs = made.get(code);
+  const madeFrom = (source) => Object.keys(outputs).find((file) => outputs[file].entryPoint === source);
+  const needs = (file, found = new Set()) => {
+    if (!found.has(file)) {
+      found.add(file);
+      outputs[file].imports.filter((i) => i.kind === "import-statement" && !i.external).forEach((i) => needs(i.path, found));
+    }
+    return found;
+  };
+  const there = needs(madeFrom(page));
+  return [...new Set(models.flatMap((model) => [...needs(madeFrom(model))]))].filter((file) => !there.has(file))
+    .map((file) => `<link rel="modulepreload" href="${path.relative(code, path.resolve(file)).replaceAll("\\", "/")}" fetchpriority="low">`).join("\n  ");
 }
 
 async function fonts(out) {
@@ -163,6 +183,9 @@ async function bridgeFiles(out) {
   });
   return ["</bridge/agent-manifest.json>; rel=preload; as=fetch; crossorigin", ...Object.keys(metafile.inputs).map((file) => `</${file}>; rel=modulepreload`)].join(", ");
 }
+
+/** The still pictures of the model, for wide pages and for phones, which stand there until the model itself does. */
+const stills = (name, out) => Promise.all([name, `${name}-phone`].map((file) => cp(path.join(ROOT, "src/site/stills", `${file}.webp`), path.join(out, `${file}.webp`))));
 
 const styles = (...files) => Promise.all(files.map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
 
@@ -234,6 +257,7 @@ async function buildSite(building) {
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true });
   await cp(appCode, out, { recursive: true });
+  await stills("town", out);
   await cp(path.join(ROOT, "src/site/site-actions.js"), path.join(out, "site-actions.js"));
   await Promise.all([fonts(out), phoneFiles(out), writeFile(path.join(out, "app.webmanifest"), phoneManifest(building.name))]);
   await buildBridge("bridge-actions.js", out);
@@ -243,7 +267,7 @@ async function buildSite(building) {
   const others = BUILDINGS.map((b) => b.id).filter((id) => id !== building.id);
   const partners = partnersOf(others);
   const page = (await buildingPage({
-    name: building.name, nameHi: building.nameHi, assistant: (await assistantSection(building)).trim(), files: `${early(`${building.id}_water`)}\n  ${await assistantFiles(out)}`,
+    name: building.name, nameHi: building.nameHi, assistant: (await assistantSection(building)).trim(), files: `${early(`${building.id}_water`)}\n  ${await assistantFiles(out)}\n  ${townModel}`,
     front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`,
   })).replaceAll("{{address}}", address(building.id));
   await Promise.all([
@@ -284,7 +308,7 @@ const buildingStyles = async () => [...await styles("styles.css", "building.css"
 async function buildNewcomer() {
   const out = path.join(OUT, "front/new");
   await mkdir(out, { recursive: true });
-  await Promise.all([cp(appCode, out, { recursive: true }), cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true }), fonts(out)]);
+  await Promise.all([cp(appCode, out, { recursive: true }), stills("town", out), cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true }), fonts(out)]);
   const assistant = `<section id="assistant" class="card assistant no-chat" aria-labelledby="assistant-heading" data-behind><h2 id="assistant-heading"></h2><p data-t="noAssistant">${WORDS.en.noAssistant}</p><ol id="ledger" hidden></ol><p><a class="button" href="${address("front")}add/?real" data-t="getWebsite">${WORDS.en.getWebsite}</a></p></section>`;
   const page = (await buildingPage({ name: "A new building", nameHi: "", assistant, files: "", front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>` })).replace(`data-t="orTell">${WORDS.en.orTell}`, `data-t="orSay">${WORDS.en.orSay}`); // It has no assistant.
   await Promise.all([
@@ -316,14 +340,14 @@ async function buildParcel() {
   await mkdir(path.join(out, "site"), { recursive: true });
   const copy = (from, to) => cp(path.join(ROOT, from), path.join(out, to), { recursive: true });
   await Promise.all([
-    cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true }), copy("src/core", "core"), cp(appCode, out, { recursive: true }), fonts(out),
+    cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true }), copy("src/core", "core"), cp(appCode, out, { recursive: true }), stills("town", out), fonts(out),
     copy("src/site/site-actions.js", "site-actions.js"), copy("src/site/bridge-actions.js", "bridge/bridge-actions.js"), copy("src/site/network.mjs", "site/network.mjs"),
     cp(path.join(KIT, "templates/bridge/action-bridge.html"), path.join(out, "bridge/action-bridge.html")),
     phoneFiles(out), ...["house", "store", "asking", "push"].map((part) => copy(`src/live/${part}.mjs`, `live/${part}.mjs`)), copy("src/live/server.mjs", "server.mjs"), copy("src/live/README.txt", "README.txt"), copy("LICENSE", "LICENSE"),
   ]);
   const building = { id: "{{id}}", name: "{{name}}" };
   const page = await buildingPage({
-    name: "{{name}}", nameHi: "{{nameHi}}", assistant: (await assistantSection(building, true)).trim(), files: `${early("{{id}}_water")}\n  ${await assistantFiles(out)}`,
+    name: "{{name}}", nameHi: "{{nameHi}}", assistant: (await assistantSection(building, true)).trim(), files: `${early("{{id}}_water")}\n  ${await assistantFiles(out)}\n  ${townModel}`,
     front: `<a href="${address("front")}" data-t="allEight">About Same Pipe</a>`,
   });
   await Promise.all([
@@ -385,6 +409,7 @@ function hostSettings(network, bridge) {
 }
 
 const appCode = await pageCode("src/site/app.js");
+const townModel = modelFiles(appCode, "src/site/app.js", "src/site/town/stage.js");
 /** A page's template with its open places filled. A filled part can itself have one, so this goes round twice. */
 async function filled(file, parts) {
   let page = (await readFile(path.join(ROOT, "src/site", file), "utf8")).replaceAll("\r\n", "\n");
@@ -399,15 +424,17 @@ async function buildFront() {
   const out = path.join(OUT, "front");
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  await cp(await pageCode("src/site/front.js", "src/site/case.js"), out, { recursive: true });
+  const code = await pageCode("src/site/front.js", "src/site/case.js");
+  await cp(code, out, { recursive: true });
   await mkdir(path.join(out, "case"), { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/site/front-actions.js"), path.join(out, "site-actions.js"));
   await buildBridge("front-bridge.js", out);
   await fonts(out);
   await cp(path.join(ROOT, "src/site/preview.jpg"), path.join(out, "preview.jpg"));
+  await stills("city", out);
   const [front, story] = await Promise.all([
-    filled("front.html", { ...await frontParts(address), assistantFiles: `${early(GUIDE)}\n  ${await assistantFiles(out, "./front.js")}` }), filled("case.html", await caseParts(address)),
+    filled("front.html", { ...await frontParts(address), assistantFiles: `${early(GUIDE)}\n  ${await assistantFiles(out, "./front.js")}\n  ${modelFiles(code, "src/site/front.js", ...CITY_MODEL)}` }), filled("case.html", await caseParts(address)),
   ]);
   await Promise.all([
     writeFile(path.join(out, "index.html"), front), writeFile(path.join(out, "case/index.html"), story), writeFile(path.join(out, "favicon.svg"), ICON),
@@ -429,10 +456,12 @@ async function buildWorks() {
   const network = `${WORKS.id}_water`;
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  await cp(await pageCode("src/site/works.js"), out, { recursive: true });
+  const code = await pageCode("src/site/works.js");
+  await cp(code, out, { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/site/works-actions.js"), path.join(out, "site-actions.js"));
   await buildBridge("works-bridge.js", out);
+  await stills("city", out);
   await fonts(out);
   const city = JSON.parse(await readFile(path.join(ROOT, "src/city/city.json"), "utf8"));
   const list = [...BUILDINGS].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((b) => ({ id: b.id, name: b.name, address: `${address(b.id)}water.json`, file: `${address(b.id)}water.json`.replace(new RegExp(RELAY.from), RELAY.to) }));
@@ -465,7 +494,7 @@ export const LOG = ${JSON.stringify(LOG, null, 2)};
     })),
   ]);
   await buildRound(WORKS.id, out);
-  await writeFile(path.join(out, "index.html"), await filled("works.html", { ...await worksParts(address), assistantFiles: `${early(network)}\n  ${await assistantFiles(out, "./works.js")}` }));
+  await writeFile(path.join(out, "index.html"), await filled("works.html", { ...await worksParts(address), assistantFiles: `${early(network)}\n  ${await assistantFiles(out, "./works.js")}\n  ${modelFiles(code, "src/site/works.js", ...CITY_MODEL)}` }));
   const partners = partnersOf(BUILDINGS.map((b) => b.id));
   return publishNetwork(out, network, deskSource(WORKS, partners, rulesFrom(kitTemplate, "website_read_desk")), deskManifest(WORKS, partners, FREE));
 }

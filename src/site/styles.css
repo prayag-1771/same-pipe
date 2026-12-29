@@ -44,7 +44,9 @@ table { border-collapse: collapse; }
 .button svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 
 /* ---- the live town, in 3D or as a drawing ---- */
-.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity .4s; } .stage.drawn > canvas { opacity: 1; }
+/* Until the graphics card has the model ready, a still picture of it stands in the same place. Its edge of 6% is for what sticks out of the box that the model is fitted into. */
+.still img { position: absolute; left: -6%; top: -6%; width: 112%; height: 112%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 14px 16px rgba(35, 43, 36, .14)); transition: opacity .5s .2s; } .stage.drawn .still img { opacity: 0; }
 .town-drawing { position: absolute; inset: 0; width: 100%; height: 100%; } .town-drawing [data-id] { cursor: pointer; }
 .town-drawing.ready > g, .town-drawing.ready + .town-labels .plate-label { transition: transform .9s cubic-bezier(.4, 0, .2, 1), opacity .3s; }
 .way { fill: none; stroke-linecap: round; stroke-linejoin: round; } .run { stroke: rgba(255, 255, 255, .5); stroke-width: .12; stroke-dasharray: .5 1.6; } .running .run { animation: run 1.1s linear infinite; }
