@@ -1,163 +1,110 @@
 {
- "recorded": "2026-12-28",
- "model": "Gemini 3.5 Flash-Lite",
+ "recorded": "2026-12-29",
+ "model": "gemini-3.5-flash-lite",
  "computer": "a browser on a laptop",
- "seconds": 40.49,
- "question": "Where does the contamination enter, and what do the neighbours say happened there?",
+ "by": "gulmohar",
+ "seconds": 22.96,
+ "question": "Two pipes are possible. Find out which one it is.",
  "steps": [
   {
    "kind": "model",
    "agent": "gulmohar_desk",
    "from": 0.01,
-   "to": 1.46
-  },
-  {
-   "kind": "code",
-   "agent": "gulmohar_desk",
-   "tool": "get_water_status",
-   "from": 1.46,
-   "to": 1.46
-  },
-  {
-   "kind": "model",
-   "agent": "gulmohar_desk",
-   "from": 1.47,
-   "to": 2.9
+   "to": 4.92
   },
   {
    "kind": "pass",
    "agent": "gulmohar_desk",
    "to": "pipe_tracer",
-   "from": 2.9
+   "from": 4.92
   },
   {
    "kind": "model",
    "agent": "pipe_tracer",
-   "from": 2.9,
-   "to": 5.68
+   "from": 4.92,
+   "to": 5.93
   },
   {
    "kind": "code",
    "agent": "pipe_tracer",
    "tool": "trace_pipe",
-   "from": 5.68,
-   "to": 5.68
+   "from": 5.93,
+   "to": 5.94
   },
   {
    "kind": "model",
    "agent": "pipe_tracer",
-   "from": 5.69,
-   "to": 13.48
+   "from": 5.94,
+   "to": 6.83
   },
   {
    "kind": "permission",
    "agent": "pipe_tracer",
    "building": "vidyalaya",
-   "from": 13.48,
-   "to": 13.61
-  },
-  {
-   "kind": "permission",
-   "agent": "pipe_tracer",
-   "building": "palm",
-   "from": 13.48,
-   "to": 13.88
+   "from": 6.83,
+   "to": 6.85
   },
   {
    "kind": "ask",
    "agent": "pipe_tracer",
    "building": "vidyalaya",
-   "from": 13.74,
-   "to": 17.95,
-   "request": "Day 3: did anything happen near you, like digging or a drain problem? Say what, and on which day.",
-   "answer": "On Day 1, the road was dug up outside Gate 2 for an internet cable; the crew hit the drain pipe and covered it the same evening. On Day 3, there was a bad smell from the covered pit outside Gate 2, on the Gulmohar side."
+   "from": 6.98,
+   "to": 18.98,
+   "request": "Day 3: did anything happen in the street near you, like digging or a broken drain? Say what, on whose side, and on which day.",
+   "answer": "On Day 1, a drain broke on the side of Gulmohar Residency. Nothing happened near here on Day 3."
   },
   {
    "kind": "model",
    "agent": "vidyalaya_desk",
-   "from": 13.75,
-   "to": 14.71
-  },
-  {
-   "kind": "ask",
-   "agent": "pipe_tracer",
-   "building": "palm",
-   "from": 13.98,
-   "to": 19.63,
-   "request": "Day 3: did anything happen near you, like digging or a drain problem? Say what, and on which day.",
-   "answer": "Nothing happened near us on Day 3."
-  },
-  {
-   "kind": "model",
-   "agent": "palm_desk",
-   "from": 13.99,
-   "to": 18.36
+   "from": 6.99,
+   "to": 8.3
   },
   {
    "kind": "code",
    "agent": "vidyalaya_desk",
-   "tool": "get_water_status",
-   "from": 14.72,
-   "to": 14.81
+   "tool": "look_in_our_book",
+   "from": 8.3,
+   "to": 12.88
   },
   {
    "kind": "handover",
    "agent": "vidyalaya_desk",
    "building": "vidyalaya",
-   "from": 14.81
+   "from": 12.88
   },
   {
    "kind": "model",
    "agent": "vidyalaya_desk",
-   "from": 14.81,
-   "to": 17.95
-  },
-  {
-   "kind": "code",
-   "agent": "palm_desk",
-   "tool": "get_water_status",
-   "from": 18.36,
-   "to": 18.44
-  },
-  {
-   "kind": "handover",
-   "agent": "palm_desk",
-   "building": "palm",
-   "from": 18.44
-  },
-  {
-   "kind": "model",
-   "agent": "palm_desk",
-   "from": 18.44,
-   "to": 19.63
+   "from": 12.88,
+   "to": 18.96
   },
   {
    "kind": "model",
    "agent": "pipe_tracer",
-   "from": 19.64,
-   "to": 23.29
+   "from": 18.98,
+   "to": 19.85
   },
   {
    "kind": "code",
    "agent": "pipe_tracer",
    "tool": "trace_pipe",
-   "from": 23.3,
-   "to": 23.46
+   "from": 19.85,
+   "to": 20.82
   },
   {
    "kind": "model",
    "agent": "pipe_tracer",
-   "from": 23.5,
-   "to": 39.23
+   "from": 20.83,
+   "to": 21.82
   },
   {
    "kind": "model",
    "agent": "gulmohar_desk",
-   "from": 39.23,
-   "to": 40.49
+   "from": 21.83,
+   "to": 22.96
   }
  ],
- "answer": "The contamination enters in the pipe just before Gulmohar Residency (94% sure). \n\nWhat the neighbours say happened near them:\n* **Saraswati School** said that on Day 1 the road was dug up outside Gate 2 for an internet cable, the crew hit the drain pipe and covered it the same evening, and on Day 3 there was a bad smell from the covered pit outside Gate 2, on the Gulmohar side.\n* **Palm Grove** said nothing happened near them.",
+ "answer": "The contamination enters in the pipe from Saraswati School to Gulmohar Residency, and its valves closed by themselves, with 94% certainty. \n\nAccording to Saraswati School, on Day 1, a drain broke on the side of Gulmohar Residency. The buildings that must not drink are Gulmohar Residency, Lakeview Towers, Sai Krupa Society, and Ashirwad Apartments.",
  "handed": {
   "vidyalaya": {
    "day": 3,
@@ -166,6 +113,10 @@
      "entry": 3,
      "what": "drain",
      "beside": "gulmohar"
+    },
+    {
+     "entry": 4,
+     "what": "dug"
     }
    ],
    "list": [
@@ -176,6 +127,5 @@
     }
    ]
   }
- },
- "by": "gulmohar"
+ }
 }

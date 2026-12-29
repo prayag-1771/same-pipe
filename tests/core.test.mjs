@@ -17,6 +17,8 @@ import { FEEDS } from "../src/town/town.mjs";
 import { checkedNotes, checkedTelling, checkedTold, nearBy } from "../src/core/notes.js";
 import { ownFacts, stillToAsk, traceFacts } from "../src/core/facts.js";
 import { WORDS } from "../src/site/words.js";
+import { ASK_WORDS, ROUND_WORDS } from "../src/site/words-ask.js";
+import { LIVE_WORDS } from "../src/site/words-live.js";
 import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 
@@ -431,8 +433,8 @@ test("messages say why, in both languages, and the letter has no contacts", () =
 });
 
 test("the page says the same things in English and Hindi", () => {
-  const shape = (words) => Object.entries(words).map(([key, value]) => `${key}:${typeof value}`).sort();
-  assert.deepEqual(shape(WORDS.hi), shape(WORDS.en));
+  const shape = (words) => Object.entries(words).flatMap(([key, value]) => (value && typeof value === "object" ? shape(value).map((inside) => `${key}.${inside}`) : `${key}:${typeof value}`)).sort();
+  for (const words of [WORDS, ASK_WORDS, ROUND_WORDS, LIVE_WORDS]) assert.deepEqual(shape(words.hi), shape(words.en));
 });
 
 test("the letter counts one home as one home", () => {

@@ -12,7 +12,7 @@ import { adviceCounts, cardOf } from "../src/site/card.js";
 import { listed, percent, whole } from "../src/site/city/play.js";
 import { closingPlan, deskDay, openDesk, pipeLine } from "../src/site/desk.js";
 import { shuffledPanes } from "../src/site/panes.js";
-import { linesOf, plainLines } from "../src/site/record.js";
+import { linesOf, modelName, plainLines } from "../src/site/record.js";
 import { coatOf } from "../src/site/town/paint.js";
 import { facade } from "../src/site/town/plan.js";
 import { WORDS } from "../src/site/words.js";
@@ -237,7 +237,7 @@ export async function caseParts(address) {
     turned, after: inWords(minutes(turned) - minutes(asking.at)).toLowerCase(), waiting, closedFacts, wash: fact("Washes the pipes first"), change,
     cleanAgain: safe(listed(behind.filter((a) => !stillDirty.includes(a)).map((a) => a.name))), stillDirty: safe(listed(stillDirty.map((a) => a.name))), dryHomes: whole(second.homes.dry), sharing: safe(sharing),
     firstPipe: mended[0].pipe.replace(">", "&gt;"), dug: whole(firstDug.to - firstDug.from), long: whole(firstDug.metres), bars: mended.map((j) => pipeBar(j.test)).join(""), last: safe(last.name),
-    wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),
+    wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(modelName(run.model)), computer: safe(run.computer),
     date: new Date(`${run.recorded}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
     preview: `${address("front")}preview.jpg`, address: address("front"), gulmohar: address(ME), desk: address(WORKS.id),
   };
