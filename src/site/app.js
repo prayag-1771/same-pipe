@@ -433,6 +433,19 @@ export class App {
     }
   }
 
+  /** Somebody talks with our assistant: from now on the chat stands beside the model of the town. It moves up in the
+   *  page, and the page moves with it, so nothing jumps under the reader's eyes. */
+  openTalk() {
+    const root = document.documentElement;
+    if (!this.canChat || root.hasAttribute("data-talk")) {
+      return;
+    }
+    const top = () => $("agent-app").getBoundingClientRect().top;
+    const before = top();
+    root.toggleAttribute("data-talk", true);
+    scrollBy({ top: top() - before, behavior: "instant" });
+  }
+
   /** Whether the visitor's press already covers contacting this website, for the kit's own question before each contact. */
   mayContact(host) {
     return this.talk.state === "live" && this.mayAsk.has(host);
@@ -1561,6 +1574,9 @@ export class App {
     const { kind, phase, network, status, id, tool, toolKind } = event;
     if (kind === "run" && phase === "start") {
       this.asked.clear();
+      if (this.talk.state !== "live") {
+        this.openTalk(); // "Let our assistant ask theirs" shows its talk in the list instead.
+      }
     } else if (kind === "tool" && phase === "start" && toolKind === "remote network") {
       this.asked.add(String(tool).replace(/_water$/, ""));
     }
@@ -1610,6 +1626,7 @@ export class App {
     $("play").addEventListener("click", () => this.playDays());
     this.listenToTown();
     this.ledger = new Ledger($("ledger"));
+    document.querySelectorAll('[href="#assistant"]').forEach((link) => link.addEventListener("click", () => this.openTalk())); // Before the browser goes there.
     document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
     $("why").addEventListener("click", () => askInChat(this.words.ask2));
 
@@ -1633,7 +1650,8 @@ export class App {
       if (words && this.canChat && (question || !said.problem)) {
         this.notes.words = null;
         this.changed();
-        document.querySelector("#assistant").scrollIntoView({ block: "start", behavior: this.calm ? "auto" : "smooth" });
+        this.openTalk();
+        $("assistant").scrollIntoView({ block: "start", behavior: this.calm ? "auto" : "smooth" });
         if (await sendInChat(words)) {
           event.target.reset();
           return;

@@ -6,16 +6,16 @@
 import { createHash } from "node:crypto";
 
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-/** Tried one after the other: each has its own free limit. */
-export const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
-/** Without this, this one thinks for so long that nothing is left for the answer. */
-export const MORE = { "gemini-3-flash-preview": { reasoning_effort: "minimal" } };
-const NAMES = { "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite", "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite", "gemini-3-flash-preview": "Gemini 3 Flash" };
+/** Tried one after the other: each has its own free limit, 15 questions a minute and 500 a day. */
+export const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.1-flash-lite-preview"];
+const NAMES = { "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite", "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite", "gemini-3.1-flash-lite-preview": "Gemini 3.1 Flash-Lite" };
 /** What one request may bring, and how many a visitor and everybody together may send. */
 const MOST = { bytes: 160_000, messages: 60, tokens: 1500, visitor: 120, day: 1400 };
 const VISITOR_SECONDS = 600;
 /** A model that has not begun to answer by then is left, and the next one is asked. */
 const PATIENCE_MS = 9_000;
+/** When every model is at its limit, a question waits this long for one that is free again, and is refused only then. */
+const WAIT_MS = 18_000;
 /** Google lets its free tier serve no visitors here: the European Economic Area, Switzerland and the United Kingdom. */
 const NOT_HERE = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB AX GF GP MQ RE YT MF GI".split(" "));
 /** A question of one of our assistants has these words in its instructions. */
@@ -30,13 +30,19 @@ export const SAYS = {
   busy: "The free model is busy. Please try again in a minute, or use your own key in AI model settings.",
 };
 
+/** Google says when a limit is over: "Please retry in 3h45m10.8s". In milliseconds, or null when it does not say. */
+function retryIn(why) {
+  const [, hours = 0, minutes = 0, seconds] = /retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(why) ?? [];
+  return seconds === undefined ? null : ((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000;
+}
+
 const refuse = (status, text, headers) => new Response(text, { status, headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
 
 /**
  * `origins` are the websites that may ask, `store` is {get(key), set(key, value, seconds)} for the counts, and
  * `country(request)` and `visitor(request)` say where a question comes from.
  */
-export function openModel({ key, origins, store, models = MODELS, now = Date.now, fetch = (...all) => globalThis.fetch(...all), country = (r) => r.headers.get("x-vercel-ip-country"), visitor = (r) => r.headers.get("x-real-ip") ?? "" }) {
+export function openModel({ key, origins, store, models = MODELS, now = Date.now, sleep = (ms) => new Promise((done) => { setTimeout(done, ms); }), fetch = (...all) => globalThis.fetch(...all), country = (r) => r.headers.get("x-vercel-ip-country"), visitor = (r) => r.headers.get("x-real-ip") ?? "" }) {
   /** Until when a model is left alone after it said that its limit is reached. */
   const resting = new Map();
 
@@ -50,25 +56,40 @@ export function openModel({ key, origins, store, models = MODELS, now = Date.now
     return true;
   }
 
-  /** The first model that takes the question: Google's own answer, or null when none does. */
+  /** The first model that takes the question: Google's own answer, or what to tell the visitor when none does. */
   async function ask(body) {
-    const awake = models.filter((m) => !(resting.get(m) > now()));
-    for (const model of awake.length ? awake : models.slice(0, 1)) {
+    const until = now() + WAIT_MS;
+    for (;;) {
+      const taken = await askOnce(body);
+      if (taken) {
+        return taken;
+      }
+      const free = Math.min(...models.map((m) => resting.get(m)));
+      if (free > until) {
+        return { says: free > now() + 600_000 ? SAYS.day : SAYS.busy };
+      }
+      await sleep(Math.max(0, free - now()) + 100);
+    }
+  }
+
+  /** Every model that is not resting, one after the other. Null when none of them takes the question. */
+  async function askOnce(body) {
+    for (const model of models.filter((m) => !(resting.get(m) > now()))) {
       const waiting = new AbortController();
       const timer = setTimeout(() => waiting.abort(), PATIENCE_MS);
       const answer = await fetch(GOOGLE, {
-        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify({ ...body, model, ...MORE[model] }), signal: waiting.signal,
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: JSON.stringify({ ...body, model }), signal: waiting.signal,
       }).catch(() => null);
       clearTimeout(timer); // The answer has begun. How long it takes is up to the model.
       if (answer?.ok) {
         return { answer, model };
       }
-      const why = answer ? (await answer.text().catch(() => "")).slice(0, 300) : "no answer";
-      console.error(`${model}: ${answer?.status ?? ""} ${why.replace(/\s+/g, " ")}`);
+      const why = answer ? (await answer.text().catch(() => "")).slice(0, 2000).replace(/\s+/g, " ") : "no answer";
+      console.error(`${model}: ${answer?.status ?? ""} ${/limit: \d+, .*?retry in [\dhms.]+/.exec(why)?.[0] ?? why.slice(0, 300)}`);
       if (answer?.status === 400) {
-        return null; // The question itself is wrong, so another model would refuse it as well.
+        return { says: SAYS.busy }; // The question itself is wrong, so another model would refuse it as well.
       }
-      resting.set(model, now() + (answer?.status === 429 ? 40_000 : 15_000));
+      resting.set(model, now() + (answer?.status === 429 ? retryIn(why) ?? 40_000 : 15_000));
     }
     return null;
   }
@@ -113,8 +134,8 @@ export function openModel({ key, origins, store, models = MODELS, now = Date.now
       return refuse(429, SAYS.day, headers);
     }
     const taken = await ask({ messages, ...(tools?.length && { tools, tool_choice: choice ?? "auto" }), ...(stream && { stream: true }), ...(format && { response_format: format }), max_tokens: MOST.tokens });
-    if (!taken) {
-      return refuse(503, SAYS.busy, headers);
+    if (taken.says) {
+      return refuse(503, taken.says, headers);
     }
     return new Response(taken.answer.body, { status: 200, headers: { ...headers, "content-type": taken.answer.headers.get("content-type") ?? "application/json", "x-model": NAMES[taken.model] ?? taken.model } });
   };

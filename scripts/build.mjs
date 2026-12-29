@@ -271,7 +271,7 @@ async function buildNewcomer() {
   await mkdir(out, { recursive: true });
   await Promise.all([cp(appCode, out, { recursive: true }), cp(path.join(ROOT, "src/core"), path.join(out, "core"), { recursive: true }), fonts(out)]);
   const assistant = `<section id="assistant" class="card assistant no-chat" aria-labelledby="assistant-heading" data-behind><h2 id="assistant-heading"></h2><p data-t="noAssistant">${WORDS.en.noAssistant}</p><ol id="ledger" hidden></ol><p><a class="button" href="${address("front")}add/?real" data-t="getWebsite">${WORDS.en.getWebsite}</a></p></section>`;
-  const page = await buildingPage({ name: "A new building", nameHi: "", assistant, files: "", front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>` });
+  const page = (await buildingPage({ name: "A new building", nameHi: "", assistant, files: "", front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>` })).replace(`data-t="orTell">${WORDS.en.orTell}`, `data-t="orSay">${WORDS.en.orSay}`); // It has no assistant.
   await Promise.all([
     writeFile(path.join(out, "index.html"), page.replace('  <script type="module" src="site.js"></script>\n', "").replace(/ {2}<link rel="(manifest|apple-touch-icon)".*\n/g, "").replace('  <link rel="agent-manifest" href="agent-manifest.json">\n', "").replaceAll("{{address}}", `${address("front")}new/`).replace("<head>", '<head>\n  <meta name="robots" content="noindex">')),
     writeFile(path.join(out, "styles.css"), await buildingStyles()), writeFile(path.join(out, "favicon.svg"), ICON),

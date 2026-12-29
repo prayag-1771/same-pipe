@@ -19,7 +19,7 @@ function endpoint({ answers = {}, ...more } = {}) {
   let time = START;
   const asked = [];
   const handle = openModel({
-    key: KEY, origins: [HERE], store: memory(), now: () => time, ...more,
+    key: KEY, origins: [HERE], store: memory(), now: () => time, sleep: async (ms) => { time += ms; }, ...more,
     fetch: async (url, options) => {
       const body = JSON.parse(options.body);
       asked.push({ url, headers: options.headers, body });
@@ -34,7 +34,7 @@ function endpoint({ answers = {}, ...more } = {}) {
     assert.ok(!text.includes(KEY) && ![...response.headers.values()].some((v) => v.includes(KEY)), "the key never leaves the server");
     return { status: response.status, text, model: response.headers.get("x-model"), open: response.headers.get("access-control-allow-origin") };
   };
-  return { ask, asked, pass: (seconds) => { time += seconds * 1000; } };
+  return { ask, asked, pass: (seconds) => { time += seconds * 1000; }, waited: () => (time - START) / 1000 };
 }
 
 test("the free model answers our own websites without a key, and nobody else", async () => {
@@ -76,12 +76,26 @@ test("when one model has reached its limit the next one goes on, and the first i
   pass(41);
   assert.equal((await ask()).model, "Gemini 3.5 Flash-Lite");
 
-  const busy = () => new Response("quota", { status: 429 });
-  const none = endpoint({ answers: Object.fromEntries(MODELS.map((m) => [m, busy])) });
+  const all = (says) => endpoint({ answers: Object.fromEntries(MODELS.map((m) => [m, () => new Response(says, { status: 429 })])) });
+  const none = all("quota");
   assert.deepEqual([(await none.ask()).text, none.asked.length], [SAYS.busy, MODELS.length]);
+  const spent = all("limit: 500, model: gemini-3.5-flash-lite, description: … requests per day … Please retry in 3h45m10.850080726s.");
+  assert.deepEqual([(await spent.ask()).text, (await spent.ask()).text, spent.asked.length, spent.waited()], [SAYS.day, SAYS.day, MODELS.length, 0], "Google is not asked again before that");
   // A question that Google cannot read is not sent to every other model as well.
   const wrong = endpoint({ answers: { [MODELS[0]]: () => new Response("bad", { status: 400 }) } });
   assert.deepEqual([(await wrong.ask()).status, wrong.asked.length], [503, 1]);
+});
+
+test("when every model is at its limit for a few seconds, the question waits instead of failing", async () => {
+  let tries = 0;
+  const answer = (i) => () => {
+    tries += 1;
+    return tries > MODELS.length ? Response.json({ choices: [{ message: { content: "Hello" } }] }) : new Response(`Please retry in ${12.4 + i}s.`, { status: 429 });
+  };
+  const { ask, asked, waited } = endpoint({ answers: Object.fromEntries(MODELS.map((m, i) => [m, answer(i)])) });
+  assert.equal((await ask()).status, 200);
+  assert.deepEqual(asked.map((a) => a.body.model), [...MODELS, MODELS[0]], "the one that is free first is asked again");
+  assert.ok(waited() > 12.4 && waited() < 13, String(waited()));
 });
 
 test("one visitor cannot use up everybody's free questions", async () => {

@@ -8,7 +8,7 @@ export const WORDS = {
     why: "Ask the neighbours' assistants why",
 
     tapTitle: "How is your tap today?", pick: "Press the glass that looks like your water. It is counted at once.", gClear: "Clear", gYellow: "Yellow", gBrown: "Brown", gSmell: "Clear but smells",
-    orSay: "Or say it in your own words, in Hindi or English", mic: "Speak", tell: "Tell the building", undo: "Remove my answer", ill: "Someone at home has loose motions, vomiting or fever",
+    orSay: "Or say it in your own words, in Hindi or English", orTell: "Or tell our assistant in your own words, in Hindi or English", mic: "Speak", tell: "Tell the building", undo: "Remove my answer", ill: "Someone at home has loose motions, vomiting or fever",
     tapFine: "No name, flat or phone number is asked. In this replay your answer stays in your browser.",
     counted: ({ water, colour, smell }) => `Counted: ${water === "clean" ? "clear" : [colour, smell && "smells"].filter(Boolean).join(", ") || "dirty"}. Press another glass to change it.`,
     unread: "I could not tell from that. Please press a glass.", needOne: "Press a glass, or write a few words first.", listening: "Listening…", micFailed: "I could not hear that. Please type it or press a glass.",
@@ -91,7 +91,7 @@ export const WORDS = {
     why: "पड़ोसियों के सहायकों से पूछें, क्यों",
 
     tapTitle: "आज आपका नल कैसा है?", pick: "जो गिलास आपके पानी जैसा हो, उसे दबाएँ। जवाब तुरंत गिना जाता है।", gClear: "साफ़", gYellow: "पीला", gBrown: "भूरा", gSmell: "साफ़ पर बदबूदार",
-    orSay: "या अपने शब्दों में बताएँ, हिन्दी या अंग्रेज़ी में", mic: "बोलें", tell: "इमारत को बताएँ", undo: "मेरा जवाब हटाएँ", ill: "घर में किसी को दस्त, उल्टी या बुखार है",
+    orSay: "या अपने शब्दों में बताएँ, हिन्दी या अंग्रेज़ी में", orTell: "या हमारे सहायक को अपने शब्दों में बताएँ, हिन्दी या अंग्रेज़ी में", mic: "बोलें", tell: "इमारत को बताएँ", undo: "मेरा जवाब हटाएँ", ill: "घर में किसी को दस्त, उल्टी या बुखार है",
     tapFine: "नाम, फ़्लैट या फ़ोन नंबर नहीं पूछा जाता। इस रीप्ले में आपका जवाब आपके ब्राउज़र में ही रहता है।",
     counted: ({ water, colour, smell }) => `गिन लिया: ${water === "clean" ? "साफ़" : [{ yellow: "पीला", brown: "भूरा", black: "काला" }[colour], smell && "बदबूदार"].filter(Boolean).join(", ") || "गंदा"}। बदलने के लिए दूसरा गिलास दबाएँ।`,
     unread: "इससे समझ नहीं आया। कृपया एक गिलास दबाएँ।", needOne: "एक गिलास दबाएँ, या पहले कुछ लिखें।", listening: "सुन रहे हैं…", micFailed: "सुनाई नहीं दिया। लिखें या गिलास दबाएँ।",
