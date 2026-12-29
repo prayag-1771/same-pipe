@@ -90,8 +90,8 @@ export class Drawing {
     } else if (bad) {
       this.leak = { ...halfway(bad.points), y: 0.1 };
     }
-    const other = bad && place.roads.find((r) => r.from !== bad.from && r.chance >= 0.15 && this.houses.has(r.from));
-    this.maybe = other ? { chance: other.chance, points: route(this.houses.get(other.from).joint, this.houses.get(place.before).joint, plan.houses) } : null;
+    const other = bad && place.roads.find((r) => (r.from !== bad.from || (r.to ?? place.before) !== place.before) && r.chance >= 0.15 && this.houses.has(r.from));
+    this.maybe = other ? { chance: other.chance, points: route(this.houses.get(other.from).joint, (this.houses.get(other.to) ?? this.houses.get(place.before)).joint, plan.houses) } : null;
     const centre = this.houses.get(view.circle?.centre);
     this.ring = centre ? { x: centre.x, z: centre.z, radius: view.circle.metres / METRES } : null;
 

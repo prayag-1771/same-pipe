@@ -11,11 +11,13 @@ const percent = (x) => Math.min(99, Math.round(x * 100));
  * pipes, from checkedWorks(): then the town shows the closed pipe and the way the water takes round it.
  */
 export function modelView({ town, trace, buildings, facts, place, day, me, name, words, nameOf, usual, shut = [], works = null, links = [] }) {
-  const { closed = [], buildings: served = {} } = works ?? {};
+  const { closed = [], buildings: served = {}, maybe = [] } = works ?? {};
   const round = Object.values(served).find((b) => b.water)?.water;
   // The department has the pipe map. Where it closed a pipe, no other one is possible any more.
   const cut = place.kind === "pipe" ? closed.find((p) => p.to === place.before) : null;
-  const roads = cut ? [{ from: cut.from, chance: cut.sure }] : place.roads;
+  // Where it published the pipes that it could not tell apart, the map marks those, with its numbers.
+  const two = maybe.map(({ from, to, sure, now }) => ({ from, to, chance: now ?? sure })).sort((a, b) => (b.to === place.before) - (a.to === place.before));
+  const roads = cut ? [{ from: cut.from, chance: cut.sure }] : place.kind === "pipe" && two[0]?.to === place.before ? two : place.roads;
   const [likely] = roads;
   // A broken drain is drawn only when a building at the likely pipe told about one.
   const near = town.filter((s) => s.id === likely?.from || s.id === place.before);
@@ -25,7 +27,7 @@ export function modelView({ town, trace, buildings, facts, place, day, me, name,
     circle: usual?.centre ? { centre: usual.centre, metres: CIRCLE_METRES } : null,
     drain: place.kind === "pipe" && near.some((s) => nearBy(s, day)?.some((n) => n.what === "drain")),
     words: {
-      here: words.here, tank: words.tankMark, leak: cut ? words.cutMark : words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0),
+      here: words.here, tank: words.tankMark, leak: cut ? words.cutMark : words.leakMark(place.kind === "pipe" && roads.length > 1 ? percent(likely.chance) : 0),
       maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark, shut: words.shutMark, cut: words.cutMark, round: words.roundMark,
     },
     buildings: town.map((s) => {

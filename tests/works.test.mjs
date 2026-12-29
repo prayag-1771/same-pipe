@@ -148,6 +148,17 @@ test("one lying building cannot close anybody's pipe", () => {
   }
 });
 
+test("two pipes possible: the map marks the same two, with the same numbers, as the panel beside it", () => {
+  const { town, trace, buildings, facts, place } = pageOf("gulmohar", 3);
+  const picture = (works) => modelView({ town, trace, buildings, facts, place, day: 3, me: "gulmohar", name: "Motipura", words: WORDS.en, nameOf: (id) => id, usual: null, works });
+  const maybe = [{ from: "shanti", to: "vidyalaya", metres: 140, sure: 0.43 }, { from: "vidyalaya", to: "gulmohar", metres: 128, sure: 0.55 }];
+  const two = picture({ closed: [], buildings: {}, maybe });
+  assert.deepEqual(two.place.roads, [{ from: "vidyalaya", to: "gulmohar", chance: 0.55 }, { from: "shanti", to: "vidyalaya", chance: 0.43 }]);
+  assert.deepEqual([two.words.leak, two.words.maybe(two.place.roads[1].chance)], ["Enters here, 55%", "or here, 43%"]);
+  assert.deepEqual(picture({ closed: [], buildings: {}, maybe: maybe.map((p, i) => ({ ...p, now: [0.06, 0.88][i] })) }).place.roads.map((r) => r.chance), [0.88, 0.06], "what a neighbour told counts");
+  assert.deepEqual(picture({ closed: [], buildings: {}, maybe: [] }).place.roads, place.roads, "without the department the page's own numbers have to do");
+});
+
 test("the town's picture: the closed pipe stays where it was, empty, and the water runs through the backup pipe", () => {
   const drawn = (day) => {
     const { town, trace, buildings, facts, place } = pageOf("gulmohar", day);

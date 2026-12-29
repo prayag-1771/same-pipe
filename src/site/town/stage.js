@@ -262,9 +262,9 @@ export class Stage extends Viewer {
     this.waves = waves;
     this.trouble.add(pin, waves);
     // The other pipe it could be: a dotted line along the street, on top of the ground.
-    const other = place.kind === "pipe" ? place.roads.filter((r) => r.from !== bad?.from && r.chance >= 0.15 && r.from !== "main")[0] : null;
+    const other = place.kind === "pipe" ? place.roads.filter((r) => (r.from !== bad?.from || (r.to ?? place.before) !== place.before) && r.chance >= 0.15 && r.from !== "main")[0] : null;
     if (other && this.houses.has(other.from)) {
-      const path = route(this.houses.get(other.from).joint, this.houses.get(place.before).joint, this.plan.houses);
+      const path = route(this.houses.get(other.from).joint, (this.houses.get(other.to) ?? this.houses.get(place.before)).joint, this.plan.houses);
       const long = measure(path);
       const n = Math.floor(long.at(-1) / 0.78);
       const dots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.21, 0.21, 0.05, 18), red, n);
