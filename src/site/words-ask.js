@@ -32,6 +32,7 @@ export const ASK_WORDS = {
     askAgents: "Two pipes are possible. Find out which one it is.", talkOf: (name) => `${name}'s assistant`, talkLooks: (name, ours) => (ours ? "Our own server reads the guard's book" : `${name}'s own server reads the guard's book`), talkStarts: "Our assistant decides whom to ask…", talkWorks: "One moment…",
     talkLive: (model) => `This happened live, with ${model}.`, talkRecorded: (date, model) => `This talk was recorded on ${date} with ${model}.`, talkFailed: "The assistants could not talk just now.", leaves: (many) => `Only this left the building${many ? "s' own servers" : "'s own server"}`,
     told: (what, beside, day) => `${{ drain: "a drain broke", dug: "the road was dug up" }[what]}${beside ? ` on ${beside}'s side` : ""}, day ${day}`, toldNothing: "no broken drain and no digging", toldLine: (text) => `Its assistant told: ${text}`, dates: "en-IN",
+    pipeNext: (homes) => `${homes} homes have no water now. One click at the water department brings it another way.`,
     stepOpen: "Open its website", stepDesk: "Open the water department", stepLetThem: "Let them answer now", stepNext: "Tomorrow the homes are asked again.", stepNextLink: "See the next morning",
 
     askUs: (name) => `${name} asks: how is your water?`, askUsText: "Somebody there has bad water. Look at the tap at your gate and press the glass that looks like it.", askLater: "Not now",
@@ -80,6 +81,7 @@ export const ASK_WORDS = {
     askAgents: "दो पाइपें हो सकती हैं। पता कीजिए कि कौन सी टूटी है।", talkOf: (name) => `${name} का सहायक`, talkLooks: (name, ours) => (ours ? "हमारा अपना सर्वर गार्ड का रजिस्टर पढ़ रहा है" : `${name} का अपना सर्वर गार्ड का रजिस्टर पढ़ रहा है`), talkStarts: "हमारा सहायक तय कर रहा है कि किससे पूछे…", talkWorks: "एक पल…",
     talkLive: (model) => `यह बातचीत अभी लाइव हुई, ${model} के साथ।`, talkRecorded: (date, model) => `यह बातचीत ${date} को ${model} के साथ रिकॉर्ड हुई थी।`, talkFailed: "सहायक अभी बात नहीं कर पाए।", leaves: (many) => `${many ? "इमारतों के अपने सर्वरों" : "इमारत के अपने सर्वर"} से सिर्फ़ यह बाहर गया`,
     told: (what, beside, day) => `${beside ? `${beside} की तरफ़ ` : ""}${{ drain: "नाली टूटी", dug: "सड़क खुदी" }[what]}, दिन ${day}`, toldNothing: "न नाली टूटी, न सड़क खुदी", toldLine: (text) => `उसके सहायक ने बताया: ${text}`, dates: "hi-IN",
+    pipeNext: (homes) => `${homes} घरों में अभी पानी नहीं है। जल विभाग के एक क्लिक से पानी दूसरे रास्ते से आ जाता है।`,
     stepOpen: "इसकी वेबसाइट खोलें", stepDesk: "जल विभाग की वेबसाइट खोलें", stepLetThem: "उनसे अभी जवाब दिलवाएँ", stepNext: "कल सुबह घरों से फिर पूछा जाएगा।", stepNextLink: "अगली सुबह देखें",
 
     askUs: (name) => `${name} पूछता है: आपका पानी कैसा है?`, askUsText: "वहाँ किसी के नल में गंदा पानी है। अपने गेट वाला नल देखें और जो गिलास वैसा दिखे, उसे दबाएँ।", askLater: "अभी नहीं",

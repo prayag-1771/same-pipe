@@ -293,6 +293,7 @@ try {
     assert.deepEqual([pipe?.from, pipe?.to], ["vidyalaya", "gulmohar"], "the valves did not close");
     const written = BUILDINGS.find((b) => b.id === "vidyalaya").notes.flatMap(({ text }) => text.split(/[\s,.;:()।]+/)).filter((word) => /[\u0900-\u097f]{4}/.test(word));
     assert(written.length > 20 && !written.some((word) => (words + settled.page).includes(word)), "a word of the school's book reached the other page");
+    assert(/118 homes have no water now[\s\S]*Open the water department/.test(settled.page), `The page does not show the way to the last step: ${settled.page.slice(0, 1200)}`);
     console.log(`PASS: one press, and the agents settled which of two pipes leaks, though the school's model told it wrong. Order: ${settled.asked.map((a) => a.who).join(" > ")}`);
     const start = await play("start", desk, "Start the backup supply.");
     await keepPicture();

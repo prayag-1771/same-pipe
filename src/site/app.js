@@ -1305,6 +1305,13 @@ export class App {
     }));
     $("roads-works").hidden = this.asking || !shut || !told.length || shown.length < 2 || maybe.length > 0;
     $("roads-works").textContent = shut ? w.roadsWorks(this.name(shut.from)) : "";
+    // The story goes on at the water department, so the way there stands beside the pipe that was found.
+    const waits = ROUND && !this.asking && this.today().steps.find((s) => s.kind === "waits");
+    $("pipe-next").hidden = !waits;
+    if (waits) {
+      $("pipe-next-words").textContent = w.pipeNext(waits.homes);
+      $("pipe-next-link").href = pageInRound(WORKS.page, ROUND);
+    }
     const somewhere = ["pipe", "tank"].includes(place.kind);
     $("looks").hidden = !somewhere;
     if (!somewhere && this.view === "leak") {

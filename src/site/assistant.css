@@ -15,7 +15,7 @@
 #agent-app .ns-msg { padding: 10px 14px; border-radius: 7px; line-height: 1.5; }
 #agent-app .ns-inputbar input { min-height: 44px; font-size: 16px; border-radius: 7px; border-color: var(--edge); }
 #agent-app .ns-inputbar button { min-height: 44px; border-radius: 7px; font-weight: 500; }
-#agent-app .ns-llmbadge { font-size: 13.5px; border-radius: 3px; font-weight: 500; }
+#agent-app .ns-llmbadge { font-size: 13.5px; border-radius: 3px; font-weight: 500; } #agent-app .ns-llmbadge.pending, #agent-app .ns-llmbadge.real { border-color: var(--line); background: var(--wash, #e6efe6); color: var(--ink); }
 #agent-app .ns-devtoggle { min-height: 36px; font-size: 13.5px; border-radius: 7px; }
 #agent-app .ns-agents { border-radius: 7px; } #agent-app .ns-agents h3, #agent-app .ns-graph h3, #agent-app .ns-log h3 { margin: 0; font: 600 15px var(--text); text-transform: none; letter-spacing: 0; color: var(--ink); }
 #agent-app .ns-anode .ns-aname { font-size: 15px; } #agent-app .ns-anode .ns-arole, #agent-app .ns-anode .ns-aaddr { font-size: 13.5px; color: var(--soft); }
