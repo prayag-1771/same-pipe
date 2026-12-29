@@ -709,7 +709,8 @@ export class App {
     this.sent[this.key] = check.level;
     this.render();
     this.stage?.ping();
-    return { ok: true, homes: check.homes, level: check.level, text: check.text, note: "Replay: the homes are invented, so nothing left this browser." };
+    // The visitor has just read the message in the window. One finished sentence is all that is left to say.
+    return { ok: true, homes: check.homes, level: check.level, nowAnswer: `The warning went to all ${check.homes} homes.`, note: "Replay: the homes are invented, so nothing left this browser." };
   }
 
   setDay(day) {

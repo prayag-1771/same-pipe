@@ -128,7 +128,7 @@ Do not call render_cruse.
             "name": "message_keeper",
             "function": {
                 "description": "Writes the warning for this building's homes, the caretaker's message about the tank valve, or the letter to the water department${live ? "" : ", and sends the warning when the visitor asked to send it"}. It cannot see the chat.",
-                "parameters": ${request(`For example: Write the letter to the department. Or: Write the warning for the homes in Hindi.${live ? "" : " Say 'the visitor asked to send it' only if they did."}`)}
+                "parameters": ${request(`For example: Write the letter to the department. Or: Write the warning for the homes.${live ? "" : " Or, only if the visitor asked for it: Send the warning to every home, the visitor asked to send it."} Add 'in Hindi' only if the visitor writes Hindi or wants it in Hindi.`)}
             },
             "instructions": ${text(`
 You write ${live ? "" : "and send "}messages for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
@@ -136,7 +136,7 @@ You write ${live ? "" : "and send "}messages for the {site_name} assistant. Your
 {site_rules}
 How to work:
 - To write: call website_write_message and return its text word for word. Never write your own warning or letter.
-${live ? "- This page cannot send anything. Say that the visitor can share the warning with the WhatsApp button on the page." : "- To send: only if the request says the visitor asked to send it. Call website_get_water_status, then website_send_to_homes with its advice. The browser asks the visitor to confirm."}
+${live ? "- This page cannot send anything. Say that the visitor can share the warning with the WhatsApp button on the page." : "- To send: only if the request says the visitor asked to send it. Call website_get_water_status, then website_send_to_homes with its advice. The browser asks the visitor to confirm. Once it is sent, your whole answer is its nowAnswer."}
 - The letter to the department is never sent from here. The visitor copies it.
 Do not call render_cruse.
 `)},
