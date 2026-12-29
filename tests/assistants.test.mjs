@@ -1,25 +1,27 @@
-// What stands around the language model: the endpoint that offers a free one to the websites' assistants, and the reader
-// that looks into a building's own book. Google's side is played by the test, so nothing here needs a key.
+// What stands around the language model: the endpoint that offers free ones to the websites' assistants, and the reader
+// that looks into a building's own book. Google's and Groq's sides are played by the test, so nothing here needs a key.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bookFacts, checkedHandOver, tellingOf, tellingWords } from "../src/core/logbook.js";
 import { checkedNotes } from "../src/core/notes.js";
-import { MODELS, SAYS, openModel } from "../src/live/model.mjs";
+import { MODELS, OPEN_MODEL, SAYS, SERVICES, openModel } from "../src/live/model.mjs";
 import { entriesIn, openReader, questionOf } from "../src/live/reader.mjs";
 import { memory } from "../src/live/round.mjs";
 
 const KEY = "AI-secret-key";
+const GROQ = "gsk-secret-key";
 const HERE = "https://gulmohar.example";
 const START = Date.UTC(2026, 11, 29, 8, 0, 0);
 const rules = { role: "system", content: "You help the homes.\nNever say water is safe to drink." };
 const chat = { messages: [rules, { role: "user", content: "Which pipe leaks?" }] };
 
-/** The endpoint with an invented Google behind it. `answers` is what each model answers: {model: () => Response}. */
+/** The endpoint with an invented Google behind it, and with `keys` also an invented Groq. `answers` is what each model
+ *  answers: {model: () => Response}. */
 function endpoint({ answers = {}, ...more } = {}) {
   let time = START;
   const asked = [];
   const handle = openModel({
-    key: KEY, origins: [HERE], store: memory(), now: () => time, sleep: async (ms) => { time += ms; }, ...more,
+    keys: { google: KEY }, origins: [HERE], store: memory(), now: () => time, sleep: async (ms) => { time += ms; }, ...more,
     fetch: async (url, options) => {
       const body = JSON.parse(options.body);
       asked.push({ url, headers: options.headers, body });
@@ -31,7 +33,7 @@ function endpoint({ answers = {}, ...more } = {}) {
       method, headers: { origin, "content-type": "application/json", "x-vercel-ip-country": country, "x-real-ip": visitor }, ...(method === "POST" && { body: typeof body === "string" ? body : JSON.stringify(body) }),
     }));
     const text = await response.text();
-    assert.ok(!text.includes(KEY) && ![...response.headers.values()].some((v) => v.includes(KEY)), "the key never leaves the server");
+    assert.ok([KEY, GROQ].every((key) => !text.includes(key) && ![...response.headers.values()].some((v) => v.includes(key))), "the keys never leave the server");
     return { status: response.status, text, model: response.headers.get("x-model"), open: response.headers.get("access-control-allow-origin") };
   };
   return { ask, asked, pass: (seconds) => { time += seconds * 1000; }, waited: () => (time - START) / 1000 };
@@ -63,7 +65,31 @@ test("a refusal is one short sentence that the chat can show, and the way out st
     assert.deepEqual([status, text], [451, SAYS.country]);
   }
   assert.equal(asked.length, 0);
-  assert.equal((await endpoint({ key: "" }).ask()).text, SAYS.busy);
+  assert.equal((await endpoint({ keys: {} }).ask()).text, SAYS.busy);
+});
+
+test("a private book is read by the open model when the first one cannot, and a chat never goes there", async () => {
+  const keys = { google: KEY, groq: GROQ };
+  const readBy = async (more) => {
+    const { ask, asked } = endpoint({ keys, ...more });
+    const answer = await openReader({ model: "https://front.example/api/model", origin: HERE, fetch: async (_, { body }) => { const { status, text } = await ask(body); return new Response(text, { status }); } })(BOOK, SIDES);
+    return { answer, sent: asked.map(({ url, headers, body }) => [url, headers.authorization, body.model]) };
+  };
+  const open = [SERVICES.groq.url, `Bearer ${GROQ}`, OPEN_MODEL];
+  const google = (model) => [SERVICES.google.url, `Bearer ${KEY}`, model];
+  const good = () => Response.json({ choices: [{ message: { content: JSON.stringify(right) } }] });
+  const full = () => new Response("Please retry in 3h45m10s.", { status: 429 });
+  assert.deepEqual((await readBy({ answers: { [MODELS[0]]: good } })).sent, [google(MODELS[0])]);
+  const second = await readBy({ answers: { [MODELS[0]]: full, [OPEN_MODEL]: good } });
+  assert.deepEqual([second.sent, second.answer], [[google(MODELS[0]), open], [{ entry: 2, what: "drain", beside: "gulmohar" }]], "each service gets its own key");
+  // The open model's limits are small: too much at once, or too long a book.
+  for (const [status, says] of [[429, "Rate limit reached: Limit 8000, Used 7900. Please try again in 7.66s. Need more?"], [429, "Please try again in 640ms."], [413, "Request too large"], [503, ""]]) {
+    const { answer, sent } = await readBy({ answers: { [MODELS[0]]: full, [OPEN_MODEL]: () => new Response(says, { status }), [MODELS[1]]: good } });
+    assert.deepEqual([sent, answer.length], [[google(MODELS[0]), open, google(MODELS[1])], 1], says);
+  }
+  assert.deepEqual((await readBy({ keys: { google: KEY }, answers: { [MODELS[0]]: full, [MODELS[1]]: good } })).sent, [google(MODELS[0]), google(MODELS[1])], "without a key for it");
+  const chats = endpoint({ keys, answers: Object.fromEntries(MODELS.map((m) => [m, full])) });
+  assert.deepEqual([(await chats.ask()).text, (await chats.ask(chat, { country: "DE" })).status, chats.asked.length], [SAYS.day, 451, MODELS.length]);
 });
 
 test("when one model has reached its limit the next one goes on, and the first is left alone for a while", async () => {

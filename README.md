@@ -81,7 +81,7 @@ sequenceDiagram
   G-->>R: Do not drink it, not even boiled
 ```
 
-- **Searching for words is not enough.** On 40 logbooks it had never seen, in Hindi, Marathi and English, the agent's reading was right 39 times. A word search was right 21 times and raised 19 false alarms. The one mistake was an entry that ordered the reader what to report.
+- **Searching for words is not enough.** On 40 logbooks it had never seen, in Hindi, Marathi and English, the agent's reading was right 39 times. The one mistake was an entry that ordered the reader what to report. A word search was right 21 times and raised 19 false alarms. An open model that the school can run on its own computer was right 37 times, so the book never has to leave the house.
 - **The book stays private.** It is read on the school's own server. Only what broke, on whose side and on which day goes out.
 - **Nobody has to know whom to ask.** The agent picks the building that stands beside both pipes, and stops when the answer is clear.
 

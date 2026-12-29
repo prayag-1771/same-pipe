@@ -30,7 +30,7 @@ What the cases assume: 85 of 100 homes notice dirty water, and 10 of 100 call cl
 | Who gets warned? 100 invented towns per setting, random pipes, missing answers | A 250 m circle warns 56–58% of the homes with clean water, Same Pipe 8–14%. Homes with dirty water that are warned: 88–91% and 83–88% |
 | What does asking two neighbours' agents add? 400 towns | One pipe named with at least 75% certainty: 9% before, 32% after, right in 89% of those |
 | What do the "Water has come" presses add? 1,000 towns, times from memory 5 minutes off | The right place found: 78% before any press, 91% after a week |
-| Does a language model read a guard's book right? 40 invented books it had never seen, in Hindi, Marathi and English | Right: 39 of 40, one false alarm. A search for words: 21 of 40, 19 false alarms. [More](agents.md#reading-somebodys-book-and-getting-it-right) |
+| Does a language model read a guard's book right? 40 invented books it had never seen, in Hindi, Marathi and English | Right: 39 of 40, one false alarm. An open model that a school can run on its own computer: 37 of 40, two. A search for words: 21 of 40, 19 false alarms. [More](agents.md#reading-somebodys-book-and-getting-it-right) |
 | Is a chlorine strip read right? 4,000 drawn photos | Without chlorine: right 94%, asks for another photo 6%, wrong 0.3%. No real strips yet |
 
 `npm run sim`, `npm run sim:asking`, `npm run sim:presses`, `npm run books` and `npm run sim:strip` run them.
@@ -43,7 +43,7 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8100/ --loca
 node tests/cross_site.mjs
 ```
 
-`npm test` runs 181 small tests of the calculations, the servers and what surrounds the language model.
+`npm test` runs 182 small tests of the calculations, the servers and what surrounds the language model.
 
 One of them came from the public websites. The host runs several copies of each small server, and for up to two seconds after a press, one reading in four still showed the older state. So the water department sometimes looked too early. Now every file has a stamp, and nobody accepts an older one than they have seen. The test plays 30 mornings at random moments, with copies that are late.
 

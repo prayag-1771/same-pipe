@@ -1,8 +1,9 @@
 // Serves the front page and every built site on its own port, only to this computer. Each site also gets its own small
 // server for try-outs, and they talk to each other over these ports, as the public ones do.
 // Usage: node scripts/serve.mjs [--without lakeview]   (leaves one site down, to try that)
-// With a Google AI Studio key in GEMINI_KEY, or in a file that GEMINI_KEY_FILE names, the assistants answer without a
-// visitor's key. Without one, the recorded talk plays.
+// With a Google AI Studio key in GEMINI_KEY or a Groq key in GROQ_KEY, or in files that GEMINI_KEY_FILE and GROQ_KEY_FILE
+// name, the assistants answer without a visitor's key. Without one, the recorded talk plays. VISITOR_FROM=DE shows what
+// somebody in Europe gets.
 import { readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
@@ -29,9 +30,10 @@ function tryOuts(id) {
   return round && live[round.open]({ ...round.facts, store: live.memory(), later: (work) => work.catch(console.error) });
 }
 
-const key = process.env.GEMINI_KEY || (process.env.GEMINI_KEY_FILE ? (await readFile(process.env.GEMINI_KEY_FILE, "utf8")).trim() : "");
-/** The free model, on the front page's port. */
-const model = openModel({ key, origins: SITES.map((id) => new URL(localAddress(id)).origin), store: live.memory() });
+const keyIn = async (name) => process.env[name] || (process.env[`${name}_FILE`] ? (await readFile(process.env[`${name}_FILE`], "utf8")).trim() : "");
+const keys = { google: await keyIn("GEMINI_KEY"), groq: await keyIn("GROQ_KEY") };
+/** The free models, on the front page's port. */
+const model = openModel({ keys, country: () => process.env.VISITOR_FROM ?? "", origins: SITES.map((id) => new URL(localAddress(id)).origin), store: live.memory() });
 
 /** Hand a request of node's own server to one that speaks the web's Request and Response. */
 async function pass(handle, request, response, most = MOST_BYTES) {

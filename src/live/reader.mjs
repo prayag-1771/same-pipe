@@ -2,6 +2,8 @@
 // because people write as they like: in Hindi or English, about bells and milk vans, and a poster about drains is not a
 // broken drain. The model only names entries. The code beside it (core/notes.js) checks each one against the book, and
 // only what it was, on whose side and on which day leaves this server. The book itself never does.
+import { OPEN_MODEL } from "./model.mjs";
+
 const PATIENCE_MS = 20_000;
 const NOT_SAID = "not said";
 
@@ -67,7 +69,7 @@ export function entriesIn(answer, sides) {
 export function openReader({ model, origin, fetch = (...all) => globalThis.fetch(...all) }) {
   return async (notes, sides) => {
     const response = await fetch(`${model}/chat/completions`, {
-      method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify(questionOf(notes, sides)), signal: AbortSignal.timeout(PATIENCE_MS),
+      method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ ...questionOf(notes, sides), model: OPEN_MODEL }), signal: AbortSignal.timeout(PATIENCE_MS),
     }).catch(() => null);
     if (!response?.ok) {
       return null;

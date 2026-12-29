@@ -13,8 +13,8 @@ export function onVercel(open) {
   return { GET: handle, POST: handle };
 }
 
-/** The free model (model.mjs). GEMINI_KEY is in the project's settings, so it is in no file and in no web page. */
+/** The free models (model.mjs). Their keys are in the project's settings, so they are in no file and in no web page. */
 export function modelOnVercel(open) {
-  const handle = open({ store: kept("model"), key: process.env.GEMINI_KEY });
+  const handle = open({ store: kept("model"), keys: { google: process.env.GEMINI_KEY, groq: process.env.GROQ_KEY } });
   return { POST: handle, OPTIONS: handle };
 }

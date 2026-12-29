@@ -4,7 +4,7 @@
 // sentence and number, comes from desk.js.
 import { readAll, sitesAmong } from "../core/neighbours.js";
 import { ROUND_DAY, TRY_OUT, pageInRound } from "../core/round.js";
-import { Ledger, askInChat } from "./chat.js";
+import { Ledger, sendInChat } from "./chat.js";
 import { listenToStrip } from "./city/lit.js";
 import { openCity } from "./city/open.js";
 import { closingPlan, deskDay, deskFacts, openDesk, pipeBefore, pipeLine, placeCalled, testWords } from "./desk.js";
@@ -498,7 +498,7 @@ function listen() {
   document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", tabs[b.dataset.tab]));
   document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", tabs.today));
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => stage?.zoom(Number(b.dataset.zoom))));
-  document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
+  document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => sendInChat(chip.textContent)));
   document.querySelectorAll("[data-result]").forEach((b) => b.addEventListener("click", () => writeTest(now.job.pipe, b.dataset.result === "dirty")));
   document.querySelectorAll("[data-tap]").forEach((b) => b.addEventListener("click", () => writeTap(now.job.ask, b.dataset.tap)));
   $("building").addEventListener("change", (event) => event.target.value && openPlace(event.target.value));

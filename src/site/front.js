@@ -1,7 +1,7 @@
 // The front page: the big city in 3D, and the loop that finds a leaking pipe, closes it, brings clean water another
 // way and asks the homes again. A visitor plays a case, breaks a pipe, or lets one leak by chance. Every number comes
 // from the calculations in src/core; this file only asks for them and shows them.
-import { Ledger, askInChat } from "./chat.js";
+import { Ledger, sendInChat } from "./chat.js";
 import { caseFacts, tableFacts } from "./guide.js";
 import { nameOf as siteName, sites } from "./motipura.js";
 import { listenToStrip } from "./city/lit.js";
@@ -454,7 +454,7 @@ function listen() {
   document.querySelectorAll("[data-chance]").forEach((b) => b.addEventListener("click", chance));
   document.querySelectorAll("[data-resume]").forEach((b) => b.addEventListener("click", () => showFrame(now.at)));
   document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => stage?.zoom(Number(b.dataset.zoom))));
-  document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
+  document.querySelectorAll("[data-ask-chat]").forEach((chip) => chip.addEventListener("click", () => sendInChat(chip.textContent)));
   listenToStrip($("legend"), () => stage);
   leadIntoRound(document.querySelectorAll("a[data-live]"));
   press("view-whole", () => stage?.look("whole"));

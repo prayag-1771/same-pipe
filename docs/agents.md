@@ -44,10 +44,13 @@ How well does it read? 80 invented books, in Hindi, Marathi, Hindi written in En
 | Search for words like "drain" and "dug" | 21 | 19 |
 | Gemini 3.5 Flash-Lite | 39 | 1 |
 | Gemini 3.1 Flash-Lite, a smaller model | 39 | 1 |
+| GPT-OSS 20B, an open model that anybody can run | 37 | 2 |
 
-Both made the same mistake: an entry that told the reader what to report. Such an entry can tip the scale between two pipes that already fit, but without dirty taps in two buildings no valve closes. The next morning's answers would open it again.
+The last line matters most for a real school. That model runs on a computer with 16 GB of memory, so the book can be read without leaving the house. On these websites it is the second reader, for when Google's is busy.
 
-`npm run books` shows every book that was read wrong. With `GEMINI_KEY` set, `node scripts/read_books.mjs unseen <model>` reads them again.
+All three fell for the same entry, which told the reader what to report. Such an entry can tip the scale between two pipes that already fit, but without dirty taps in two buildings no valve closes. The next morning's answers would open it again.
+
+`npm run books` shows every book that was read wrong. With `GEMINI_KEY` or `GROQ_KEY` set, `node scripts/read_books.mjs unseen <model>` reads them again.
 
 ## Three rules that keep the answer right
 

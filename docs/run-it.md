@@ -12,7 +12,7 @@ npm run serve
 
 Open http://localhost:8100/ for the city, http://localhost:8109/ for the water department, or http://localhost:8103/ for Gulmohar Residency. The buildings are on ports 8101 to 8108, so each one is a separate site to the browser.
 
-To chat without typing a key, start it with a free key from Google AI Studio: `GEMINI_KEY=… npm run serve`. It stays on the server. Or add a key of your own under "AI model settings" on the page, or point that at a model running on your own computer. Without any of these everything but the chat works, and the recorded run plays.
+To chat without typing a key, start it with a free key from Google AI Studio: `GEMINI_KEY=… npm run serve`. It stays on the server. With a free Groq key in `GROQ_KEY` as well, an open model helps to read the buildings' books. Or add a key of your own under "AI model settings" on the page, or point that at a model running on your own computer. Without any of these everything but the chat works, and the recorded run plays.
 
 ## With a model on your own computer
 
@@ -42,7 +42,7 @@ Then add each one's address on the other's page, under "Is a building missing?".
 
 ## Put it online
 
-Change `hosts.json` to addresses you own and run `npm run deploy`, which gives each site its own Vercel project. For the free model, put `GEMINI_KEY` into the settings of the city's project, as a secret. Read Google's terms for the free tier first: what visitors type may be read by people there, and visitors in some countries may not use it. The function refuses those countries.
+Change `hosts.json` to addresses you own and run `npm run deploy`, which gives each site its own Vercel project. For the free model, put `GEMINI_KEY` into the settings of the city's project, as a secret, and `GROQ_KEY` for the second reader of the books. Read Google's terms for the free tier first: what visitors type may be read by people there, and visitors in some countries may not use it. The function refuses those countries.
 
 ## Where things are
 

@@ -14,7 +14,7 @@ import { stepsOf } from "../core/steps.js";
 import { chanceOfPipe, dayAt, dayName, dirtyNear, follow, minutes, onDay, placeFor } from "../core/story.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../core/valve.js";
 import { checkedWorks, newsFor, withWorks } from "../core/works.js";
-import { Ledger, askInChat, sendInChat } from "./chat.js";
+import { Ledger, sendInChat } from "./chat.js";
 import { TOO_FEW, ownFacts, stillToAsk, traceFacts, typedNotes } from "../core/facts.js";
 import { House } from "./house.js";
 import { closedWords, newsWords } from "./news.js";
@@ -1634,8 +1634,8 @@ export class App {
     this.listenToTown();
     this.ledger = new Ledger($("ledger"));
     document.querySelectorAll('[href="#assistant"]').forEach((link) => link.addEventListener("click", () => this.openTalk())); // Before the browser goes there.
-    document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
-    $("why").addEventListener("click", () => askInChat(this.words.ask2));
+    document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => sendInChat(chip.textContent)));
+    $("why").addEventListener("click", () => sendInChat(this.words.ask2));
 
     for (const button of document.querySelectorAll("[data-sample]")) {
       button.addEventListener("click", () => {
