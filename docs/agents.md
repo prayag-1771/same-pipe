@@ -92,6 +92,24 @@ Three agents on two websites found out which of the two pipes leaks, with Gemini
 
 **It also runs with no cloud at all.** On 25 December, in an earlier version of the story, Gemma 4 E2B, a 2 GB model, found the pipe on a laptop with a 4 GB graphics card, in 53 seconds and 11 model calls ([that record](run-2026-12-25.json)).
 
+## Other questions
+
+Asked with the same model on 29 December 2026. Before an assistant starts something, sends something or asks another website's assistant, the visitor says yes.
+
+| Where | Question | Seconds | What it did |
+|---|---|---|---|
+| City | "Break the pipe before Mogra Lane and tell me what happens." | 6 | Broke it. The right pipe was found and closed, and clean water came through a backup pipe |
+| City | "Ask the water department why it closed a pipe on day 3." | 15 | Asked its assistant: homes reported dirty water, and the school's assistant told of a broken drain. 94% sure |
+| Water department | "किन इमारतों को टैंकर चाहिए?" (Which buildings need a tanker?) | 7 | Named the three, in Hindi: 78 homes, 3,120 litres |
+| Water department | "We tested the closed pipe. It is dirty there. Where next?" | 6 | Noted the test and gave the next spot: 32 m after Saraswati School, 63 m of pipe left |
+| Water department | "We have 5 lakh rupees, and one metre costs 2500. Which new pipes first?" | 7 | Named two pipes, 145 m for ₹3,62,500, plus 11 valves. Then 66 of 88 pipes can be closed, up from 55 |
+| Water department, live | "Start the backup supply." | 4 | Asked for a yes, then started it for 118 homes |
+| Building | "Why did the department close a pipe near us, and where do we get drinking water?" | 5 | It leaks, 94% sure. Drinking water is at Palm Grove, 139 m away |
+| Building, live | "My tap water is yellow and smells. Is it only my home?" | 65 | Do not drink it, not even boiled. It asked three other websites, each after a yes: two more buildings are dirty, and one pipe stands at 67%. Too little to close a valve |
+| Building, live | "Has anybody answered yet, and what do we do now?" | 25 | Asked the school's assistant after a yes. That settled the pipe, and the valves closed |
+| Building, live | "Yes, send it to every home." | 12 | Showed the warning in a window, waited for the yes, then sent it to all 32 homes |
+| Building | "पानी आ गया" (The water has come) | 4 | Noted the time, in Hindi, and told when the next three buildings can expect it |
+
 ## How a building works it out without a pipe map
 
 ![Three plans of the same town: pipes that could exist, the two that explain the homes' answers, and the one left after asking two neighbours](method.jpg)
