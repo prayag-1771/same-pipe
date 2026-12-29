@@ -277,9 +277,16 @@ try {
     assert(/LAKEVIEW: .*another building asked how the water is\. The secretary here has not answered yet/s.test(before.chat), `Lakeview's agent did not answer from this morning: ${before.chat.slice(-1500)}`);
     console.log(`PASS: a building's agent asked another one about the same live morning. Order: ${before.asked.map((a) => a.who).join(" > ")}`);
 
-    // Both secretaries press. That leaves two pipes, so no valve moves until the agents have talked.
+    // Both secretaries press. That leaves two pipes, so no valve moves until the agents have talked. Somebody who has the
+    // page open sees both marked on the map, with the numbers of the panel beside it.
+    await send("Page.navigate", { url: site });
+    await until("the town stands", () => run(`return Boolean(document.querySelector(".plate-label.on"))`));
+    await wait(4000);
     await tell("others", {});
     await until("two pipes are possible", async () => (await file(DESK, "works.json")).days.at(-1).maybe?.length === 2);
+    const marks = await until("the map marks both pipes", () => run(`const found = ["leak", "maybe"].map((kind) => document.querySelector(\`.plate-label.\${kind}.on\`)?.textContent); return found.every(Boolean) && found;`));
+    assert.deepEqual(marks, ["Enters here, 55%", "or here, 43%"], "the map and the panel tell different numbers");
+    console.log("PASS: the open page marks the two pipes on its map as soon as the answers are there.");
     assert.equal((await file(DESK, "works.json")).days.at(-1).closed.length, 0, "a valve closed too early");
     const settled = await play("settle", site, "", "Let our assistant ask theirs");
     assert.equal(settled.card, "", "the visitor's press has allowed it already, so no card comes up");

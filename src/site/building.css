@@ -39,7 +39,7 @@ html:not(:lang(hi)) .nameplate.same span + span, html:lang(hi) .nameplate.same s
 [data-begin] .desk .tap { grid-area: 1 / 1; } [data-begin] .desk .first { grid-area: 2 / 1; }
 /* once somebody talks with the assistant, the chat stands beside the model of the town, where one sees what it does */
 [data-talk] .desk .assistant { grid-area: 1 / 1; display: flex; flex-direction: column; } [data-talk] .desk .first { grid-area: 2 / 1; } [data-talk] .desk .tap { grid-area: 4 / 1 / 6 / 2; align-self: start; }
-[data-talk] .assistant > * { order: 1; } [data-talk] .assistant > :is(h2, #agent-app) { order: 0; } [data-talk] .assistant > #agent-app { margin-top: 8px; } [data-talk] #agent-app.ns-composed-app [data-ns-slot="chat"] { height: clamp(430px, 100svh - 330px, 760px); }
+[data-talk] .assistant > * { order: 1; } [data-talk] .assistant > :is(h2, #agent-app) { order: 0; } [data-talk] .assistant > #agent-app { margin-top: 8px; } [data-talk] #agent-app.ns-composed-app [data-ns-slot="chat"] { height: clamp(430px, 100svh - 300px, 760px); } [data-talk] #agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; } [data-talk] #agent-app .ns-action-status { margin-top: 0; padding-block: 2px !important; }
 
 /* ---- the page ---- */
 .desk { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto auto auto auto 1fr; gap: 16px; max-width: 1560px; margin: 0 auto; padding: 16px var(--gutter) 48px; }

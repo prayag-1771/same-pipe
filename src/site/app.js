@@ -572,10 +572,10 @@ export class App {
    * One report is enough: from here on everything goes by itself. In a try-out and at a real building our server asks
    * all the other websites, and what they publish comes back step by step (core/steps.js). On the recorded days the page
    * only reads them again. It stops where a person has to decide: nothing is sent to the homes. `first` brings the list
-   * of steps into view.
+   * of steps into view, unless the visitor talks with our assistant: then the page stays at the chat.
    */
   async showAnswers(first) {
-    if (first) {
+    if (first && !document.documentElement.hasAttribute("data-talk")) {
       $("acted").scrollIntoView({ block: "start", behavior: this.calm ? "auto" : "smooth" });
     }
     this.showAsking();

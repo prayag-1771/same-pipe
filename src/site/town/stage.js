@@ -70,6 +70,8 @@ export class Stage extends Viewer {
         if (this.looking === "leak") {
           this.look("leak");
         }
+      } else if (this.water.front >= this.plan.far) {
+        this.showTrouble(); // The water has run in already, so an answer that points to a place marks it at once.
       }
     }
     this.showCircle(view.circle);
@@ -302,7 +304,6 @@ export class Stage extends Viewer {
     this.troubleShown = false;
     this.water.pit = 0;
     this.water.front = FAR_BEHIND;
-    this.water.open = Math.max(this.water.open, this.running ? this.plan.far + 5 : this.water.open);
     for (const h of this.houses.values()) {
       h.flash = -1;
     }
