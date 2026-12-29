@@ -43,7 +43,7 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8100/ --loca
 node tests/cross_site.mjs
 ```
 
-`npm test` runs 177 small tests of the calculations, the servers and what surrounds the language model.
+`npm test` runs 178 small tests of the calculations, the servers and what surrounds the language model.
 
 The last two need the sites running (`npm run serve`). The second is the challenge's own conformance check. The city, a building and the water department pass it, on this computer and on their public addresses. There a real model also accepts the page's request. Leave out `--local-site` to run it on a public address.
 
