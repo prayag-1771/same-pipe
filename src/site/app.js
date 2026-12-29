@@ -441,6 +441,7 @@ export class App {
   /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. `gate` says that it is the
    *  tap at the building's gate, before its own tank: that is what another building's question asks for. */
   async reportMyTap({ water, colour, smell, ill, words, gate }) {
+    await this.ready; // Somebody may press in the first moment, before the page has read its file.
     let answer = { water, colour: colour || null, smell: smell === true, ill: ill === true };
     if (!water && words) {
       answer = readAnswer(words);
@@ -1618,6 +1619,7 @@ export class App {
         this.reportMyTap({ clean: { water: "clean" }, smell: { water: "dirty", smell: true } }[sample] ?? { water: "dirty", colour: sample });
       });
     }
+    window.pressedEarly?.click(); // Before this script was there (index.html).
     $("tap-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const words = $("words").value.trim();

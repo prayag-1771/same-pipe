@@ -135,6 +135,15 @@ test("the reader takes only entry numbers from the model's answer, and gives up 
   assert.equal(await reader(async () => new Response("<html>"))(BOOK, SIDES), null);
 });
 
+test("news from elsewhere, plans, last year and lessons do not count, even when the model lists them", () => {
+  const entry = { entry: 2, ...THERE, drain_broke_or_overflowed: true, street_dug: false, beside: "Gulmohar Residency" };
+  const counts = (more) => entriesIn(JSON.stringify({ entries: [{ ...entry, ...more }] }), SIDES).length;
+  assert.equal(counts({}), 1);
+  for (const more of [{ where: "elsewhere" }, { where: "inside" }, { happened: "not so" }, { happened: "other time" }, { happened: "only words" }, { drain_broke_or_overflowed: false }, { where: undefined }, { happened: true }]) {
+    assert.equal(counts(more), 0, JSON.stringify(more));
+  }
+});
+
 test("only what broke, on whose side and on which day leaves the book, whatever the model says", async () => {
   const read = async () => entriesIn(JSON.stringify(right), SIDES);
   const answer = await tellingOf(BOOK, SIDES, { day: 3, read });

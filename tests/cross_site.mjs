@@ -264,7 +264,13 @@ try {
       }
       throw new Error(`Waited in vain: ${what}`);
     };
-    await tell("tap", { who: "a".repeat(32), water: "dirty", colour: "brown" });
+    await send("Page.navigate", { url: site });
+    const box = await until("the page's advice for a brown tap", () => run(`
+      const said = document.querySelector("#verdict-box")?.innerText.trim();
+      if (said && !window.pressed) { window.pressed = true; document.querySelector('.glass[data-sample="brown"]').click(); }
+      return /Do not drink/.test(said) && said;`));
+    assert(/1 home here says the water is dirty/.test(box) && /Boiling kills germs, but the dirt stays in/.test(box) && !/Drink only sealed/.test(box), `The page's advice is wrong: ${box}`);
+    console.log("PASS: somebody pressed Brown, and the page said at once not to drink from the tap, not even boiled.");
     await until("the secretary of Lakeview Towers was asked", async () => Object.values((await file(SITE, "town.json")).answers).find((s) => s.id === "lakeview")?.days.find((d) => d.day === 3).question);
     const before = await play("asked", site, "What does Lakeview Towers say about its water?");
     assert(!separate || before.card.includes("Lakeview Towers"), `No consent card for Lakeview: ${JSON.stringify(before).slice(0, 700)}`);
