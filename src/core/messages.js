@@ -3,12 +3,18 @@
 // motions, a doctor for blood, high fever, or a very weak child.
 
 const BOIL = {
-  en: "Drink only water that has boiled for a full minute, or sealed bottled water. Use it for brushing teeth, washing fruit and a baby's milk too.",
-  hi: "पीने का पानी एक मिनट तक खौलाकर ही पिएँ, या सीलबंद बोतल का पानी लें। ब्रश करने, फल धोने और बच्चे के दूध में भी वही पानी लें।",
+  en: "Drink only sealed bottled water, or clear water that has boiled for a full minute. Use it for brushing teeth, washing fruit and a baby's milk too.",
+  hi: "सिर्फ़ सीलबंद बोतल का पानी पिएँ, या साफ़ दिखने वाला पानी एक मिनट तक खौलाकर। ब्रश करने, फल धोने और बच्चे के दूध में भी वही पानी लें।",
 };
 export const DOCTOR = {
   en: "Loose motions: start ORS at once. Blood, high fever, or a child too weak to drink: go to a doctor today.",
   hi: "दस्त हो तो तुरंत ORS शुरू करें। खून आए, तेज़ बुखार हो या बच्चा पानी न पी पाए, तो आज ही डॉक्टर के पास जाएँ।",
+};
+
+/** For somebody whose own water looks or smells bad, whatever the other homes of the building say. */
+export const OWN_TAP = {
+  en: { sign: "Do not drink the water from your tap, not even boiled.", advice: "Boiling kills germs, but the dirt stays in. Drink bottled water, or water from a building whose homes say it is clean. Use it for brushing teeth and a baby's milk too." },
+  hi: { sign: "अपने नल का पानी न पिएँ, उबालकर भी नहीं।", advice: "उबालने से कीटाणु मरते हैं, पर गंदगी नहीं निकलती। बोतल का पानी पिएँ, या ऐसी इमारत से लें जहाँ घरों ने पानी साफ़ बताया है। ब्रश करने और बच्चे के दूध में भी वही पानी लें।" },
 };
 
 /** Where the homes get drinking water while the tap is dirty, from newsFor(), in both languages. */
@@ -30,7 +36,7 @@ export function homesMessage(level, why, language = "en", { news = [], nameOf } 
   }
   if (level === "careful") {
     return [hi ? "ध्यान दें: आज पानी उबालकर पिएँ।" : "Take care: boil your drinking water today.", why[language],
-      hi ? "पानी का रंग या गंध बदले तो यहाँ बताएँ।" : "If its colour or smell changes, tell this page."].join("\n");
+      hi ? "पानी में रंग या गंध हो, तो उसे उबालकर भी न पिएँ और यहाँ बताएँ।" : "If yours has a colour or smells, do not drink it even boiled, and tell this page."].join("\n");
   }
   if (level === "look") {
     return [hi ? "पीने से पहले नल का पानी देख लें।" : "Look at your tap water before you drink it.", why[language],

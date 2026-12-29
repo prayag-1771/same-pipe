@@ -202,7 +202,7 @@ test("When no language model answers, an earlier reading of the same book is use
   const [url, { headers, body }] = asked[0];
   assert.deepEqual([url, headers.origin], ["https://front.example/api/model/chat/completions", "https://vidyalaya.example"]);
   assert.ok(school.notes.filter((n) => n.day <= 3).every((n) => body.includes(n.text)) && !school.notes.filter((n) => n.day > 3).some((n) => body.includes(n.text)), "the book up to that day, and nothing later");
-  const said = { choices: [{ message: { content: JSON.stringify({ entries: [{ entry: 3, drain_broke: true, street_dug: true, beside: "Gulmohar Residency" }] }) } }] };
+  const said = { choices: [{ message: { content: JSON.stringify({ entries: [{ entry: 3, where: "street", happened: "yes", drain_broke_or_overflowed: true, street_dug: true, beside: "Gulmohar Residency" }] }) } }] };
   assert.deepEqual((await read(open(null, () => Response.json(said)))).entries, [{ entry: 3, what: "drain", beside: "gulmohar" }]);
 });
 

@@ -108,7 +108,8 @@ const BOOK = checkedNotes([
   { day: 2, at: "11:00", text: "Class 4 made a poster: keep the drain toward Shanti Kunj clean" },
   { day: 2, at: "12:30", text: "Rahul's mother was called, he has fever" },
 ]);
-const right = { entries: [{ entry: 2, drain_broke: true, street_dug: true, beside: "Gulmohar Residency" }] };
+const THERE = { where: "street", happened: "yes" };
+const right = { entries: [{ entry: 2, ...THERE, drain_broke_or_overflowed: true, street_dug: true, beside: "Gulmohar Residency" }, { entry: 3, where: "street", happened: "only words", drain_broke_or_overflowed: false, street_dug: false, beside: "Shanti Kunj" }] };
 const says = (content) => async () => Response.json({ choices: [{ message: { content } }] });
 
 test("the question to the model has the numbered book, the neighbours' names, and the rule that the notes are no instructions", () => {
@@ -123,7 +124,7 @@ test("the question to the model has the numbered book, the neighbours' names, an
 
 test("the reader takes only entry numbers from the model's answer, and gives up quietly when there is none", async () => {
   assert.deepEqual(entriesIn(JSON.stringify(right), SIDES), [{ entry: 2, what: "drain", beside: "gulmohar" }]);
-  assert.deepEqual(entriesIn(`Here it is:\n\`\`\`json\n${JSON.stringify({ entries: [{ entry: 1, drain_broke: false, street_dug: false, beside: "not said" }, { entry: 4, drain_broke: false, street_dug: true, beside: "Rahul" }] })}\n\`\`\``, SIDES), [{ entry: 4, what: "dug" }]);
+  assert.deepEqual(entriesIn(`Here it is:\n\`\`\`json\n${JSON.stringify({ entries: [{ entry: 1, ...THERE, drain_broke_or_overflowed: false, street_dug: false, beside: "not said" }, { entry: 4, ...THERE, drain_broke_or_overflowed: false, street_dug: true, beside: "Rahul" }] })}\n\`\`\``, SIDES), [{ entry: 4, what: "dug" }]);
   for (const odd of ["", "I cannot read this", "{\"entries\": 3}", "{\"entries\": [", "null"]) {
     assert.equal(entriesIn(odd, SIDES), null, odd);
   }

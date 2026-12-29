@@ -7,15 +7,18 @@ export const KINDS = ["drain", "dug", "other"];
 const MOST = 40;
 /** A pipe can have so many neighbours, and an answer names each side once at most. */
 const MOST_TOLD = 8;
-/** Where a drain was hit by diggers, the broken drain is what matters. That the road was open that day adds nothing. */
-const withoutItsPit = (list) => list.filter((t) => t.what !== "dug" || !list.some((d) => d.what === "drain" && d.day === t.day && (!t.beside || t.beside === d.beside)));
+/** Each thing once. Where a drain was hit by diggers, the broken drain is what matters: that the road was open that day
+ *  adds nothing. Nor does an entry without a side, where another one of that day names it. */
+const withoutRepeats = (list) => list.filter((t, i) => !list.some((d, j) => j !== i && d.day === t.day && (d.what === t.what || d.what === "drain") && (!t.beside || t.beside === d.beside)
+  && (d.what !== t.what || d.beside !== t.beside || j < i)));
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
-/** Words that an entry must have before it counts as one of the two. A model may misread, so its word alone is not enough. */
+/** Words that an entry must have before it counts as one of the two, in English, Hindi and Marathi and in Hindi written
+ *  with English letters. A model may misread, so its word alone is not enough. */
 const WORDS = {
-  drain: /drain|sewer|sewage|gutter|manhole|septic|naali|\bnali\b|नाल|सीवर|सीवेज|गटर|मैनहोल|चैंबर|सेप्टिक/i,
-  dug: /\bdug\b|\bdig|\btrench|excavat|\bpits?\b|\bjcb\b|khud|\bkhod|gaddh|खुद|खोद|गड्ढ|जेसीबी|खाई/i,
+  drain: /drain|sew[ae]r|sewage|siv[ae]r|gutt?[ea]r|gat+[ae]r|manhole|septic|\bna+l[ia]|nullah|नाल|सीवर|सिवर|सीवेज|गटर|गटार|मैनहोल|मॅनहोल|चैंबर|चेंबर|सेप्टिक|ड्रेन|सांडपाणी/i,
+  dug: /\bdug\b|\bdig|\btrench|excavat|\bpits?\b|\bholes?\b|\bcut(ting)? (open|up)|road.?cutting|\bjcb\b|khud|\bkhod|gad+h?a|khad+a|खुद|खोद|गड्ढ|गढ्ढ|खड्ड|उकर|जेसीबी|खाई/i,
 };
 
 /** The name under which a building's own code hands over what its assistant told. It travels beside the words (the kit's
@@ -34,11 +37,26 @@ export function checkedNotes(raw) {
 
 export const notesUpTo = (site, day) => (site.notes ?? []).filter((note) => note.day <= day);
 
-/** Whether a neighbour's name stands in an entry, in one of the two languages. Its first word is enough. */
-const namedIn = (text, { name, nameHi }) => [name, nameHi].filter(Boolean).some((n) => text.toLowerCase().includes(n.split(" ")[0].toLowerCase()));
+/** People spell a name as they like: "Ashirwaad", "शांती". Long and short vowels, doubled letters and dots do not count. */
+const plainly = (text) => text.normalize("NFD").toLowerCase().replace(/ी/g, "ि").replace(/ू/g, "ु").replace(/[ँं़]/g, "").replace(/(\p{L})\1+/gu, "$1");
+/** Whether two words are the same but for one letter at most. */
+function nearlySame(a, b) {
+  const at = [...a].findIndex((letter, i) => letter !== b[i]);
+  return at < 0 ? b.length - a.length < 2 : [[1, 1], [1, 0], [0, 1]].some(([i, j]) => a.slice(at + i) === b.slice(at + j));
+}
+/** Whether a neighbour's name stands in an entry, in one of the two languages. Its first word is enough. It may be written
+ *  in two words or have an ending, as in Marathi, and a longer one may have one wrong letter. */
+export function namedIn(text, { name, nameHi }) {
+  const words = plainly(text).split(/[^\p{L}\p{M}]+/u);
+  return [name, nameHi].filter(Boolean).some((n) => {
+    const first = plainly(n.split(" ")[0]);
+    const endings = /[ऀ-ॿ]/.test(first) ? [0, 1] : [];
+    return words.some((w, i) => w.startsWith(first) || (first.length > 5 && ((w + (words[i + 1] ?? "")).startsWith(first) || nearlySame(w, first) || endings.some((more) => nearlySame(w.slice(0, first.length + more), first)))));
+  });
+}
 
 /** What an entry is about: the kind somebody chose for it, or what its words say. */
-const aboutOf = ({ kind, text }) => (kind && kind !== "other" ? [kind] : ["drain", "dug"].filter((what) => WORDS[what].test(text)));
+export const aboutOf = ({ kind, text }) => (kind && kind !== "other" ? [kind] : ["drain", "dug"].filter((what) => WORDS[what].test(text)));
 
 /**
  * Check what a language model says it read in a building's own book. `notes` are the entries it was shown, in that order,
@@ -63,7 +81,7 @@ export function checkedTelling(notes, claimed, sides = []) {
       list.push({ what: kind, ...(side && { beside: side.id }), day: note.day });
     }
   }
-  return withoutItsPit(list).slice(0, MOST_TOLD);
+  return withoutRepeats(list).slice(0, MOST_TOLD);
 }
 
 /** Keep the parts of a published telling that make sense: {by, at, list}. An empty list says that nothing happened. */

@@ -9,7 +9,7 @@ const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/openai/chat/com
 /** Tried one after the other: each has its own free limit. */
 export const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
 /** Without this, this one thinks for so long that nothing is left for the answer. */
-const MORE = { "gemini-3-flash-preview": { reasoning_effort: "minimal" } };
+export const MORE = { "gemini-3-flash-preview": { reasoning_effort: "minimal" } };
 const NAMES = { "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite", "gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite", "gemini-3-flash-preview": "Gemini 3 Flash" };
 /** What one request may bring, and how many a visitor and everybody together may send. */
 const MOST = { bytes: 160_000, messages: 60, tokens: 1500, visitor: 120, day: 1400 };

@@ -2,7 +2,7 @@
 // follow the same rules. Works without the assistant and without an AI key.
 import { readAnswer } from "../core/answers.js";
 import { waterToday, withUsualTimes } from "../core/arrival.js";
-import { DOCTOR, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
+import { DOCTOR, OWN_TAP, departmentLetter, homesMessage, reasonFor } from "../core/messages.js";
 import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { neighbourFile } from "../core/building.js";
 import { recordOf } from "../core/ask.js";
@@ -61,6 +61,8 @@ const NOWHERE = { kind: "none", sure: 0, before: null, roads: [] };
 /** The building whose assistant was recorded asking another one (run.json). */
 const RECORDED = "gulmohar";
 /** What this browser remembers between visits. */
+/** How long the assistant waits for the other websites, and for the invented secretaries. */
+const OTHERS_MS = 12_000;
 const KEPT = { mine: {}, near: {}, strips: {}, street: {}, valve: {}, came: {}, joined: {} };
 /** The mark beside each thing the water department tells. */
 const NEWS_MARKS = { look: "tap", drink: "can", dry: "valve", wait: "valve", round: "pipe", repaired: "tools", wash: "drop", give: "can", through: "pipe", dig: "tools" };
@@ -264,10 +266,18 @@ export class App {
     }[state];
   }
 
+  /** Whether this visitor said today that their own water is dirty. Then it is not for drinking, whatever others say. */
+  get ownTapIsDirty() {
+    return this.mine[this.key]?.water === "dirty";
+  }
+
   /** The page's own advice on drinking, in both languages, for the assistant. */
   drinking(mine, why) {
     const said = (language) => homesMessage(mine.message, why, language, { nameOf: this.bothNames }).split("\n");
     const [en, hi] = ["en", "hi"].map((language) => (mine.message === "none" ? said(language)[0] : `${said(language)[0].replace(/^[^:]+: /, "")} ${said(language)[2]}`));
+    if (this.ownTapIsDirty) {
+      return { doNow: `${OWN_TAP.en.sign} ${OWN_TAP.en.advice}`, doNowHindi: `${OWN_TAP.hi.sign} ${OWN_TAP.hi.advice}`, ...(mine.message === "careful" && { forTheOtherHomes: en }) };
+    }
     return { doNow: en, doNowHindi: hi };
   }
 
@@ -464,10 +474,8 @@ export class App {
     return {
       ok: true, counted: answer, homesDirtyHere: facts[this.me.id].dirty, homesCleanHere: facts[this.me.id].clean, advice: mine.message, ...this.drinking(mine, why), reason: why.en, reasonHindi: why.hi,
       ...(answer.water === "dirty" && {
-        ...(this.today().steps.length > 0 && { whatHappenedByItself: this.stepWords() }),
-        contaminationEnters: this.entry(place), tankValve: this.valveNow(valve),
+        ...this.whatIsKnown(), tankValve: this.valveNow(valve),
         warning: LIVE ? "written on this page, ready to share with the WhatsApp button" : "written on this page for the homes, not sent: it waits for the visitor's yes",
-        neighboursWhoMayKnowWhy: this.toAsk().map(({ id }) => this.name(id, "en")),
       }),
     };
   }
@@ -1031,13 +1039,14 @@ export class App {
   renderSign(w) {
     const { mine, why, place } = this.today();
     const ownTank = place.kind === "tank" && place.before === this.me.id;
-    const kind = mine.case === "closed" && mine.message === "none" ? "closed" : mine.message;
+    const own = this.ownTapIsDirty;
+    const kind = own ? "strong" : mine.case === "closed" && mine.message === "none" ? "closed" : mine.message;
     $("verdict-box").dataset.level = kind;
     $("advice-mark").setAttribute("href", `#s-${{ strong: "strong", careful: "careful", look: "wait" }[kind] ?? "none"}`);
     $("verdict-day").textContent = `${this.dayName(this.day)}${this.day === TOWN.today ? `, ${w.today}` : ""}`;
     $("verdict").textContent = kind === "strong" && ownTank ? w.tank : w[kind];
     $("reason").textContent = why[this.language];
-    $("advice").textContent = mine.message === "none" ? "" : homesMessage(mine.message, why, this.language, { nameOf: this.bothNames }).split("\n")[2];
+    $("advice").textContent = own ? OWN_TAP[this.language].advice : mine.message === "none" ? "" : homesMessage(mine.message, why, this.language, { nameOf: this.bothNames }).split("\n")[2];
     const claim = this.published(this.me).repairClaim;
     const state = { open: w.caseOpen, reopened: w.caseReopened, asking: w.caseAsking, closed: w.caseClosed }[mine.case];
     $("case-line").textContent = [claim && w.claimed(claim), state].filter(Boolean).join(" ");
@@ -1165,6 +1174,48 @@ export class App {
   goTo(part, button) {
     $(part).scrollIntoView({ block: "center", behavior: this.calm ? "auto" : "smooth" });
     $(button).focus({ preventScroll: true });
+  }
+
+  /** Wait while something is still so, for the assistant. The page itself just shows it when it changes. */
+  async whileStill(so) {
+    for (const until = Date.now() + OTHERS_MS; so() && Date.now() < until;) {
+      await new Promise((done) => { setTimeout(done, 300); });
+    }
+  }
+
+  /** The visitor told the assistant how their tap is. After a bad one our website asks all the others by itself, so the
+   *  assistant hears what came out of that. */
+  async reportToAssistant(said) {
+    const answer = await this.reportMyTap(said);
+    if (!answer.ok || answer.counted.water !== "dirty") {
+      return answer;
+    }
+    await this.whileStill(() => COUNTED && this.today().steps.some((s) => s.kind === "people" && s.list.some((q) => !q.at && !q.says && !q.opens)));
+    return { ...answer, ...this.whatIsKnown() };
+  }
+
+  /** Whether somebody in another building was asked today and can still answer. In a try-out these are invented. */
+  get othersWait() {
+    return Boolean(ROUND) && this.today().steps.some((s) => s.kind === "people" && s.list.some((q) => q.at && !q.says && !q.opens));
+  }
+
+  /** The same press, for the assistant. */
+  async othersAnswer() {
+    await this.ready;
+    if (!this.othersWait) {
+      return { ok: false, reason: "Nobody in another building has been asked and still has to answer." };
+    }
+    await this.letThemAnswer();
+    await this.whileStill(() => this.othersWait); // They answer one after the other.
+    return { ok: true, ...this.whatIsKnown() };
+  }
+
+  /** What the other buildings brought to light so far, for the assistant. */
+  whatIsKnown() {
+    return {
+      ...(this.today().steps.length > 0 && { whatHappenedByItself: this.stepWords() }), contaminationEnters: this.entry(this.today().place),
+      ...(this.othersWait && { othersStillToAnswer: "yes" }), neighboursWhoMayKnowWhy: this.toAsk().map(({ id }) => this.name(id, "en")),
+    };
   }
 
   /** In a try-out the other buildings' secretaries are invented, and can answer by themselves. */
@@ -1570,10 +1621,21 @@ export class App {
     $("tap-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const words = $("words").value.trim();
-      const said = words ? await this.reportMyTap({ words }) : null;
+      const question = /[?？]/.test(words);
+      const said = words && !question ? await this.reportMyTap({ words }) : null;
       if (said?.ok) {
         event.target.reset();
         return;
+      }
+      // More than how the tap looks: our assistant reads it, counts the tap and answers.
+      if (words && this.canChat && (question || !said.problem)) {
+        this.notes.words = null;
+        this.changed();
+        document.querySelector("#assistant").scrollIntoView({ block: "start", behavior: this.calm ? "auto" : "smooth" });
+        if (await sendInChat(words)) {
+          event.target.reset();
+          return;
+        }
       }
       this.say("words", said ? said.problem ?? "unread" : "needOne");
       $("words").focus();

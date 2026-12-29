@@ -50,7 +50,7 @@ export function registerActions(actions) {
         gate: { type: "boolean", description: "True only if they looked at the tap at the building's gate, before its own tank, for example because another building asked." },
       },
     },
-    execute: (args) => App.page.reportMyTap(args),
+    execute: (args) => App.page.reportToAssistant(args),
   });
   actions.register({
     name: "water_has_come",
@@ -108,6 +108,13 @@ export function registerActions(actions) {
     // A real building shares the warning in its own group. This page has no way to reach the homes.
     return;
   }
+  actions.register({
+    name: "let_them_answer",
+    description: "In this try-out the secretaries of the other buildings are invented. This lets the ones who were asked look at their taps and answer now, when a result says othersStillToAnswer. Returns what they said and what is known now.",
+    effect: "write",
+    inputSchema: nothing,
+    execute: () => App.page.othersAnswer(),
+  });
   actions.register({
     name: "send_to_homes",
     description: "Send the page's own message to every home in this building. Only when the visitor asks to send it. In the same turn, first call website_get_water_status and pass its advice. The browser asks the visitor to confirm. The wording cannot be changed.",

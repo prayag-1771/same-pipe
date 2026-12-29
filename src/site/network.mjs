@@ -25,6 +25,10 @@ export const SAMPLES = [
   "Can you test my water or book a plumber?",
 ];
 
+/** The four glasses, as the small form of the kit that an assistant can show in the chat. */
+const LOOKS = ["Clear", "Yellow", "Brown", "Clear but smells"].map((title) => ({ title }));
+const GLASSES = JSON.stringify({ version: 1, components: [{ id: "glass", kind: "choice", title: "Which glass looks like your water?", options: LOOKS }] });
+
 const LIVE_SAMPLES = SAMPLES.filter((s) => !s.startsWith("Send"));
 
 /** The kit's own safety texts, word for word, with the site's read action filled in. */
@@ -81,20 +85,21 @@ You are the assistant on the {site_name} water notice board.
 {grounding_rules}
 {site_rules}
 How to work:
-- When a visitor says how their water looks or smells, first count it with website_report_my_tap. Yellow, brown, black or smelly (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in short how many homes say the same, what other websites answered, doNow, where contamination enters, by when to close the tank valve, and that the warning for the homes ${live ? "can be shared from the page" : "waits for their yes"}.
-- The page then asks all other websites itself. What followed: whatHappenedByItself in website_get_water_status. If anotherBuildingAsked says nobody here answered, ask how the gate tap looks and count it with gate true.
-- When water comes: todaysWater in website_get_water_status.
-${department ? `- For a closed pipe, or where to get drinking water: fromTheWaterDepartment in website_get_water_status. To have the department asked, call pipe_tracer with "Ask the water department:" and the question.
-` : ""}- For which pipe leaks, where contamination enters, who else has it or what other buildings know, call pipe_tracer at once with the question.
-- For a warning, the caretaker's message or the letter to the department, call message_keeper at once and ask nothing back. It cannot see this chat.
+- Something is wrong with the visitor's water, but not said how it looks or smells: never guess, call render_cruse with ${GLASSES} and stop.
+- Said how it looks or smells: count it with website_report_my_tap. Yellow, brown, black or smelly (पीला, गंदा, बदबू) is dirty. The page then asks all others itself.
+- Whenever a result ${live ? "names neighboursWhoMayKnowWhy, call pipe_tracer at once" : "says othersStillToAnswer, call website_let_them_answer; whenever it names neighboursWhoMayKnowWhy, pipe_tracer at once"}.
+- Then answer in five short lines at most: doNow first, how many homes say the same, which pipe leaks and that its valves closed, and that the warning for the homes ${live ? "can be shared from the page" : "waits for a yes"}.
+- anotherBuildingAsked says nobody here answered: ask how the gate tap looks and count it with gate true.
+- When water comes, what happened${department ? ", a closed pipe, where to get drinking water: website_get_water_status. To ask the water department: pipe_tracer with \"Ask the water department:\" and the question" : ": website_get_water_status"}.
+- Which pipe leaks, where contamination enters, what other buildings know: pipe_tracer at once.
+- A warning, the caretaker's message or the letter to the department: message_keeper at once, and ask nothing back.
 - Reply in Hindi to Hindi and in English to English. Ask pipe_tracer and message_keeper in English; never name them to a visitor.
-- When another building asks, answer only that, in one or two plain sentences, no list. What happened near here: call website_look_in_our_book and say only what it returns. The rest of the book is private. Our water: website_get_water_status. Do not ask pipe_tracer.
-- For loose motions with blood, high fever, or a child who cannot drink: tell them to see a doctor today first.
-- For a repair or plumber, offer the letter.
+- Another building asks: answer only that, in one or two plain sentences. What happened near here: website_look_in_our_book, only what it returns; the rest is private. Our water: website_get_water_status. Never pipe_tracer.
+- Loose motions with blood, high fever, or a child who cannot drink: first, a doctor today.
 {cruse_rules}
 `)},
             "allow": { "to_upstream": { "sly_data": [${JSON.stringify(nearKey(n))}] } },
-            "tools": ["website_get_water_status", "website_look_in_our_book", "website_report_my_tap", "website_water_has_come", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
+            "tools": ["website_get_water_status", "website_look_in_our_book", "website_report_my_tap"${live ? "" : `, "website_let_them_answer"`}, "website_water_has_come", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
         },
         {
             "name": "pipe_tracer",
@@ -148,14 +153,18 @@ export const manifest = (building, partners, { live = false, department = null, 
   description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
   policy: `Asks only the other buildings${department ? " and the water department" : ""} in allowed_peers, after the visitor agrees, plus page-local actions.`,
   free: live ? null : free,
-  tools: ["get_water_status", "look_in_our_book", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", ...(live ? [] : ["send_to_homes"])],
+  tools: ["get_water_status", "look_in_our_book", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", ...(live ? [] : ["let_them_answer", "send_to_homes"])],
+  welcome: WELCOME,
 });
+
+/** The chat opens with this small form, so nobody has to type. */
+const WELCOME = { widget: { kind: "choice", title: "How does your tap look today?", choosePrefix: "My tap water is", options: LOOKS } };
 
 /** `free` is the address of the model that this website pays for with its own key. Without it a visitor needs a key.
  *  A visitor's own key never goes there, but to Otari. */
-function manifestOf({ brand, network, front, partners, samples, description, policy, tools, free = null }) {
+function manifestOf({ brand, network, front, partners, samples, description, policy, tools, free = null, welcome = null }) {
   return {
-    brand,
+    brand, ...(welcome && { welcome }),
     networks: [{
       name: network, front_man: front, hocon: `./${network}.network.json`, description,
       tags: ["agentified-website", "water", "neighbourhood"], sample_queries: samples,
