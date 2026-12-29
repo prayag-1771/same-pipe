@@ -145,6 +145,11 @@ export function takeQuestion(state, { by, at }, date) {
   return true;
 }
 
+/** What this building's assistant told another building's about the street. A later telling replaces an earlier one. */
+export function keepTold(state, { by, at, list }, date) {
+  dayOf(state, date).told = { by, at, list };
+}
+
 /** What one day's answers come to: counts and times, never who answered. */
 export function factsOf(day) {
   const taps = Object.values(day?.taps ?? {});
@@ -160,7 +165,7 @@ export function factsOf(day) {
     ill: ill >= 3 ? "3 or more" : ill ? "some" : "none",
     ...(dirty.length && { colours: [...new Set(dirty.map((t) => t.colour).filter(Boolean))], smell: dirty.some((t) => t.smell) }),
     ...(day?.came && { came: day.came.at }), ...(day?.strip && { chlorine: day.strip.level }), ...(pipeTap && { pipeTap }),
-    ...(reported && { reported }), ...(day?.question && { question: day.question }), ...(gate && { looked: gate.at }),
+    ...(reported && { reported }), ...(day?.question && { question: day.question }), ...(gate && { looked: gate.at }), ...(day?.told && { told: day.told }),
   };
 }
 

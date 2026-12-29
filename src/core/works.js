@@ -8,6 +8,7 @@
 import { clockOf } from "./arrival.js";
 import { ready, supply } from "./backup.js";
 import { webAddress } from "./neighbours.js";
+import { nearBy } from "./notes.js";
 import { METRES_PER_MINUTE } from "./pipe.js";
 import { loop } from "./rescue.js";
 import { halve, shareWater } from "./share.js";
@@ -47,7 +48,8 @@ function told(net, sites, log, lastDay, looks) {
         said[id] = { dirty: 0, clean: 0, ...said[id], tap };
       }
       const dirty = Object.keys(said).filter((id) => said[id].dirty > said[id].clean);
-      return { said, dry, truth: { dirty: new Set(dirty), tank: new Set(), dry: new Set(dry) } };
+      const near = new Map(sites.map((s) => [s.id, nearBy(s, day)]).filter(([id, list]) => net.at.has(id) && list));
+      return { said, dry, near, truth: { dirty: new Set(dirty), tank: new Set(), dry: new Set(dry) } };
     },
     tap(id) { // Whoever looks today, the answer comes with the building's next file.
       looks.set(today, [...(looks.get(today) ?? []), id]);
@@ -94,6 +96,9 @@ export function waysIn(net, state) {
   };
 }
 
+/** The same buildings as if no assistant had told anything about its street: what the taps alone say. */
+const tapsAlone = (sites) => sites.map((s) => ({ ...s, days: s.days.map(({ told: _, ...d }) => d) }));
+
 /** Everyone who got water through a pipe when it was closed. */
 const behind = (steps, pipe) => steps.filter((s) => s.kind === "close" && s.pipe === pipe).flatMap((s) => [...s.piece.places, ...s.groups.flatMap((g) => g.places)]);
 
@@ -103,6 +108,8 @@ const behind = (steps, pipe) => steps.filter((s) => s.kind === "close" && s.pipe
  *   day, turned: "HH:MM" when valves turned that day, approved: "HH:MM" when somebody at the department started the
  *   backup supply that day. The day's answers are then about the water before,
  *   starts: homes       how many homes get water as soon as somebody starts it,
+ *   maybe: [{from, to, metres, sure, now?}]  the pipes among which the taps alone could not decide, so no valve moved.
+ *                       `now` is how likely each is with what the buildings' assistants then told about their streets,
  *   closed: [{from, to, metres, sure, since}], repaired: [{from, to, metres, tests, dug}],
  *   buildings: {id: {
  *     water: {by, into, later}         the way that day's water comes, when it is not the usual one. On the day it is
@@ -120,6 +127,8 @@ const behind = (steps, pipe) => steps.filter((s) => s.kind === "close" && s.pipe
  */
 export function publicDays(net, sites, { steps, desk, looks }, log = {}) {
   const mine = sites.filter((s) => net.at.has(s.id));
+  const toldOn = (day) => mine.some((s) => s.days.find((d) => d.day === day)?.told);
+  const alone = desk.some((d) => toldOn(d.day)) ? worksUpTo(net, tapsAlone(sites), desk.at(-1).day, log).desk : desk;
   const foundOn = (pipe) => steps.find((s) => s.kind === "found" && s.pipe === pipe);
   const piece = (id) => ({ from: net.all.get(id).a, to: net.all.get(id).b, metres: net.all.get(id).metres });
   return desk.map((d) => {
@@ -160,8 +169,12 @@ export function publicDays(net, sites, { steps, desk, looks }, log = {}) {
       };
     };
     const starts = mine.filter((s) => waits(s.id)).reduce((n, s) => n + net.at.get(s.id).homes, 0);
+    const heard = toldOn(d.day);
+    const { between } = heard ? alone.find((a) => a.day === d.day) : d;
+    const chances = new Map(today.find((s) => s.kind === "found")?.view ?? d.view);
     return {
       day: d.day, ...(turned && { turned }), ...(approved && { approved }), ...(starts && { starts }),
+      ...(between.length > 1 && { maybe: between.map(([pipe, sure]) => ({ ...piece(pipe), sure, ...(heard && { now: chances.get(pipe) ?? 0 }) })) }),
       closed: shut.map((pipe) => ({ ...piece(pipe), sure: foundOn(pipe).sure, since: foundOn(pipe).day })),
       repaired: (today.find((s) => s.kind === "repair")?.jobs ?? []).map((j) => ({ ...piece(j.pipe), tests: j.tests.length, dug: Math.round(j.to - j.from) })),
       buildings: Object.fromEntries(mine.map((s) => [s.id, entry(s.id)]).filter(([, e]) => Object.keys(e).length)),
@@ -182,6 +195,7 @@ const clock = (value) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? "") ? value 
 const some = (value) => (Array.isArray(value) ? value.slice(0, 24) : []);
 const pairsIn = (value) => some(value).map((g) => ({ id: name(g?.id), homes: whole(g?.homes, 5000), metres: whole(g?.metres, 9999) })).filter((g) => g.id && g.homes);
 const pieceIn = (p) => ({ from: name(p?.from), to: name(p?.to), metres: whole(p?.metres, 9999) });
+const chanceIn = (value) => Math.max(0, Math.min(1, Number(value) || 0));
 
 /** Keep the parts of the department's file that make sense. Another site wrote it, so nothing in it is taken as it is. */
 export function checkedWorks(raw, address) {
@@ -203,7 +217,8 @@ export function checkedWorks(raw, address) {
     backup: some(raw.backup).map(pieceIn).filter((p) => p.from && p.to),
     days: some(raw.days).map((d) => ({
       day: whole(d?.day, 31), turned: clock(d?.turned), approved: clock(d?.approved), starts: whole(d?.starts, 99999),
-      closed: some(d?.closed).map((p) => ({ ...pieceIn(p), sure: Math.max(0, Math.min(1, Number(p?.sure) || 0)), since: whole(p?.since, 31) })).filter((p) => p.from && p.to),
+      maybe: some(d?.maybe).map((p) => ({ ...pieceIn(p), sure: chanceIn(p?.sure), ...(p?.now !== undefined && { now: chanceIn(p.now) }) })).filter((p) => p.from && p.to),
+      closed: some(d?.closed).map((p) => ({ ...pieceIn(p), sure: chanceIn(p?.sure), since: whole(p?.since, 31) })).filter((p) => p.from && p.to),
       repaired: some(d?.repaired).map((p) => ({ ...pieceIn(p), tests: whole(p?.tests, 20), dug: whole(p?.dug, 9999) })).filter((p) => p.from && p.to),
       buildings: Object.fromEntries(Object.entries(d?.buildings && typeof d.buildings === "object" ? d.buildings : {}).slice(0, 60).filter(([id]) => name(id)).map(([id, b]) => [id, building(b)])),
     })),

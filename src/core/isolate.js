@@ -5,7 +5,7 @@
 import { SAME_WATER } from "./ask.js";
 import { pieceOf, supply } from "./backup.js";
 import { risk } from "./causes.js";
-import { MOST_HOMES_COUNTED, NO_CHLORINE_IF_CLEAN, NO_CHLORINE_IF_DIRTY, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY } from "./pipe.js";
+import { MOST_HOMES_COUNTED, NO_CHLORINE_IF_CLEAN, NO_CHLORINE_IF_DIRTY, SAYS_DIRTY_IF_CLEAN, SAYS_DIRTY_IF_DIRTY, besideLog, besideLogs } from "./pipe.js";
 
 /** Chance that dirty water leaves a building's own tank dirty. It then stays so until somebody washes it. */
 export const STAYS = 0.15;
@@ -96,7 +96,8 @@ function fit(days, mask) {
 /**
  * Which pipes leak. `rounds` are mornings: {state, said: {place: {dirty, clean, tap?, chlorine?}}, washed?},
  * where `state` is how the valves stood and `washed` lists the places whose own tank was washed after that
- * morning. `found` are pipes already known to leak. `now` is {rain, hours}.
+ * morning. `found` are pipes already known to leak. `now` is {rain, hours}. `near` is what the buildings' assistants
+ * told about their streets: Map(place -> [{what, beside?}]), as besideLogs() in pipe.js takes it.
  * Returns {
  *   pipes: Map(pipe -> 0..1) for every pipe that was in use, besides the found ones,
  *   none: 0..1 that nothing else leaks,
@@ -104,7 +105,7 @@ function fit(days, mask) {
  *   tank:  Map(place -> 0..1) that the place's own tank is dirty,
  * }
  */
-export function suspects(net, rounds, { found = [], now = {} } = {}) {
+export function suspects(net, rounds, { found = [], now = {}, near = new Map() } = {}) {
   const n = net.places.length;
   const seen = rounds.map(({ state }) => reaches(net, state));
   const days = net.places.map((p) => rounds.map(({ said, washed }, r) => ({ ...weigh(said[p.id]), dry: seen[r].dry.includes(p.id), washed: washed?.includes(p.id) })));
@@ -126,7 +127,12 @@ export function suspects(net, rounds, { found = [], now = {} } = {}) {
   const candidates = [...new Set(seen.flatMap((r) => [...r.lists.keys()]))].filter((id) => !found.includes(id));
   const behind = candidates.map((id) => [...masks([id])].map(([i, mask]) => [i, mask | base[i]]));
   // What each pipe explains better than no further leak, added up over the places behind it.
-  const gain = behind.map((list) => list.reduce((sum, [i, mask]) => sum + fits(i, mask).log - fits(i, base[i]).log, 0));
+  const told = new Map([...near].map(([id, list]) => [id, besideLogs(list)]));
+  const beside = (id, other) => (told.has(id) ? besideLog(told.get(id), other) : 0);
+  const gain = behind.map((list, k) => {
+    const { a, b } = net.all.get(candidates[k]);
+    return list.reduce((sum, [i, mask]) => sum + fits(i, mask).log - fits(i, base[i]).log, beside(a, b) + beside(b, a));
+  });
   // What is known about the pipes counts, but only by its square root: records are never complete.
   const weight = candidates.map((id) => Math.sqrt(risk(net.all.get(id), now)));
   const all = weight.reduce((a, b) => a + b, 0) || 1;

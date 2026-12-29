@@ -1,4 +1,5 @@
-// The words for one website asking all the others: what happened by itself, the question to a secretary, the phone.
+// The words for one website asking all the others: what happened by itself, what the assistants say to each other, the
+// question to a secretary, the phone.
 // Loaded over words.js. ROUND_WORDS are only for a try-out of the invented town (core/round.js).
 const and = (n, one, many) => (n === 1 ? one : many);
 
@@ -10,6 +11,8 @@ export const ASK_WORDS = {
       asked: ({ n }) => and(n, "Asked the other building's website", `Asked ${n === 2 ? "both" : `all ${n}`} other websites at once`),
       records: ({ n, clear, names }) => `${n} had an answer from the last two days: ${names ? `${clear} clear, dirty at ${names}` : "all clear"}`,
       people: ({ n, all }) => (all ? and(n, "It had no fresh answer, so its secretary was asked", "None had a fresh answer, so their secretaries were asked") : and(n, "1 had none, so its secretary was asked", `${n} had none, so their secretaries were asked`)),
+      between: ({ n }) => `${n === 2 ? "Two" : n} pipes are still possible, so no valve closes yet`,
+      agents: ({ names, many, now }) => `The assistant${many ? "s" : ""} of ${names} told what stands in ${many ? "their books" : "its book"}. That makes it ${now}% sure`,
       found: ({ from, to, sure }) => (from ? `Found: the pipe from ${from} to ${to} leaks, ${sure}% sure` : `Found: it enters just before ${to}, ${sure}% sure`),
       letter: () => "The letter that asks the water department to close it is written. A person sends it",
       closed: () => "Its valves closed by themselves",
@@ -23,7 +26,12 @@ export const ASK_WORDS = {
       alone: () => "No other building has a website yet, so nobody can tell the street pipe from our own tank",
       ready: ({ homes }) => `The warning for our ${homes} homes is written. A person sends it`,
     },
-    personWaits: (name) => `${name}: no answer yet`, personSaid: (name, says) => `${name}: ${{ clean: "clear", dirty: "dirty" }[says]}`,
+    personWaits: (name) => `${name}: no answer yet`, personSaid: (name, says) => `${name}: ${{ clean: "clear", dirty: "dirty" }[says]}`, personClosed: (name, opens) => `${name}: closed until ${opens}, nobody can look`,
+    betweenRule: (sure) => `A valve closes by itself only from ${sure}% on.`, betweenWho: (name, both, opens) => `${name} stands beside ${both ? "both" : "one of them"}. ${opens ? `Nobody is there before ${opens}, but its website's assistant can look in the guard's book.` : "Its website's assistant can look in its book."}`,
+    betweenOwn: "We stand beside them ourselves. Our guard's book may tell what happened.", betweenAsk: "Let our assistant ask theirs", betweenLook: "Let our assistant look in it", betweenAgain: "Try again", betweenFine: (names) => (names ? `This lets it contact ${names}, and nobody else.` : ""),
+    askAgents: "Two pipes are possible. Find out which one it is.", talkOf: (name) => `${name}'s assistant`, talkLooks: (name, ours) => (ours ? "Our own server reads the guard's book" : `${name}'s own server reads the guard's book`), talkStarts: "Our assistant decides whom to ask…", talkWorks: "One moment…",
+    talkLive: (model) => `This happened live, with ${model}.`, talkRecorded: (date, model) => `This talk was recorded on ${date} with ${model}.`, talkFailed: "The assistants could not talk just now.", leaves: (many) => `Only this left the building${many ? "s' own servers" : "'s own server"}`,
+    told: (what, beside, day) => `${{ drain: "a drain broke", dug: "the road was dug up" }[what]}${beside ? ` on ${beside}'s side` : ""}, day ${day}`, toldNothing: "no broken drain and no digging", toldLine: (text) => `Its assistant told: ${text}`, dates: "en-IN",
     stepOpen: "Open its website", stepDesk: "Open the water department", stepLetThem: "Let them answer now", stepNext: "Tomorrow the homes are asked again.", stepNextLink: "See the next morning",
 
     askUs: (name) => `${name} asks: how is your water?`, askUsText: "Somebody there has bad water. Look at the tap at your gate and press the glass that looks like it.", askLater: "Not now",
@@ -51,6 +59,8 @@ export const ASK_WORDS = {
       asked: ({ n }) => and(n, "दूसरी इमारत की वेबसाइट से पूछा", `बाकी ${n === 2 ? "दोनों" : `सभी ${n}`} वेबसाइटों से एक साथ पूछा`),
       records: ({ n, clear, names }) => `${n} के पास पिछले दो दिनों का जवाब था: ${names ? `${clear} में साफ़, ${names} में गंदा` : "सब में साफ़"}`,
       people: ({ n, all }) => (all ? and(n, "उसके पास ताज़ा जवाब नहीं था, इसलिए उसके सचिव से पूछा", "किसी के पास ताज़ा जवाब नहीं था, इसलिए उनके सचिवों से पूछा") : and(n, "1 के पास जवाब नहीं था, इसलिए उसके सचिव से पूछा", `${n} के पास जवाब नहीं था, इसलिए उनके सचिवों से पूछा`)),
+      between: ({ n }) => `अभी ${n === 2 ? "दो" : n} पाइपें हो सकती हैं, इसलिए कोई वाल्व बंद नहीं होता`,
+      agents: ({ names, many, now }) => `${names} के ${many ? "सहायकों" : "सहायक"} ने बताया कि उनके रजिस्टर में क्या लिखा है। अब ${now}% पक्का`,
       found: ({ from, to, sure }) => (from ? `मिल गई: ${from} से ${to} तक की पाइप टूटी है, ${sure}% पक्का` : `पता चला: गंदगी ${to} से ठीक पहले मिल रही है, ${sure}% पक्का`),
       letter: () => "जल विभाग के नाम चिट्ठी लिख दी है कि वह इसे बंद करे। भेजना किसी इंसान का काम है",
       closed: () => "उसके वाल्व अपने आप बंद हो गए",
@@ -64,7 +74,12 @@ export const ASK_WORDS = {
       alone: () => "किसी और इमारत की वेबसाइट अभी नहीं है, इसलिए सड़क की पाइप और हमारी टंकी में फ़र्क पता नहीं चलता",
       ready: ({ homes }) => `हमारे ${homes} घरों के लिए चेतावनी लिख दी है। भेजना किसी इंसान का काम है`,
     },
-    personWaits: (name) => `${name}: अभी जवाब नहीं आया`, personSaid: (name, says) => `${name}: ${{ clean: "साफ़", dirty: "गंदा" }[says]}`,
+    personWaits: (name) => `${name}: अभी जवाब नहीं आया`, personSaid: (name, says) => `${name}: ${{ clean: "साफ़", dirty: "गंदा" }[says]}`, personClosed: (name, opens) => `${name}: ${opens} बजे तक बंद, अभी कोई देख नहीं सकता`,
+    betweenRule: (sure) => `वाल्व अपने आप तभी बंद होता है जब ${sure}% पक्का हो।`, betweenWho: (name, both, opens) => `${name} ${both ? "दोनों पाइपों के" : "इनमें से एक पाइप के"} पास है। ${opens ? `${opens} बजे से पहले वहाँ कोई नहीं होता, पर उसकी वेबसाइट का सहायक गार्ड का रजिस्टर देख सकता है।` : "उसकी वेबसाइट का सहायक अपना रजिस्टर देख सकता है।"}`,
+    betweenOwn: "हम ख़ुद इन पाइपों के पास हैं। हमारे गार्ड के रजिस्टर में लिखा हो सकता है कि क्या हुआ।", betweenAsk: "हमारे सहायक को उनके सहायक से पूछने दें", betweenLook: "हमारे सहायक को रजिस्टर देखने दें", betweenAgain: "फिर से कोशिश करें", betweenFine: (names) => (names ? `इससे वह सिर्फ़ ${names} से बात कर सकता है, और किसी से नहीं।` : ""),
+    askAgents: "दो पाइपें हो सकती हैं। पता कीजिए कि कौन सी टूटी है।", talkOf: (name) => `${name} का सहायक`, talkLooks: (name, ours) => (ours ? "हमारा अपना सर्वर गार्ड का रजिस्टर पढ़ रहा है" : `${name} का अपना सर्वर गार्ड का रजिस्टर पढ़ रहा है`), talkStarts: "हमारा सहायक तय कर रहा है कि किससे पूछे…", talkWorks: "एक पल…",
+    talkLive: (model) => `यह बातचीत अभी लाइव हुई, ${model} के साथ।`, talkRecorded: (date, model) => `यह बातचीत ${date} को ${model} के साथ रिकॉर्ड हुई थी।`, talkFailed: "सहायक अभी बात नहीं कर पाए।", leaves: "इमारत के अपने सर्वर से सिर्फ़ यह बाहर गया",
+    told: (what, beside, day) => `${beside ? `${beside} की तरफ़ ` : ""}${{ drain: "नाली टूटी", dug: "सड़क खुदी" }[what]}, दिन ${day}`, toldNothing: "न नाली टूटी, न सड़क खुदी", toldLine: (text) => `उसके सहायक ने बताया: ${text}`, dates: "hi-IN",
     stepOpen: "इसकी वेबसाइट खोलें", stepDesk: "जल विभाग की वेबसाइट खोलें", stepLetThem: "उनसे अभी जवाब दिलवाएँ", stepNext: "कल सुबह घरों से फिर पूछा जाएगा।", stepNextLink: "अगली सुबह देखें",
 
     askUs: (name) => `${name} पूछता है: आपका पानी कैसा है?`, askUsText: "वहाँ किसी के नल में गंदा पानी है। अपने गेट वाला नल देखें और जो गिलास वैसा दिखे, उसे दबाएँ।", askLater: "अभी नहीं",
@@ -93,11 +108,12 @@ export const ROUND_WORDS = {
     liveStart: "Somebody has bad water? Press “Brown” below. This website then asks all the others by itself.",
     liveOther: (name, at) => `${name} reported bad water at ${at}.`, liveKnown: (name) => `Our homes had answered already, so ${name}'s website had its answer at once.`, liveBack: "Back to now", liveOlder: (day) => `This is ${day}, as it was.`,
     liveAsked: "Our website is asking all the others. The list below fills by itself.", liveWaits: "Some websites had no answer and asked their secretaries. Open one and press a glass, or let them answer.",
+    liveBetween: "Two pipes fit all the answers. One press lets our assistant ask the building that may know more.", liveTalk: "The assistants of the two websites are talking. Their words appear in the list below.",
     liveOver: "The pipe is found and closed. Now one click at the water department starts the backup supply.", liveDone: "Done: the leaking pipe is closed, and nobody had to search for it.",
     liveGate: "All the others have clear water. One look at the tap at our gate decides it.", liveTank: "Found: the dirt is in a building's own tank, so no valve in the street moves.", liveFew: "All have answered. More homes have to say how their water is.",
     joinWhy: (homes, t) => `It has ${homes} ${homes === 1 ? "home" : "homes"}, and its water comes at ${t}. It is added in your browser only.`,
     tapFine: "No name, flat or phone number is asked.", waterFine: "Everybody in this try-out can see this.", nearAdded: "Added.", worksFine: "Valves, pipes and crews are simulated.", sent: (n) => `Sent. Here the ${n} homes are invented.`,
-    askedAgain: "This page asks them again every few seconds.", runElsewhere: "No AI key? Play a recorded run on Gulmohar Residency's page",
+    askedAgain: "This page asks them again every few seconds.",
     already: "Somebody here has already told this today.", busy: "That was a lot at once. Please start again.", notSaved: "That was not saved. Please try again.", over: "This try-out is over. Please start again.",
   },
   hi: {
@@ -105,11 +121,12 @@ export const ROUND_WORDS = {
     liveStart: "किसी के नल में गंदा पानी है? नीचे “भूरा” दबाएँ। फिर यह वेबसाइट ख़ुद बाकी सबसे पूछेगी।",
     liveOther: (name, at) => `${name} ने ${at} बजे गंदा पानी बताया।`, liveKnown: (name) => `हमारे घर पहले ही बता चुके थे, इसलिए ${name} की वेबसाइट को तुरंत जवाब मिल गया।`, liveBack: "अभी पर लौटें", liveOlder: (day) => `यह ${day} है, जैसा वह था।`,
     liveAsked: "हमारी वेबसाइट बाकी सबसे पूछ रही है। नीचे की सूची ख़ुद भरती जाएगी।", liveWaits: "कुछ वेबसाइटों के पास जवाब नहीं था, इसलिए उन्होंने अपने सचिवों से पूछा। एक वेबसाइट खोलकर गिलास दबाएँ, या उनसे जवाब दिलवाएँ।",
+    liveBetween: "सारे जवाबों से दो पाइपें मेल खाती हैं। एक बार दबाएँ, और हमारा सहायक उस इमारत से पूछेगा जिसे पता हो सकता है।", liveTalk: "दोनों वेबसाइटों के सहायक बात कर रहे हैं। उनकी बातें नीचे की सूची में आती जाएँगी।",
     liveOver: "पाइप मिल गई और बंद हो गई। अब जल विभाग के एक बटन से बैकअप पानी शुरू होगा।", liveDone: "हो गया: टूटी पाइप बंद है, और किसी को उसे ढूँढना नहीं पड़ा।",
     liveGate: "बाकी सब जगह पानी साफ़ है। अब गेट वाला नल देखने से पता चल जाएगा।", liveTank: "पता चल गया: गंदगी एक इमारत की अपनी टंकी में है, इसलिए सड़क का कोई वाल्व बंद नहीं होगा।", liveFew: "सबके जवाब आ गए। और घरों को बताना होगा कि उनका पानी कैसा है।",
     joinWhy: (homes, t) => `वहाँ ${homes} घर हैं और पानी ${t} बजे आता है। यह सिर्फ़ आपके ब्राउज़र में जुड़ेगी।`,
     tapFine: "नाम, फ़्लैट या फ़ोन नंबर नहीं पूछा जाता।", waterFine: "इस बार जो भी इसे चला रहा है, वह यह देख सकता है।", nearAdded: "जोड़ दिया।", worksFine: "वाल्व, पाइपें और मरम्मत सिर्फ़ मॉडल हैं।", sent: (n) => `भेज दिया। यहाँ ये ${n} घर काल्पनिक हैं।`,
-    askedAgain: "यह पेज हर कुछ सेकंड में उनसे फिर पूछता है।", runElsewhere: "AI key नहीं है? गुलमोहर रेज़िडेंसी के पेज पर रिकॉर्ड की हुई बातचीत देखें",
+    askedAgain: "यह पेज हर कुछ सेकंड में उनसे फिर पूछता है।",
     already: "आज यहाँ कोई पहले ही बता चुका है।", busy: "एक साथ बहुत कुछ हो गया। फिर से शुरू करें।", notSaved: "यह सेव नहीं हुआ। फिर से कोशिश करें।", over: "यह समय पूरा हो गया। फिर से शुरू करें।",
   },
 };

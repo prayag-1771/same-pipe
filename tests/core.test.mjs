@@ -14,27 +14,30 @@ import { stripPhoto } from "../src/site/strip-photo.js";
 import { tryPresses } from "./sim_presses.mjs";
 import { trySome } from "./sim_strip.mjs";
 import { FEEDS } from "../src/town/town.mjs";
-import { checkedNotes, nearBy } from "../src/core/notes.js";
+import { checkedNotes, checkedTelling, checkedTold, nearBy } from "../src/core/notes.js";
 import { ownFacts, stillToAsk, traceFacts } from "../src/core/facts.js";
 import { WORDS } from "../src/site/words.js";
-import { notesFile, waterFile } from "../src/town/publish.mjs";
+import { waterFile } from "../src/town/publish.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 
 const address = (id) => `https://${id}.example/`;
 const FILES = Object.fromEntries(BUILDINGS.map((b) => [`${address(b.id)}water.json`, waterFile(b, address)]));
 const site = (id) => checkedSite(FILES[`${address(id)}water.json`], `${address(id)}water.json`);
 const TOWN_SITES = BUILDINGS.map((b) => site(b.id));
-/** The town after some neighbours' assistants told what happened near them. */
-const askedOf = (...ids) => TOWN_SITES.map((s) => (ids.includes(s.id) ? { ...s, asked: true, notes: checkedNotes(notesFile(BUILDINGS.find((b) => b.id === s.id)).notes) } : s));
+/** The same town by its taps alone, before any assistant told what stands in its building's book. */
+const QUIET = TOWN_SITES.map((s) => ({ ...s, days: s.days.map(({ told: _, ...d }) => d) }));
+/** That town after some assistants told on day 3: {id: list}. */
+const after = (answers) => QUIET.map((s) => (answers[s.id] ? { ...s, days: s.days.map((d) => (d.day === 3 ? { ...d, told: { by: "gulmohar", at: "06:15", list: answers[s.id] } } : d)) } : s));
+const DRAIN = { what: "drain", beside: "gulmohar", day: 1 };
 const read = async (a) => {
   if (!FILES[a]) throw new Error("no such site");
   return structuredClone(FILES[a]);
 };
 /** The town with other facts on one day: {id: {dirty, clean, ...}}. Whoever is not named has no answers on that day. */
 const withDay = (day, facts, sites = TOWN_SITES) => sites.map((s) => ({ ...s, days: s.days.map((d) => (d.day === day ? { day, dirty: 0, clean: 0, ...facts[s.id] } : d)) }));
-/** Day 3 as it goes: the first home of Gulmohar reports, and then the two secretaries press, or do not. */
-const THREE = { vidyalaya: { clean: 3 }, gulmohar: { dirty: 1, reported: "06:10" } };
 const question = { by: "gulmohar", at: "06:10" };
+/** Day 3 as it goes: the first home of Gulmohar reports, the school is closed, and the two secretaries press, or do not. */
+const THREE = { vidyalaya: { question }, gulmohar: { dirty: 1, reported: "06:10" } };
 
 test("a building's newest answer counts for two more days, and less each day", () => {
   assert.equal(FRESH_DAYS, 2);
@@ -51,18 +54,18 @@ test("a building's newest answer counts for two more days, and less each day", (
     assert.equal(old, 0, "three days old says nothing");
   }
   assert.deepEqual([knownOn(site("shanti"), 3).clean, knownOn(site("shanti"), 3).ago], [3, 1]);
-  assert.deepEqual([knownOn(site("vidyalaya"), 3).clean, knownOn(site("vidyalaya"), 3).ago], [3, undefined], "today's answer wins");
+  assert.deepEqual([knownOn(site("palm"), 3).clean, knownOn(site("palm"), 3).ago], [1, undefined], "today's answer wins");
 });
 
-test("one bad report: five websites have an answer, and the two that have none ask their secretary", () => {
+test("one bad report: four websites have an answer, two ask their secretary, and nobody is at the school yet", () => {
   assert.equal(askingOf(TOWN_SITES, "gulmohar", 2), null, "nobody has reported anything");
   const { at, records, asked, open } = askingOf(TOWN_SITES, "gulmohar", 3);
   assert.deepEqual([at, open], ["06:10", 0]);
-  assert.deepEqual(records.map((r) => `${r.id} ${r.says} ${r.ago}`), ["shanti clean 1", "vidyalaya clean 0", "saikrupa clean 1", "ashirwad clean 2", "greenpark clean 1"]);
-  assert.deepEqual(asked, [{ id: "lakeview", at: "06:10", says: "dirty", looked: "06:14" }, { id: "palm", at: "06:10", says: "clean", looked: "06:12" }]);
+  assert.deepEqual(records.map((r) => `${r.id} ${r.says} ${r.ago}`), ["shanti clean 1", "saikrupa clean 1", "ashirwad clean 2", "greenpark clean 1"]);
+  assert.deepEqual(asked, [{ id: "vidyalaya", at: "06:10", opens: "08:00" }, { id: "lakeview", at: "06:10", says: "dirty", looked: "06:14" }, { id: "palm", at: "06:10", says: "clean", looked: "06:12" }]);
 
   const waiting = withDay(3, { ...THREE, lakeview: { question }, palm: { question } });
-  assert.equal(askingOf(waiting, "gulmohar", 3).open, 2);
+  assert.equal(askingOf(waiting, "gulmohar", 3).open, 2, "nobody waits for a school that is closed");
   assert.deepEqual(questionFor(waiting.find((s) => s.id === "palm"), 3), question);
   assert.equal(questionFor(site("palm"), 3), null, "one press answers it");
   const byHome = withDay(3, { ...THREE, lakeview: { question, dirty: 1 }, palm: { question } });
@@ -122,15 +125,13 @@ test("the town: finds the stretch before Gulmohar on day 3", () => {
   }
 });
 
-test("the assistant must ask beside both possible pipes before it gets the numbers", () => {
+test("where no water department knows the pipes, the assistant may ask beside the two likeliest ones", () => {
   const direct = ["vidyalaya", "lakeview", "palm", "greenpark"];
-  const place = whereItEnters(follow(TOWN_SITES, 3).trace);
-  assert.deepEqual(stillToAsk({ place, direct, asked: new Set() }), ["vidyalaya", "palm"], "the likelier pipe comes first");
-  assert.deepEqual(stillToAsk({ place, direct, asked: new Set(["vidyalaya"]) }), ["palm"]);
-  assert.deepEqual(stillToAsk({ place, direct, asked: new Set(["vidyalaya", "palm"]) }), [], "nobody is asked twice");
-  assert.deepEqual(stillToAsk({ place, direct: ["saikrupa"], asked: new Set() }), [], "only its own neighbours");
-  assert.deepEqual(stillToAsk({ place: { ...place, roads: place.roads.slice(0, 1) }, direct, asked: new Set() }), [], "one pipe needs no asking");
-  assert.deepEqual(stillToAsk({ place: whereItEnters(follow(TOWN_SITES, 1).trace), direct, asked: new Set() }), [], "one complaint is not enough to ask about");
+  const place = whereItEnters(follow(QUIET, 3).trace);
+  assert.deepEqual(stillToAsk({ place, direct }), ["vidyalaya", "palm"], "the likelier pipe comes first");
+  assert.deepEqual(stillToAsk({ place, direct: ["saikrupa"] }), [], "only its own neighbours");
+  assert.deepEqual(stillToAsk({ place: { ...place, roads: place.roads.slice(0, 1) }, direct }), [], "one pipe needs no asking");
+  assert.deepEqual(stillToAsk({ place: whereItEnters(follow(QUIET, 1).trace), direct }), [], "one complaint is not enough to ask about");
 });
 
 test("the assistant gets the place, the counts and who to warn in short words", () => {
@@ -142,7 +143,8 @@ test("the assistant gets the place, the counts and who to warn in short words", 
   assert.equal(told.contaminationEnters, "in the pipe just before Gulmohar Residency");
   assert.match(told.possiblePipes[0], /^from Saraswati School, \d+%$/);
   assert.equal(told.homesSayingDirty, "Gulmohar Residency 1, Lakeview Towers 1");
-  assert.deepEqual(told.onlyCleanAnswers, ["Saraswati School", "Palm Grove"]);
+  assert.deepEqual(told.onlyCleanAnswers, ["Palm Grove"]);
+  assert.ok(told.noAnswersYet.includes("Saraswati School"), "nobody is there at six in the morning");
   assert.equal(told.neighboursSaid, undefined, "nobody was asked");
   assert.doesNotMatch(told.nowAnswer, /neighboursSaid|pointsTo/);
   assert.ok(told.tellNotToDrink.includes("Ashirwad Apartments") && !told.tellNotToDrink.includes("Saraswati School"));
@@ -155,38 +157,64 @@ test("the assistant gets the place, the counts and who to warn in short words", 
 
 test("what the neighbours tell counts, and only the page's code says which pipe it points to", () => {
   const nameOf = (id) => TOWN_SITES.find((s) => s.id === id)?.name ?? "the main";
-  const alone = whereItEnters(follow(TOWN_SITES, 3).trace);
+  const alone = whereItEnters(follow(QUIET, 3).trace);
   assert.ok(alone.roads[0].chance < 0.75 && alone.roads[1].chance > 0.25, "the numbers alone leave two pipes");
   const facts = (town, asked) => {
     const { trace, buildings } = follow(town, 3);
     return traceFacts({ day: 3, town, facts: Object.fromEntries(town.map((s) => [s.id, onDay(s, 3)])), buildings, place: whereItEnters(trace), alone, nameOf, silent: [], asked });
   };
-  const settled = facts(askedOf("vidyalaya", "palm"), ["vidyalaya", "palm"]);
+  const settled = facts(after({ vidyalaya: [DRAIN], palm: [] }), ["vidyalaya", "palm"]);
   assert.match(settled.pointsTo, /^the pipe from Saraswati School, [89]\d%, up from \d\d% before/);
-  assert.match(settled.neighboursSaid["Saraswati School"][0], /^Day 1: Road dug up outside Gate 2/);
-  assert.equal(settled.neighboursSaid["Palm Grove"], "nothing happened near us");
+  assert.deepEqual(settled.neighboursSaid["Saraswati School"], ["Day 1: a drain broke, on the side of Gulmohar Residency"]);
+  assert.equal(settled.neighboursSaid["Palm Grove"], "no broken drain and no digging near us");
   assert.deepEqual(Object.keys(settled).slice(-3), ["neighboursSaid", "pointsTo", "nowAnswer"], "the last words a small model reads");
 
   // Nobody saw anything, or nobody answered: no pipe may be blamed.
-  const quiet = TOWN_SITES.map((s) => (["vidyalaya", "palm"].includes(s.id) ? { ...s, asked: true, notes: [] } : s));
-  assert.match(facts(quiet, ["vidyalaya", "palm"]).pointsTo, /^both pipes are still possible: from Saraswati School, \d\d%, or from Palm Grove, \d\d%$/);
-  const silent = facts(TOWN_SITES, ["vidyalaya", "palm"]);
+  assert.match(facts(after({ vidyalaya: [], palm: [] }), ["vidyalaya", "palm"]).pointsTo, /^both pipes are still possible: from Saraswati School, \d\d%, or from Palm Grove, \d\d%$/);
+  const silent = facts(QUIET, ["vidyalaya", "palm"]);
   assert.match(silent.pointsTo, /^both pipes are still possible/);
   assert.equal(silent.neighboursSaid["Palm Grove"], "did not answer");
 });
 
-test("a building's notes stay out of its public file, and strange notes are cleaned", () => {
+test("a building's book stays out of its public file, and strange notes are cleaned", () => {
   for (const building of BUILDINGS) {
     const file = JSON.stringify(waterFile(building, address));
     building.notes.forEach(({ text }) => assert.ok(!file.includes(text), building.id));
   }
-  const [school] = askedOf("vidyalaya").filter((s) => s.asked);
-  assert.equal(ownFacts(school, 1).happenedNearUs.length, 1, "nothing from a later day");
-  assert.equal(nearBy(school, 1), "drain");
-  assert.equal(nearBy({ asked: true, notes: [] }, 3), "nothing");
-  assert.equal(nearBy({}, 3), undefined, "nobody asked");
+  // Its own assistant gets only what somebody typed on the page. What stands in the guard's book has a time of day.
+  const { notes } = BUILDINGS.find((b) => b.id === "vidyalaya");
+  const school = { ...site("vidyalaya"), notes: checkedNotes([...notes, { day: 2, kind: "dug", text: "Road dug up" }, { day: 3, kind: "other", text: "Tank washed" }]) };
+  const own = ownFacts(school, 2);
+  assert.deepEqual(own.writtenOnOurPage, ["Day 2: Road dug up"], "nothing from a later day, and nothing from the book");
+  assert.ok(!notes.some(({ text }) => JSON.stringify(own).includes(text)));
+  // As evidence for the pipes counts what its assistant told and what somebody chose by hand, and nothing else.
+  assert.deepEqual(nearBy(site("vidyalaya"), 3), [DRAIN]);
+  assert.equal(nearBy(site("vidyalaya"), 2), undefined, "nobody had asked yet");
+  assert.deepEqual(nearBy(after({ palm: [] }).find((s) => s.id === "palm"), 3), [], "nothing happened there: that counts too");
+  assert.deepEqual(nearBy({ days: [], notes: checkedNotes([{ day: 2, kind: "dug", text: "Road dug up" }]) }, 3), [{ what: "dug", day: 2 }]);
   assert.deepEqual(checkedNotes([{ day: 1, kind: "bomb", text: "x".repeat(5000) }, { day: "2", text: "no day" }, null, { day: 3, kind: "dug", text: "  Road\u0000 dug up " }]).map((n) => [n.day, n.kind, n.text.length]), [[1, "other", 240], [3, "dug", 12]]);
   assert.deepEqual(checkedNotes("all of them"), []);
+  assert.deepEqual(checkedTold({ by: "<b>", at: "25:00", list: [DRAIN, { what: "bomb", day: 1 }, { what: "dug", beside: "<img>", day: 2 }, { what: "dug", day: 99 }] }), { list: [DRAIN, { what: "dug", day: 2 }] });
+  assert.equal(checkedTold("a drain broke"), undefined);
+});
+
+test("a language model may overlook something in a book, but it can add nothing", () => {
+  const sides = [{ id: "gulmohar", name: "Gulmohar Residency", nameHi: "गुलमोहर रेज़िडेंसी" }, { id: "shanti", name: "Shanti Kunj", nameHi: "शांति कुंज" }];
+  const notes = checkedNotes([
+    { day: 1, at: "16:40", text: "गुलमोहर की तरफ़ केबल वालों से नाली टूट गई" },
+    { day: 1, at: "18:00", text: "गड्ढा भर दिया" },
+    { day: 2, at: "09:00", text: "A girl of class 6 fell, her mother was called" },
+    { day: 2, at: "10:00", text: "Trench opened toward Shanti Kunj" },
+  ]);
+  const read = (...claimed) => checkedTelling(notes, claimed, sides);
+  assert.deepEqual(read({ entry: 1, what: "drain", beside: "gulmohar" }), [DRAIN]);
+  assert.deepEqual(read({ entry: 1, what: "drain", beside: "gulmohar" }, { entry: 2, what: "dug" }), [DRAIN], "the pit of that broken drain adds nothing");
+  assert.deepEqual(read({ entry: 1, what: "drain", beside: "shanti" }), [{ what: "drain", day: 1 }], "a side counts only where its name stands in the entry");
+  assert.deepEqual(read({ entry: 4, what: "drain", beside: "shanti" }), [{ what: "dug", beside: "shanti", day: 2 }], "the entry speaks only of digging");
+  assert.deepEqual(read({ entry: 3, what: "drain" }), [], "no word of a drain or of digging stands there");
+  assert.deepEqual(read({ entry: 9, what: "drain" }, { entry: 1, what: "flood" }, { entry: "1", what: "drain" }), []);
+  assert.deepEqual(checkedTelling(notes, "everything", sides), []);
+  assert.equal(JSON.stringify(read({ entry: 1, what: "drain", beside: "gulmohar" }, { entry: 2, what: "dug" }, { entry: 3, what: "dug" }, { entry: 4, what: "dug", beside: "shanti" })).match(/[\u0900-\u097f]|girl|mother/), null, "no word of the book is in it");
 });
 
 test("the 250 m circle warns the wrong buildings and misses Ashirwad", () => {
@@ -305,15 +333,16 @@ const storyOf = (sites, day) => {
   const place = whereItEnters(trace);
   return { trace, buildings, place, plan: valvePlan({ town: sites, place, buildings }) };
 };
-test("in the replay every place is carried by a building before it that reported clean water", () => {
+test("in the replay the place is carried by a building before it that reported clean water, where one can", () => {
   for (let day = 1; day <= 5; day += 1) {
     const sites = withUsualTimes(TOWN_SITES, day);
     const { trace } = follow(sites, day);
     const facts = Object.fromEntries(sites.map((s) => [s.id, onDay(s, day)]));
     for (const { id } of sites) {
       const { heard, ...place } = placeFor(id, trace, facts);
-      assert.equal(heard, place.kind === "none" ? undefined : true, `day ${day}, ${id}`);
-      assert.deepEqual(place, whereItEnters(trace));
+      // On day 3 the only building between the tank and the leak is a school that is still closed.
+      assert.equal(heard, place.kind === "none" ? undefined : day !== 3, `day ${day}, ${id}`);
+      assert.deepEqual({ ...place, sure: 0 }, { ...whereItEnters(trace), sure: 0 });
     }
   }
 });

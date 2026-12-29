@@ -6,7 +6,7 @@ import { causesOf } from "../../core/causes.js";
 import { FASTEST, LEAST_PRESSURE, THIS_YEAR } from "../../core/pressure.js";
 import { flowIn } from "./flow.js";
 
-export const LINE = { found: 0xcf3a2b, way: 0x1f7a5c, refused: 0x7a5a3c, share: 0x2f7fb0, plan: 0x0f8a8a, risk: 0xcf3a2b };
+export const LINE = { found: 0xcf3a2b, way: 0x1f7a5c, refused: 0x7a5a3c, share: 0x2f7fb0, plan: 0x0f8a8a, risk: 0xcf3a2b, maybe: 0xe0a02a };
 /** The words over the table of each kind of frame. */
 const HEAD = { found: "Chance that sewage gets in here", tap: "Taps at the gate", ways: "Backup pipes tried", closed: "Homes that got dirty water" };
 

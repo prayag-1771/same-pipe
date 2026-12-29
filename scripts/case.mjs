@@ -54,15 +54,17 @@ const asking = askingOf(sites, ME, TOWN.today);
 const SAYS = { clean: "clear", dirty: "dirty" };
 const answers = table([], [
   [asking.records.map((r) => inShort(r.id)).join(", "), plain([...new Set(asking.records.map((r) => SAYS[r.says]))].join(" or "))],
-  ...asking.asked.map((q) => [safe(nameOf(q.id)), plain(`its secretary pressed “${SAYS[q.says]}” at ${q.looked}`)]),
+  ...asking.asked.map((q) => [safe(nameOf(q.id)), plain(q.says ? `its secretary pressed “${SAYS[q.says]}” at ${q.looked}` : `closed until ${q.opens}, so nobody can look`)]),
 ]);
 const inWords = (n) => ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven"][n] ?? String(n);
 
+/** What a building's page works out without a map of the pipes, before and after the school's assistant told. */
 const sums = [likely.from, other.from].map(chances);
-const between = (from) => `${inShort(from)} to ${inShort(entry)}`;
-const roads = table(["Pipe", "From the answers", "After asking two agents"], [
-  [between(likely.from), ...sums[0].map(bar)], [between(other.from), ...sums[1].map(bar)],
-  ["Anywhere else", ...[0, 1].map((i) => bar(1 - sums[0][i] - sums[1][i]))],
+/** The same from the water department, which has the map. These numbers decide about the valves. */
+const { maybe } = worksOn(TOWN.today);
+const roads = table(["Pipe", "From the taps", "After the school told"], [
+  ...maybe.map((p) => [`${inShort(p.from)} to ${inShort(p.to)}`, bar(p.sure), bar(p.now)]),
+  ["Anywhere else", ...["sure", "now"].map((key) => bar(1 - maybe.reduce((sum, p) => sum + p[key], 0)))],
 ], "compare");
 
 const cleanInside = usual.inside.filter((id) => asked.buildings[id].message === "none").length;
@@ -135,14 +137,14 @@ const possible = likelyFeeders(today).flatMap(({ index, choices }) => choices.fi
 const entries = ({ trace }) => trace.entries.filter((e) => e.kind === "pipe" && e.after !== "main" && e.chance >= 0.02)
   .map((e) => ({ from: e.after, to: e.before, chance: e.chance, mark: e.chance < 0.04 ? null : e.after === likely.from ? [14, -20] : [30, 26] }));
 const counts = Object.fromEntries(sites.map((s) => [s.id, [`${asked.facts[s.id].dirty}/${asked.facts[s.id].dirty + asked.facts[s.id].clean}`, asked.facts[s.id].dirty > 1 ? "dirty" : asked.facts[s.id].clean ? "clean" : ""]]));
-const heard = { [likely.from]: ["drain hit", "said", true], [other.from]: ["nothing", "said"] };
+const heard = { [likely.from]: ["drain broke", "said", true] };
 const maps = [
   [plan("Supply times and the pipes that could join the eight buildings", possible, Object.fromEntries(sites.map((s) => [s.id, [s.arrives]])), "might"),
     "Supply times", `Water reaches nearer buildings first. Each line is a pipe that could exist, thicker when it is more likely. From these, the page draws ${MAPS_TRIED} complete pipe maps.`],
   [plan("Homes' answers, and the two pipes where contamination can enter", entries(alone), counts, "enter"),
     "Homes' answers", `Dirty answers out of all answers. Each map is weighed by how well it explains them. Two pipes are left, at ${percent(sums[0][0])}% and ${percent(sums[1][0])}%.`],
-  [plan("What two neighbours said, and the one pipe that is left", entries(asked), heard, "enter"),
-    "What the neighbours' agents say", `The school's agent tells of a drain hit by diggers. Palm Grove's agent has nothing to tell. The first pipe goes to ${percent(sums[0][1])}%.`],
+  [plan("What the school's assistant told, and the one pipe that is left", entries(asked), heard, "enter"),
+    "What the school's assistant tells", `A drain broke in the street two days ago, on Gulmohar's side. The first pipe goes to ${percent(sums[0][1])}%.`],
 ].map(([svg, title, text]) => `<figure>${svg}<figcaption><b>${title}</b> ${text}</figcaption></figure>`).join("");
 
 const assumed = table([], [
@@ -163,9 +165,23 @@ const rows = (address) => [...sites].sort((a, b) => a.arrives.localeCompare(b.ar
 
 // ---- the recorded run --------------------------------------------------------------------
 
-const LANES = [["gulmohar_desk", "Gulmohar Residency", "desk"], ["pipe_tracer", "Gulmohar Residency", "pipe tracer"], ["vidyalaya_desk", "Saraswati School", "desk"], ["palm_desk", "Palm Grove", "desk"]];
+/** The recorded lines (src/site/record.js) in words. */
+const TELLS = {
+  asked: () => "The resident's press sends this to the assistant:",
+  passed: () => "The desk passes it on to the pipe tracer.",
+  held: () => "The page's code answers that two pipes are possible, and lists who stands beside them. Whom to ask, the agent decides.",
+  allowed: ({ building }) => `It chooses ${building}. The press already allowed that contact.`,
+  requested: ({ building }) => `${building}'s agent is asked:`,
+  looked: ({ building }) => `${building}'s own server reads the guard's book, and gives back only what matters for the pipe.`,
+  handed: ({ building }) => `${building}'s code hands the same over beside the words, where no model can change it.`,
+  replied: ({ building }) => `${building}'s agent answers:`,
+  counted: ({ from, to }) => `The school's website confirms it, and the water department's looks again: the pipe goes from ${from}% to ${to}%, and its valves close.`,
+};
 
 export function runHtml(run) {
+  const asks = [...new Set(run.steps.filter((s) => s.kind === "ask").map((s) => s.building))];
+  // Three agents, or more if it asked more buildings, and the server that reads the book.
+  const LANES = [[`${run.by}_desk`, nameOf(run.by), "desk"], ["pipe_tracer", nameOf(run.by), "pipe tracer"], ...asks.map((id) => [`${id}_desk`, nameOf(id), "desk"]), ...asks.slice(0, 1).map((id) => ["book", nameOf(id), "its server reads the book"])];
   const share = (seconds) => ((seconds / run.seconds) * 100).toFixed(2);
   const row = (agent) => LANES.findIndex(([id]) => id === agent);
   const laneOf = (building) => LANES.findIndex(([id]) => id === `${building}_desk`);
@@ -173,10 +189,12 @@ export function runHtml(run) {
   const wire = (from, to, at, back = "") => `<i class="wire ${back}" style="--from: ${share(at)}; --row: ${Math.min(from, to)}; --rows: ${Math.abs(to - from)}"></i>`;
   const of = (kind) => run.steps.filter((s) => s.kind === kind);
   const seconds = (s) => `${s.toFixed(1)} s`;
+  const reads = of("code").filter((s) => s.tool === "look_in_our_book");
 
   const lanes = LANES.map(([id, building, job], i) => {
     const marks = [
-      ...of("ask").filter((s) => laneOf(s.building) === i).map((s) => mark("ask", s.from, s.to, `Working for ${nameOf(ME)}, ${seconds(s.to - s.from)}`)),
+      ...of("ask").filter((s) => laneOf(s.building) === i).map((s) => mark("ask", s.from, s.to, `Working for ${nameOf(run.by)}, ${seconds(s.to - s.from)}`)),
+      ...reads.filter(() => id === "book").map((s) => mark("model", s.from, s.to, `Reading the book, ${seconds(s.to - s.from)}`)),
       ...of("model").filter((s) => row(s.agent) === i).map((s) => mark("model", s.from, s.to, `Model call, ${seconds(s.to - s.from)}`)),
       ...of("code").filter((s) => row(s.agent) === i).map((s) => mark("code", s.from, s.from, `Page code: ${s.tool}`)),
       ...of("permission").filter((s) => row(s.agent) === i).map((s) => mark("permission", s.from, s.from, `Permission to contact ${nameOf(s.building)}`)),
@@ -184,29 +202,28 @@ export function runHtml(run) {
     ];
     return `<div class="lane"><p class="lane-name"><b>${building}</b> <span>${job}</span></p>${marks.join("")}</div>`;
   });
-  const lastCode = of("code").filter((s) => row(s.agent) === 1).at(-1);
+  const lastCode = of("code").findLast((s) => row(s.agent) === 1);
   const tracerDone = of("model").filter((s) => row(s.agent) === 1).at(-1).to;
   const wires = [
     ...of("pass").map((s) => wire(0, 1, s.from)), wire(0, 1, tracerDone, "back"),
     ...of("ask").flatMap((s) => [wire(1, laneOf(s.building), s.from), wire(1, laneOf(s.building), s.to, "back")]),
   ];
   const ticks = Array.from({ length: Math.floor(run.seconds / 10) + 1 }, (_, i) => `<div class="tick-line" style="--at: ${share(i * 10)}"><span>${i * 10}${i ? "" : " s"}</span></div>`);
-  const numbers = { from: percent(sums[0][0]), to: percent(sums[0][1]) };
-  const log = linesOf(run).filter((line) => line.key !== "runAnswered").map(({ at, key, building, text }) =>
-    `<li><time>${at.toFixed(1)} s</time><p>${safe(words[key]({ building: nameOf(building), ...numbers }))}${text ? ` <q>${safe(text)}</q>` : ""}</p></li>`);
+  const numbers = { from: percent(maybe[0].sure), to: percent(maybe[0].now) };
+  const log = linesOf(run).filter((line) => line.key !== "answered").map(({ at, key, building, text }) =>
+    `<li><time>${at.toFixed(1)} s</time><p>${safe(TELLS[key]({ building: nameOf(building), ...numbers }))}${text ? ` <q>${safe(text)}</q>` : ""}</p></li>`);
   const said = (parts) => parts.map((p) => (p.bold ? `<strong>${safe(p.text)}</strong>` : safe(p.text))).join("");
   const answer = plainLines(run.answer).map(({ list, parts }) => (list ? `<ul><li>${said(parts)}</li></ul>` : `<p>${said(parts)}</p>`)).join("").replaceAll("</ul><ul>", "");
-  const buildings = new Set(of("ask").map((s) => s.building)).size;
-  if (!lastCode || !buildings) {
+  if (!lastCode || !asks.length) {
     throw new Error("This run asked nobody, so it shows nothing. Record another one.");
   }
-  return `<p class="tally"><span><b>${run.seconds.toFixed(0)}</b> seconds</span><span><b>${of("model").length}</b> model calls</span><span><b>${LANES.length}</b> agents</span><span><b>${of("permission").length}</b> permissions given</span><span><b>${of("handover").length}</b> private hand-overs</span></p>
+  return `<p class="tally"><span><b>${run.seconds.toFixed(0)}</b> seconds</span><span><b>${of("model").length + reads.length}</b> model calls</span><span><b>${2 + asks.length}</b> agents</span><span><b>${1 + asks.length}</b> websites</span><span><b>1</b> press by a person</span></p>
       <div class="trace-box"><div class="trace" role="img" aria-label="Who worked when, over ${run.seconds.toFixed(0)} seconds. The list below says the same in words.">${ticks.join("")}${lanes.join("")}${wires.join("")}</div>
-      <p class="keys"><span><i class="model"></i>language model working</span><span><i class="code"></i>the page's own code</span><span><i class="ask"></i>another building's agent at work</span><span><i class="permission"></i>permission asked</span><span><i class="handover"></i>notes handed over privately</span></p></div>
+      <p class="keys"><span><i class="model"></i>language model working</span><span><i class="code"></i>the page's own code</span><span><i class="ask"></i>another website's agent at work</span><span><i class="permission"></i>another website contacted</span><span><i class="handover"></i>handed over beside the words</span></p></div>
       <div class="run-text">
         <ol class="log">${log.join("")}</ol>
         <div><div class="answer-box"><h3>The answer, after ${run.seconds.toFixed(0)} seconds</h3>${answer}</div>
-        <p class="fine">Permission was given at once by a test script; a resident reads the question first. Every number in the answer comes from the page's code. The model only words it. <a href="{{gulmohar}}?run#assistant">Play this run on Gulmohar Residency's page</a>, or ask your own question there with an AI key.</p></div>
+        <p class="fine">Every number in the answer comes from code. The model only words it. <a href="{{gulmohar}}?run#acted">See this talk on Gulmohar Residency's page</a>, or <a href="{{gulmohar}}">start one yourself</a>: press the brown glass there, and then let the assistants ask each other. No key is needed.</p></div>
       </div>`;
 }
 
@@ -217,7 +234,7 @@ export async function caseParts(address) {
     options, days, nStrong: levels.strong, nCareful: levels.careful, nNone: levels.none,
     ...Object.fromEntries(Object.entries(card).map(([key, value]) => [`card${key[0].toUpperCase()}${key.slice(1)}`, safe(value)])),
     reported: asking.at, others: asking.records.length + asking.asked.length === 7 ? "seven" : String(asking.records.length + asking.asked.length), withRecord: inWords(asking.records.length), without: inWords(asking.asked.length), answers, roads, warned, closing, maps, assumed, rows: rows(address), run: runHtml(run),
-    mapSure: `${closedPipe.table[0][1]}`, turned, after: inWords(minutes(turned) - minutes(asking.at)).toLowerCase(), waiting, closedFacts, wash: fact("Washes the pipes first"), change,
+    turned, after: inWords(minutes(turned) - minutes(asking.at)).toLowerCase(), waiting, closedFacts, wash: fact("Washes the pipes first"), change,
     cleanAgain: safe(listed(behind.filter((a) => !stillDirty.includes(a)).map((a) => a.name))), stillDirty: safe(listed(stillDirty.map((a) => a.name))), dryHomes: whole(second.homes.dry), sharing: safe(sharing),
     firstPipe: mended[0].pipe.replace(">", "&gt;"), dug: whole(firstDug.to - firstDug.from), long: whole(firstDug.metres), bars: mended.map((j) => pipeBar(j.test)).join(""), last: safe(last.name),
     wrong: count(cleanInside), missed: safe(missing.map((s) => s.name).join(" and ")), model: safe(run.model), computer: safe(run.computer),

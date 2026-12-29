@@ -1,10 +1,14 @@
 // Serves the front page and every built site on its own port, only to this computer. Each site also gets its own small
 // server for try-outs, and they talk to each other over these ports, as the public ones do.
 // Usage: node scripts/serve.mjs [--without lakeview]   (leaves one site down, to try that)
+// With a Google AI Studio key in GEMINI_KEY, or in a file that GEMINI_KEY_FILE names, the assistants answer without a
+// visitor's key. Without one, the recorded talk plays.
 import { readFile, stat } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { openModel } from "../src/live/model.mjs";
 import * as live from "../src/live/round.mjs";
 import { BUILDINGS } from "../src/town/town.mjs";
 import { WORKS } from "../src/town/works.mjs";
@@ -14,7 +18,8 @@ import { roundOf } from "./rounds.mjs";
 const DIST = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "dist");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
 const OPEN = /^(water|works|agent-manifest|links|agent-mcp|[a-z0-9_]+\.network|\.well-known\/[a-z-]+)\.json$/;
-const MOST_BYTES = 10000;
+const MOST_BYTES = 10_000;
+const MODEL = "/api/model/chat/completions";
 const NEIGHBOUR = /^neighbours\/(\d+|works)\.json$/;
 const without = process.argv.includes("--without") ? process.argv[process.argv.indexOf("--without") + 1] : null;
 
@@ -24,21 +29,27 @@ function tryOuts(id) {
   return round && live[round.open]({ ...round.facts, store: live.memory(), later: (work) => work.catch(console.error) });
 }
 
+const key = process.env.GEMINI_KEY || (process.env.GEMINI_KEY_FILE ? (await readFile(process.env.GEMINI_KEY_FILE, "utf8")).trim() : "");
+/** The free model, on the front page's port. */
+const model = openModel({ key, origins: SITES.map((id) => new URL(localAddress(id)).origin), store: live.memory() });
+
 /** Hand a request of node's own server to one that speaks the web's Request and Response. */
-async function pass(handle, request, response) {
+async function pass(handle, request, response, most = MOST_BYTES) {
   const parts = [];
   let size = 0;
   for await (const part of request) {
     size += part.length;
-    if (size > MOST_BYTES) {
+    if (size > most) {
       response.writeHead(413).end();
       return;
     }
     parts.push(part);
   }
-  const headers = Object.fromEntries(["content-type", "x-who"].filter((name) => request.headers[name]).map((name) => [name, request.headers[name]]));
+  const headers = Object.fromEntries(["content-type", "origin", "x-who"].filter((name) => request.headers[name]).map((name) => [name, request.headers[name]]));
   const answer = await handle(new Request(new URL(request.url, localAddress("front")), { method: request.method, headers, ...(parts.length && { body: Buffer.concat(parts) }) }));
-  response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
+  response.writeHead(answer.status, Object.fromEntries(answer.headers));
+  // A model's answer comes word by word.
+  Readable.from(answer.body ?? []).on("error", () => response.end()).pipe(response);
 }
 
 for (const id of SITES.filter((b) => b !== without)) {
@@ -46,6 +57,10 @@ for (const id of SITES.filter((b) => b !== without)) {
   const round = tryOuts(id);
   http.createServer(async (request, response) => {
     try {
+      if (id === "front" && request.url === MODEL) {
+        await pass(model, request, response, 400_000);
+        return;
+      }
       if (round && request.url.startsWith("/live/")) {
         await pass(round, request, response);
         return;

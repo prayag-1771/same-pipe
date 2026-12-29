@@ -1,15 +1,19 @@
 // The small servers behind a try-out of the invented town (src/core/round.js). Every website has its own, and they
 // talk to each other as real buildings' servers do: the one with the bad report asks all the others, an asked one
-// tells its secretary, and the water department's looks again after every answer. What is told is kept for this
+// tells its secretary, and the water department's looks again after every answer. When a building's assistant has told
+// another one's what stands in its book, its own server checks that and publishes it. What is told is kept for this
 // try-out only, and forgotten after some hours.
 // The web's own Request and Response go in and out, so the same code runs on Vercel and on this computer.
-import { recordOf } from "../core/ask.js";
+import { isClosed, recordOf } from "../core/ask.js";
 import { checkedSite } from "../core/neighbours.js";
+import { tellingOf } from "../core/logbook.js";
+import { checkedTelling } from "../core/notes.js";
 import { ROUND_DAY, ROUND_HOURS, inRound, pageInRound, roundClock, roundIsOn } from "../core/round.js";
 import { dirtyBelow } from "../core/trial.js";
 import { areaOf, backupPipes, worksDays } from "../core/works.js";
 import { hasReported, keepPhone, phoneFor, readyPhone, ring, toAsk } from "./asking.mjs";
-import { Refused, TELL, factsOf, nothingYet, takeQuestion } from "./store.mjs";
+import { openReader } from "./reader.mjs";
+import { Refused, TELL, factsOf, keepTold, nothingYet, takeQuestion } from "./store.mjs";
 
 const PATIENCE_MS = 8000;
 const MOST_BYTES = 4096;
@@ -17,6 +21,8 @@ const MOST_BYTES = 4096;
 const MOST_CHANGES = 400;
 /** A question or a look that got lost on the way is sent again after this long. */
 const AGAIN_MS = 8000;
+/** The address of the recorded five days, where only the book is read: /live/days/api/book. */
+const DAYS = "days";
 /** The invented secretaries, when they answer by themselves. */
 const INVENTED = "0".repeat(32);
 const OPEN = { "access-control-allow-origin": "*" };
@@ -35,8 +41,9 @@ async function readJson(url, fetch) {
  * What every website's server does in the same way: find the try-out in the address, keep what it knows, and answer.
  * `store` is {get(key), set(key, value, seconds)}. `later` takes work that goes on after the answer has left.
  * `read(file, round)` and `tell(what, said, round)` are the site's own part. `round` is {code, clock, now, load, change}.
+ * `always(what, said)` answers what needs no try-out, or gives nothing.
  */
-function server({ store, later, now, fresh, read, tell }) {
+function server({ store, later, now, fresh, read, tell, always = () => null }) {
   /** What this copy of the server saw last. Another copy may know more, or this one may know what is still being stored. */
   const seen = new Map();
   /** One change after the other, so that two presses at the same moment both count. */
@@ -73,7 +80,7 @@ function server({ store, later, now, fresh, read, tell }) {
       if (!code || !file) {
         throw new Refused(404, "Not found");
       }
-      if (!roundIsOn(code, time)) {
+      if (code !== DAYS && !roundIsOn(code, time)) {
         return json({ reason: "This try-out is over.", now: time }, 410);
       }
       const round = { code, now: time, clock: roundClock(code, time), load: () => load(code), change: (act) => change(code, act), later };
@@ -91,9 +98,13 @@ function server({ store, later, now, fresh, read, tell }) {
         } catch {
           throw new Refused(400, "That is not JSON.");
         }
+        if (code === DAYS) {
+          const answer = await always(file.slice(4), said ?? {});
+          return answer ? json(answer) : json({ reason: "Not found" }, 404);
+        }
         return json(await tell(file.slice(4), said ?? {}, round));
       }
-      if (request.method !== "GET") {
+      if (request.method !== "GET" || code === DAYS) {
         throw new Refused(405, "Only GET and POST.");
       }
       const answer = await read(file, round, request);
@@ -136,10 +147,11 @@ function road({ id, sites, works, fetch }) {
 }
 
 /**
- * One building's server. `water` is its file as the third morning begins (morningFile in publish.mjs), `notes` what
- * happened near it, and `sites` the address of every website in the town.
+ * One building's server. `water` is its file as the third morning begins (morningFile in publish.mjs), `notes` its
+ * book, `sides` the neighbours whose names may stand in it, and `sites` the address of every website in the town.
+ * `model` is the address of the language model that reads the book, and `kept` an earlier reading for when none answers.
  */
-export function openBuilding({ id, water, notes, sites, works, store, later = (work) => work, now = Date.now, fetch = (...all) => globalThis.fetch(...all), feeds, leakBefore }) {
+export function openBuilding({ id, water, notes, sides = [], sites, works, store, later = (work) => work, now = Date.now, fetch = (...all) => globalThis.fetch(...all), feeds, leakBefore, model = null, kept = null, read = model && openReader({ model, origin: new URL(sites[id]).origin, fetch }) }) {
   const { at, post, readOthers } = road({ id, sites, works, fetch });
   const start = water.days.find((d) => d.day === ROUND_DAY);
 
@@ -152,10 +164,12 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
       days: water.days.map((d) => (d.day === ROUND_DAY ? today : d)),
     };
   };
+  /** Its book: what stood in it, and what was added in this try-out. */
+  const book = (state, who) => [...notes, ...(state.days[ROUND_DAY]?.notes ?? []).map(({ id: note, kind, text, who: by }) => ({ day: ROUND_DAY, kind, text, id: note, mine: Boolean(who) && by === who }))];
   /** Everything its own page shows. `mine` is what this browser told, so it is not kept there. */
   const home = (state, { code, clock }, who) => ({
     water: publish(state, code), address: `${at(id, code)}water.json`, valve: state.valve, clock, needsKey: false, mine: mineOf(state.days[ROUND_DAY], who),
-    notes: [...notes, ...(state.days[ROUND_DAY]?.notes ?? []).map(({ id: note, kind, text, who: by }) => ({ day: ROUND_DAY, kind, text, id: note, mine: Boolean(who) && by === who }))],
+    notes: book(state, who),
     days: water.days.map(({ day }) => ({ day })), phone: phoneFor(state, who),
   });
 
@@ -169,23 +183,65 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
   const tellWorks = (code) => post(works, code, "look", { by: id });
   const reports = (state) => Boolean(factsOf(state.days[ROUND_DAY]).reported);
 
-  async function question({ by }, round) {
-    if (!Object.hasOwn(sites, by ?? "") || by === works || by === id) {
+  /** The website that asks us something, when it is one of this town where somebody reported bad water today. */
+  async function askerOf(by, round) {
+    if (!Object.hasOwn(sites, by ?? "") || by === works) {
       throw new Refused(422, "No website of this town asks that.");
     }
     const address = `${at(by, round.code)}water.json`;
-    const asker = checkedSite(await readJson(address, fetch).catch(() => null), address);
+    const asker = checkedSite(by === id ? publish(await round.load(), round.code) : await readJson(address, fetch).catch(() => null), address);
     if (!hasReported(asker, ROUND_DAY)) {
       throw new Refused(409, "That website has not reported bad water.");
     }
+    return asker;
+  }
+
+  async function question({ by }, round) {
+    if (by === id) {
+      throw new Refused(422, "No website of this town asks that.");
+    }
+    const asker = await askerOf(by, round);
     const { told, phone } = await round.change((state) => {
-      const known = recordOf(checkedSite(publish(state, round.code), address), ROUND_DAY);
+      const known = recordOf(checkedSite(publish(state, round.code), asker.address), ROUND_DAY);
       return { told: !known && takeQuestion(state, { by, at: round.clock }, ROUND_DAY), phone: state.phone };
     });
     if (told && phone?.list.length) {
       round.later(tellPhones(phone, asker, round));
     }
     return { ok: true };
+  }
+
+  /** What our assistant told the one of `by` about the street, as that building's own server hands it back to us. It
+   *  counts only as far as our own book bears it out. */
+  async function told({ by, entries }, round) {
+    await askerOf(by, round);
+    const list = checkedTelling(book(await round.load()), entries, sides);
+    await round.change((state) => keepTold(state, { by, at: round.clock, list }, ROUND_DAY));
+    return { ok: true };
+  }
+
+  /** What stands in the book about the street. The book itself never leaves this server. */
+  async function fromBook(entries, day) {
+    const answer = await tellingOf(entries.filter((n) => n.day <= day), sides, { day, read, kept });
+    if (!answer) {
+      throw new Refused(503, "Our book cannot be read at the moment.");
+    }
+    return { ok: true, ...answer };
+  }
+
+  /** Our assistant has heard what stands in the book of `from`. That building's server checks it once more and publishes
+   *  it, and the water department looks again. */
+  async function heard({ from, entries, who }, round) {
+    if (!Object.hasOwn(sites, from ?? "") || from === works || !Array.isArray(entries)) {
+      throw new Refused(422, "No website of this town told that.");
+    }
+    if (from === id) {
+      await told({ by: id, entries }, round);
+    } else if (!await post(from, round.code, "told", { by: id, entries: entries.slice(0, 8) })) {
+      throw new Refused(409, "That building's website does not confirm it.");
+    }
+    await tellWorks(round.code);
+    return home(await round.load(), round, who);
   }
 
   /** The question on every phone that was turned on for this building. */
@@ -199,6 +255,7 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
 
   return server({
     store, later, now, fresh: nothingYet,
+    always: (what, said) => (what === "book" ? fromBook(notes, Number.isInteger(said.day) ? said.day : ROUND_DAY) : null),
     async read(file, round, request) {
       const who = String(request.headers.get("x-who") ?? "");
       if (file === "water.json") {
@@ -222,14 +279,18 @@ export function openBuilding({ id, water, notes, sites, works, store, later = (w
       return null;
     },
     async tell(what, said, round) {
-      if (what === "question") {
-        return question(said, round);
+      if (what === "book") {
+        return fromBook(book(await round.load()), ROUND_DAY);
+      }
+      const between = { question, told, heard }[what];
+      if (between) {
+        return between(said, round);
       }
       if (what === "others") {
         // The invented secretaries look at their taps by themselves. What they see follows from the leak in the story.
         const { others } = await readOthers(round.code);
         const bad = dirtyBelow(feeds, leakBefore);
-        const open = others.filter((s) => { const { question: asked } = s.days.find((d) => d.day === ROUND_DAY) ?? {}; return asked && !recordOf(s, ROUND_DAY); });
+        const open = others.filter((s) => { const { question: asked } = s.days.find((d) => d.day === ROUND_DAY) ?? {}; return asked && !recordOf(s, ROUND_DAY) && !isClosed(s, round.clock); });
         await Promise.all(open.map((s) => post(s.id, round.code, "tap", { who: INVENTED, gate: true, ...(bad.includes(s.id) ? { water: "dirty", colour: "brown" } : { water: "clean" }) })));
         return { ok: true, answered: open.map((s) => s.id) };
       }

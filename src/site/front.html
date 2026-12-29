@@ -39,7 +39,7 @@
         <section class="panel on" id="start">
           <h2>Find the leaking pipe, close it, send clean water round it</h2>
           <p>Many street water pipes have no sensors. When sewage leaks into one, nobody knows which street it is, and families can go weeks without safe tap water.</p>
-          <p>One building reports bad water, its website asks all the others, and the valves close.</p>
+          <p>One building reports bad water. Its website asks all the others, the assistants settle what the taps cannot tell, and the valves close.</p>
           <div class="act"><button type="button" class="button solid" data-case="rain">Play an example</button><a class="button" data-live href="{{first}}">Try it live</a></div>
           <ul class="cases">{{cases}}<li><button type="button" data-open="causes">What makes a pipe leak</button></li><li><button type="button" data-open="plan">Cheapest new pipes and valves</button></li></ul>
           <p class="fine">Or press any pipe on the map to break it. Motipura is an invented city with {{homes}} homes. Its pipes and valves are simulated.</p>
@@ -138,7 +138,8 @@
       <ol class="asks">
         <li><b>One building reports bad water.</b> Its website asks all the other buildings' websites at once.</li>
         <li><b>A website that has an answer from the last two days replies at once.</b> The others ask their secretary: a question comes up on the website and as a notification on the phone, and it can be sent on by WhatsApp or Telegram. One press answers it.</li>
-        <li><b>The answers show the pipe, and its valves close by themselves.</b> A valve moves only when the pipe is at least 90% sure and more than one building, or a look at the tap at the gate, agrees.</li>
+        <li><b>If two pipes are still possible, the assistants talk.</b> The assistant of the first building decides whom to ask. The other building's own server reads the guard's logbook, in any language, and only what matters leaves it: a drain broke, on this side, on that day.</li>
+        <li><b>The answers show the pipe, and its valves close by themselves.</b> A valve moves only when the calculation makes the pipe at least 90% sure and more than one building, or a look at the tap at the gate, agrees. No language model decides that.</li>
         <li><b>One click at the water department starts the backup supply.</b> The next morning the homes are asked again, and a wrong step is taken back.</li>
       </ol>
       <div class="two">
@@ -173,10 +174,10 @@
         <h2 id="assistant-heading">Ask about the city, or ask a building</h2>
         <p>This page has two agents of its own. One knows the city, the method and the tests. The other asks the assistant of a building or of the water department, on its own website, after you say yes.</p>
         <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The rest of the page works without it.</p>
-        <p class="key-note">The key stays in your browser. Everything else on this page works without one.</p>
+        <p class="key-note">Works without a key, on a free model with a daily limit. Please type nothing private here.</p>
         <ol id="ledger" class="ledger" aria-live="polite"></ol>
         <div class="chips"><button type="button" data-ask-chat>Why does this work without a sensor in every street?</button><button type="button" data-ask-chat>Break the pipe before Mogra Lane and tell me what happens.</button><button type="button" data-ask-chat>Ask Saraswati School what happened outside its gate.</button><button type="button" data-ask-chat>Ask the water department why it closed a pipe on day 3.</button></div>
-        <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings. An agent on another website is asked only after you agree.</p>
+        <p class="assistant-note">Your messages and this page's data go to the language model named in the settings. An agent on another website is asked only after you agree.</p>
       </div>
       <div id="agent-app">
         <div data-ns-slot="header"></div>

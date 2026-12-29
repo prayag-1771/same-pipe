@@ -60,11 +60,11 @@
           <p class="next">There is no central list. Each site knows a few neighbours and finds the others through them.</p>
         </section>
         <section class="panel" id="found" data-day="3" data-look="leak">
-          <h2>The answers locate the entry point</h2>
-          <p>Water reaches the buildings nearest the tank first. Clean above and dirty below means that it enters in between.</p>
-          <p>Two pipes still fit, so the agents ask the buildings beside them. The school's agent knows that a crew dug outside Gate 2 and hit the drain.</p>
+          <h2>Two pipes are possible, so the assistants talk</h2>
+          <p>Clear above and dirty below means that it enters in between. But the school in between is closed, so two pipes fit. Below 90% no valve moves.</p>
+          <p>Gulmohar's assistant asks the school's. The school's own server reads the guard's logbook, which is in Hindi, and tells one thing: two days ago a drain broke in the street, on Gulmohar's side.</p>
           {{roads}}
-          <p class="next">The water department also has the pipe map. That makes it {{mapSure}} sure of this one piece.</p>
+          <p class="next">The rest of the book stays at the school.</p>
         </section>
         <section class="panel" id="circle" data-day="3" data-look="above" data-circle>
           <h2>A radius warns the wrong buildings</h2>
@@ -112,14 +112,14 @@
 
     <section class="sheet" id="method">
       <h2>How the entry point is calculated</h2>
-      <p>No building has a map of the pipes. Each page works out the likely ones, and says how sure it is, from three things its neighbours' sites tell it. The water department has the map, so its own site only has to weigh the answers.</p>
+      <p>The water department has the map of the pipes, so its site only has to weigh what the taps and the assistants tell. A town whose department takes no part has no map. There each building's page works out the likely pipes itself, from three things the other sites tell it, and is less sure:</p>
       <div class="maps">{{maps}}</div>
       <div class="assumed"><div><h3>What the calculation assumes</h3><p>These are assumptions, not measurements. They stand at the top of <a href="https://github.com/prayag-1771/same-pipe/blob/main/src/core/pipe.js">one short file</a>, where an engineer can change them. The language model never calculates: this code does, and the agents pass its result on.</p></div>{{assumed}}</div>
     </section>
 
     <section class="sheet" id="run">
-      <h2>One question, four agents, three websites</h2>
-      <p>A resident of Gulmohar Residency asks where the contamination enters. This is the complete record of a real run, made on {{date}} with {{model}}, in {{computer}}. Nothing in it is staged: the times, the requests and the answers are copied from the agents' own event log.</p>
+      <h2>How the two assistants settled it</h2>
+      <p>This is the complete record of a real run, made on {{date}} with {{model}}, in {{computer}}. Nothing in it is staged: the times, the requests and the answers are copied from the agents' own event log.</p>
       {{run}}
     </section>
 
@@ -169,9 +169,9 @@
         <tbody>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}water.json">water.json</a></th><td>Counts of dirty and clean answers for each day, a chlorine strip's reading, the supply time, the position</td><td>Anyone. Other buildings read it without asking.</td></tr>
           <tr><th scope="row"><a class="reading" href="{{desk}}works.json">works.json</a></th><td>From the water department: which pipes are closed, which way the water comes, and who has drinking water for whom</td><td>Anyone. The buildings' sites read it for their own homes.</td></tr>
-          <tr><th scope="row"><a class="reading" href="{{gulmohar}}agent-manifest.json">agent-manifest.json</a></th><td>The building's agents, the questions they take, and the neighbours they may contact</td><td>Any agent that wants to talk to this building</td></tr>
+          <tr><th scope="row"><a class="reading" href="{{gulmohar}}agent-manifest.json">agent-manifest.json</a></th><td>The building's agents, the questions they take, and the websites they may contact</td><td>Any agent that wants to talk to this building</td></tr>
           <tr><th scope="row"><a class="reading" href="{{gulmohar}}gulmohar_water.hocon">gulmohar_water.hocon</a></th><td>The agents' full instructions and what each may pass on</td><td>Anyone who wants to check how it works</td></tr>
-          <tr><th scope="row"><span class="reading">notes.json</span></th><td>What happened near the building: digging, a broken drain, a tank cleaning</td><td>Its own agent only. Other buildings must ask, and the resident must allow it.</td></tr>
+          <tr><th scope="row">The guard's book</th><td>Everything that happened at the building, like a child who fell or a van at the gate</td><td>Its own people and its own server. Another building's agent may ask, and hears only of a broken drain or digging in the street, on whose side, and when.</td></tr>
           <tr><th scope="row">Names, flats, phone numbers</th><td>Not collected</td><td>Nobody</td></tr>
         </tbody>
       </table>

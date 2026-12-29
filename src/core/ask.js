@@ -30,8 +30,9 @@ export function aged(log, ago = 0) {
  * of its own has reported bad water. Otherwise {
  *   at       when the first home here reported it,
  *   records  [{id, says, ago}]: the websites that had an answer already,
- *   asked    [{id, at, says?, looked?}]: the ones whose secretary was asked, and what each pressed,
- *   open     how many of those have not pressed yet
+ *   asked    [{id, at, says?, looked?, opens?}]: the ones whose secretary was asked, and what each pressed. `opens` is
+ *            there when the building is closed at that hour, so nobody can look before then,
+ *   open     how many of those have not pressed yet and still can
  * }.
  */
 export function askingOf(sites, me, day) {
@@ -45,12 +46,26 @@ export function askingOf(sites, me, day) {
     const { question, looked } = on(site, day);
     const record = recordOf(site, day);
     if (question) {
-      asked.push({ id: site.id, at: question.at, ...(record && { says: record.says, looked: looked ?? question.at }) });
+      asked.push({ id: site.id, at: question.at, ...(record ? { says: record.says, looked: looked ?? question.at } : isClosed(site, question.at) && { opens: site.opens }) });
     } else if (record) {
       records.push({ id: site.id, says: record.says, ago: record.ago });
     }
   }
-  return { at, records, asked, open: asked.filter((q) => !q.says).length };
+  return { at, records, asked, open: asked.filter((q) => !q.says && !q.opens).length };
+}
+
+/** Whether nobody is in the building at that time of day: a school at six in the morning. */
+export const isClosed = (site, clock) => Boolean(site.opens) && clock < site.opens;
+
+/**
+ * Whose assistant can tell something about the pipes that are still possible: the buildings at either end of one, whose
+ * assistants have not told anything today. The one beside the likeliest pipes comes first. `maybe` is what the water
+ * department published, `sites` are all websites. Returns [{id, beside: [indexes in maybe]}].
+ */
+export function whoCanTell(maybe, sites, day) {
+  const open = sites.filter((s) => !on(s, day).told).map((s) => ({ id: s.id, beside: maybe.flatMap((p, i) => (p.from === s.id || p.to === s.id ? [i] : [])) }));
+  const weight = ({ beside }) => beside.reduce((sum, i) => sum + (maybe[i].now ?? maybe[i].sure), 0);
+  return open.filter((s) => s.beside.length).sort((a, b) => weight(b) - weight(a));
 }
 
 /** The question that waits for this building's own secretary on `day`: {by, at}, or null. Any answer of today, from the

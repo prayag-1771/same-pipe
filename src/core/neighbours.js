@@ -2,6 +2,8 @@
 // few neighbours, and the question walks from site to site. Everything that comes back was
 // written by someone else, so it is checked field by field, and only plain, bounded values
 // are kept.
+import { checkedTold } from "./notes.js";
+
 export const MOST_SITES = 24;
 export const PATIENCE_MS = 6000;
 
@@ -42,6 +44,7 @@ export function checkedSite(raw, address) {
       chlorine: ["none", "ok"].includes(d?.chlorine) ? d.chlorine : undefined,
       came: clock(d?.came), reported: clock(d?.reported), looked: clock(d?.looked),
       question: clock(d?.question?.at) && NAME.test(d.question.by ?? "") ? { by: d.question.by.slice(0, 40), at: d.question.at } : undefined,
+      told: checkedTold(d?.told),
       ill: ["none", "some", "3 or more"].includes(d?.ill) ? d.ill : "none",
       colours: (Array.isArray(d?.colours) ? d.colours : []).filter((c) => ["yellow", "brown", "black"].includes(c)),
       smell: d?.smell === true,
@@ -51,7 +54,7 @@ export function checkedSite(raw, address) {
   return {
     id, address, live: raw.live === true, x, y, arrives: raw.arrives, homes, days,
     name: text(raw.name, 60) || id, nameHi: text(raw.nameHi, 60), kind: text(raw.kind, 40),
-    fedBy: raw.fedBy === "main" || NAME.test(raw.fedBy || "") ? raw.fedBy : undefined,
+    fedBy: raw.fedBy === "main" || NAME.test(raw.fedBy || "") ? raw.fedBy : undefined, opens: clock(raw.opens),
     page: webAddress(raw.page || "./", address),
     neighbours: (Array.isArray(raw.neighbours) ? raw.neighbours : []).slice(0, 8)
       .map((n) => webAddress(n, address)).filter(Boolean),

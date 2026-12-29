@@ -7,14 +7,15 @@ import { askAround, checkedSite, readPublicFile } from "../core/neighbours.js";
 import { neighbourFile } from "../core/building.js";
 import { recordOf } from "../core/ask.js";
 import { newcomerAddress, newcomerFile, unpacked } from "../core/newcomer.js";
-import { KINDS, checkedNotes, nearKey, notesUpTo } from "../core/notes.js";
+import { bookFacts, checkedHandOver, tellingOf } from "../core/logbook.js";
+import { KINDS, checkedNotes, checkedTold, nearKey, notesUpTo } from "../core/notes.js";
 import { ROUND_DAY, TRY_OUT, inRound, pageInRound } from "../core/round.js";
 import { stepsOf } from "../core/steps.js";
 import { chanceOfPipe, dayAt, dayName, dirtyNear, follow, minutes, onDay, placeFor } from "../core/story.js";
 import { caretakerMessage, minutesLeft, valveFor, valvePlan } from "../core/valve.js";
 import { checkedWorks, newsFor, withWorks } from "../core/works.js";
-import { Ledger, askInChat } from "./chat.js";
-import { TOO_FEW, ownFacts, stillToAsk, traceFacts } from "../core/facts.js";
+import { Ledger, askInChat, sendInChat } from "./chat.js";
+import { TOO_FEW, ownFacts, stillToAsk, traceFacts, typedNotes } from "../core/facts.js";
 import { House } from "./house.js";
 import { closedWords, newsWords } from "./news.js";
 import { shuffledPanes } from "./panes.js";
@@ -22,15 +23,15 @@ import { stayAtPart } from "./parts.js";
 import { openTown } from "./town/open.js";
 import { coatOf } from "./town/paint.js";
 import { modelView } from "./town/view.js";
-import { Playback } from "./playback.js";
 import { Progress, stepSentence } from "./progress.js";
 import { Question, glassOf } from "./question.js";
 import { keepLooking, nextLook, noRound, pageHere, roundHere, startRound } from "./round.js";
 import { StripTest } from "./strip.js";
+import { Talk } from "./talk.js";
 import { WORDS } from "./words.js";
 import { ASK_WORDS, ROUND_WORDS } from "./words-ask.js";
 import { LIVE_WORDS } from "./words-live.js";
-import { FRONT, HERE as ME, MODE, NEIGHBOURS, OWN, RELAY, TOWN, WORKS } from "./town.js";
+import { FRONT, HERE as ME, MODE, NEIGHBOURS, OWN, RELAY, SIDES, TOWN, WORKS } from "./town.js";
 
 const $ = (id) => document.getElementById(id);
 const percent = (x) => Math.min(99, Math.round(x * 100));
@@ -57,6 +58,8 @@ if (ROUND) {
 const wordsIn = (language) => ({ ...WORDS[language], ...ASK_WORDS[language], ...(LIVE && LIVE_WORDS[language]), ...(ROUND && ROUND_WORDS[language]) });
 const SAID = { en: wordsIn("en"), hi: wordsIn("hi") };
 const NOWHERE = { kind: "none", sure: 0, before: null, roads: [] };
+/** The building whose assistant was recorded asking another one (run.json). */
+const RECORDED = "gulmohar";
 /** What this browser remembers between visits. */
 const KEPT = { mine: {}, near: {}, strips: {}, street: {}, valve: {}, came: {}, joined: {} };
 /** The mark beside each thing the water department tells. */
@@ -100,8 +103,8 @@ const wantsToJoin = (asked) => (neighbourFile(asked) ? { address: neighbourFile(
 export class App {
   /** The page object the assistant's actions use. */
   static page = null;
-  /** The names under which the neighbours' own code hands over their notes. */
-  static handedOver = NEIGHBOURS.map(nearKey);
+  /** The names under which the buildings' own code hands over what their books tell about the street. */
+  static handedOver = [ME, ...NEIGHBOURS].map(nearKey);
 
   constructor() {
     this.language = "en";
@@ -140,13 +143,16 @@ export class App {
     this.calls = 0;
     /** This building's own notes about its street and tank. */
     this.written = [];
-    /** The neighbours the assistant was told to ask since the visitor's last message. */
+    /** The buildings our assistant has asked since the visitor's last message. */
     this.asked = new Set();
-    /** What the neighbours' assistants handed over so far: {id: {asked: true, day, notes}}. */
+    /** What the books told so far, where no server keeps it: {id: {day, list}}. */
     this.told = {};
+    /** The websites our assistant may contact without another question, because somebody has just pressed for it. */
+    this.mayAsk = new Set();
     this.version = 0;
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.progress = new Progress({ calm: this.calm, again: () => this.render() });
+    this.talk = new Talk({ calm: this.calm, again: () => this.me && this.render(), count: (told) => this.hear(Object.fromEntries(told.map(([id, answer]) => [nearKey(id), answer]))) });
   }
 
   // ---- what the page knows ----------------------------------------------------------
@@ -183,9 +189,10 @@ export class App {
 
   /** Every site as published, with the time water usually comes, from everyone's presses, and the way it comes
    *  where the water department has closed a pipe. This visitor's answer and notes are added to this building,
-   *  and to the neighbours what their assistants told, unless only the numbers are wanted. */
+   *  and to every building what its book told, unless only the numbers are wanted. */
   town(told = this.told) {
-    return withUsualTimes(withWorks(this.sites.map((site, i) => (i > 0 ? { ...site, ...told[site.id] } : {
+    const heard = (site) => ({ ...site, days: site.days.map((d) => (told?.[site.id]?.day === d.day ? { ...d, told: { list: told[site.id].list } } : told ? d : { ...d, told: undefined })) });
+    return withUsualTimes(withWorks(this.sites.map(heard).map((site, i) => (i > 0 ? site : {
       ...site,
       // A server has already counted what this visitor told.
       ...(!COUNTED && {
@@ -206,7 +213,7 @@ export class App {
       const { trace, buildings, history } = follow(town, this.day);
       const facts = Object.fromEntries(town.map((s) => [s.id, onDay(s, this.day)]));
       const place = placeFor(this.me.id, trace, facts);
-      const alone = Object.keys(this.told).length ? placeFor(this.me.id, follow(this.town({}), this.day).trace, facts) : place;
+      const alone = town.some((s) => s.days.some((d) => d.told)) ? placeFor(this.me.id, follow(this.town(null), this.day).trace, facts) : place;
       const { near, unsure } = dirtyNear(this.me.id, place, facts);
       const mine = { ...buildings[this.me.id], ...(unsure && buildings[this.me.id].message === "none" && { message: "look" }) };
       const news = newsFor(this.me.id, this.works, this.day);
@@ -299,10 +306,13 @@ export class App {
     return this.works?.days.find((d) => d.day === this.day) ?? null;
   }
 
-  /** The neighbours that have not told yet what happened beside a pipe that is still possible. */
+  /** The buildings whose books can still tell which of the possible pipes it is, the one that can tell most first:
+   *  [{id, opens?}]. The water department knows the pipes. Without one, the page's own numbers have to do. */
   toAsk() {
+    const { steps, alone } = this.today();
     const direct = this.sites.slice(1).filter((s) => this.me.neighbours.includes(s.address)).map((s) => s.id);
-    return stillToAsk({ place: this.today().alone, direct, asked: new Set([...this.asked, ...this.toldToday()]) });
+    const list = this.works ? steps.find((s) => s.kind === "between")?.ask ?? [] : stillToAsk({ place: alone, direct }).filter((id) => !this.toldToday().includes(id)).map((id) => ({ id }));
+    return list.filter(({ id }) => !this.asked.has(id));
   }
 
   /** What goes beside the words of every question in a try-out: which one it is. */
@@ -332,58 +342,90 @@ export class App {
     };
   }
 
-  /** Read every neighbour again and work out where the contamination enters, for the assistant. While two
-   *  pipes are possible, the page names the neighbours to ask first and keeps the numbers back.
-   *  `handed` is what the neighbours' own code gave beside their assistants' words. */
+  /** Read every building again and work out where the contamination enters, for the assistant. While more than one pipe is
+   *  possible, the page names the buildings that can tell what happened beside them, and the assistant chooses whom to ask.
+   *  `handed` is what the buildings' own code gave beside their assistants' words. */
   async tracePipe(handed = {}) {
     await this.ready;
-    this.hear(handed);
+    await this.hear(handed);
     const next = this.toAsk();
     if (next.length) {
-      next.forEach((id) => this.asked.add(id));
-      // Tried with a small model on a laptop: named one after the other, it asks them all.
-      // They are asked only what their published numbers cannot show.
-      const [first, ...others] = next.map((id) => `${id}_water`);
-      const then = others.map((tool) => ` Then call ${tool} with the same request.`).join("");
-      return { ok: false, reason: `The neighbours have not been asked yet. Call ${first} now with the request "Day ${this.day}: did anything happen near you, like digging or a drain problem? Say what, and on which day."${then} Then call website_trace_pipe again for the numbers.` };
+      return this.whoCanTell(next);
     }
     this.showAsking();
     this.sites.slice(1).forEach((s, i) => setTimeout(() => this.stage?.ask(s.id), i * 110));
     await this.askNeighbours();
     this.showAsking(false);
     const silent = this.silent.map((a) => new URL(a).host + new URL(a).pathname);
-    return traceFacts({ ...this.today(), valves: this.today().plan.list, department: closedWords(this.worksToday(), (id) => this.name(id, "en")), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: [...new Set([...this.asked, ...this.toldToday()])] });
+    const [step, found] = ["agents", "found"].map((kind) => this.today().steps.find((s) => s.kind === kind));
+    const beside = [...new Set([...this.asked, ...this.toldToday()])].filter((id) => id !== this.me.id || this.toldToday().includes(id));
+    return { decided: true, ...traceFacts({ ...this.today(), step, found: found?.from ? found : null, valves: this.today().plan.list, department: closedWords(this.worksToday(), (id) => this.name(id, "en")), day: this.day, nameOf: (id) => this.name(id, "en"), silent, asked: beside }) };
   }
 
-  /** The neighbours whose assistants already told what happened up to the day shown. */
+  /** More than one pipe fits what the taps say: the facts an assistant needs to choose whom to ask. */
+  whoCanTell(next) {
+    const maybe = this.worksToday()?.maybe ?? [];
+    const pipes = maybe.length ? maybe.map((p) => ({ ...p, chance: p.now ?? p.sure })) : this.today().alone.roads.slice(0, 2).map((r) => ({ from: r.from, to: this.today().alone.before, chance: r.chance }));
+    const words = (p) => `${this.name(p.from, "en")} to ${this.name(p.to, "en")}`;
+    return {
+      ok: false, decided: false, possiblePipes: pipes.map((p) => `${words(p)}, ${percent(p.chance)}%`),
+      whoCanTell: next.map(({ id, opens }) => ({
+        building: id === this.me.id ? "our own building" : this.name(id, "en"), tool: id === this.me.id ? "website_look_in_our_book" : `${id}_water`,
+        standsBeside: pipes.filter((p) => [p.from, p.to].includes(id)).map(words), ...(opens && { people: `nobody is there before ${opens}, but its assistant can look into its book` }),
+      })),
+      next: `Choose the one building that can tell most, and call its tool with the request "Day ${this.day}: did anything happen in the street near you, like digging or a broken drain? Say what, on whose side, and on which day." Then call website_trace_pipe again.`,
+    };
+  }
+
+  /** The buildings whose assistants already told what stands in their books about the days up to the one shown. */
   toldToday() {
-    return Object.keys(this.told).filter((id) => this.told[id].day >= this.day);
+    return this.today().town.filter((s) => s.days.some((d) => d.day === this.day && d.told)).map((s) => s.id);
   }
 
-  /** Keep what the neighbours' own code handed over. It counts as evidence from now on. */
-  hear(handed) {
-    const news = this.sites.slice(1).filter(({ id }) => Array.isArray(handed[nearKey(id)]) && !(this.told[id]?.day >= this.day));
-    for (const { id } of news) {
-      this.told[id] = { asked: true, day: this.day, notes: checkedNotes(handed[nearKey(id)]) };
+  /** What a building's own code handed over beside its assistant's words counts as evidence from now on. In a try-out our
+   *  server has the other building's confirm and publish it, and the water department looks again. */
+  async hear(handed) {
+    const known = this.toldToday();
+    const news = this.sites.map(({ id }) => [id, checkedHandOver(handed[nearKey(id)])]).filter(([id, answer]) => answer && !known.includes(id) && !this.confirming?.has(id));
+    this.confirming = new Set([...(this.confirming ?? []), ...news.map(([id]) => id)]);
+    for (const [id, { day, entries, list }] of news) {
+      this.handed = { ...this.handed, [id]: { day, entries, list } }; // scripts/record.mjs keeps it with a recorded talk.
+      if (!ROUND) {
+        this.told[id] = { day: Math.min(day, this.day), list: checkedTold({ list }).list };
+      } else if (await this.tell("heard", { from: id, entries })) {
+        this.asked.add(id); // Its website does not confirm it, so it does not count.
+      }
+      this.confirming.delete(id);
     }
     if (news.length) {
+      await (ROUND ? this.askNeighbours(true) : null);
       this.changed();
     }
   }
 
-  /** A recorded run starts from the numbers alone, on the day it was recorded. */
-  startRun(day) {
-    this.stopPlaying();
-    this.played = true;
-    this.told = {};
-    this.setDay(day);
+  /** What our own book tells about the street, for our own assistant. In a try-out and on the recorded days our server
+   *  reads it. */
+  async lookInOurBook(day = this.day) {
+    await this.ready;
+    const answer = COUNTED && !ROUND ? await tellingOf(notesUpTo(this.town()[0], day), [], { day }) : await fetch(new URL(`live/${ROUND ?? "days"}/api/book`, HERE), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ day }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    return answer ? bookFacts(this.me, answer, (id) => SIDES.find((s) => s.id === id)?.name ?? this.name(id, "en"), (d) => dayAt(this.me, d)) : { ok: false, reason: "Our book cannot be read at the moment." };
   }
 
-  /** How likely the first pipe was from the numbers alone, and is now. */
-  numbers() {
-    const { alone, trace, place } = this.today();
-    const [first] = alone.roads;
-    return { from: percent(first?.chance ?? 0), to: percent(first ? chanceOfPipe(trace, first.from, place.before) : 0) };
+  /** One press lets our assistant ask the ones of the buildings beside the pipes that are still possible, and only those.
+   *  It asks in the chat below, so everything it does can be read there too. */
+  async askAssistants() {
+    this.asked.clear();
+    const next = this.toAsk().map(({ id }) => id);
+    this.mayAsk = new Set(this.sites.filter((s) => next.includes(s.id)).map((s) => new URL(s.address).host));
+    this.talk.begin(next);
+    if (!await sendInChat(this.words.askAgents)) {
+      this.talk.replay("");
+    }
+  }
+
+  /** Whether the visitor's press already covers contacting this website, for the kit's own question before each contact. */
+  mayContact(host) {
+    return this.talk.state === "live" && this.mayAsk.has(host);
   }
 
   /** Count this visitor's own tap once a day. Saying it again replaces the earlier answer. `gate` says that it is the
@@ -425,7 +467,7 @@ export class App {
         ...(this.today().steps.length > 0 && { whatHappenedByItself: this.stepWords() }),
         contaminationEnters: this.entry(place), tankValve: this.valveNow(valve),
         warning: LIVE ? "written on this page, ready to share with the WhatsApp button" : "written on this page for the homes, not sent: it waits for the visitor's yes",
-        neighboursWhoMayKnowWhy: this.toAsk().map((id) => this.name(id, "en")),
+        neighboursWhoMayKnowWhy: this.toAsk().map(({ id }) => this.name(id, "en")),
       }),
     };
   }
@@ -608,8 +650,11 @@ export class App {
     const today = this.worksToday();
     const shut = place.kind === "pipe" && today?.closed.find((p) => p.to === place.before);
     const near = ["tank", "alone"].includes(place.kind) ? [place.before] : [...place.roads.slice(0, 2).map((r) => r.from), place.before];
-    const notes = town.filter((s) => near.includes(s.id))
-      .flatMap((s) => notesUpTo(s, this.day).map((n) => ({ name: s.name, day: n.day, text: n.text })));
+    // An entry in a book is private. Only what its building told goes into the letter.
+    const notes = town.filter((s) => near.includes(s.id)).flatMap((s) => [
+      ...typedNotes(s, this.day).map((n) => ({ name: s.name, day: n.day, text: n.text })),
+      ...(s.days.findLast((d) => d.day <= this.day && d.told)?.told.list ?? []).map((t) => ({ name: s.name, day: t.day, text: SAID.en.told(t.what, t.beside && this.name(t.beside, "en")) })),
+    ]);
     return {
       ok: true,
       text: departmentLetter({
@@ -668,7 +713,8 @@ export class App {
   // ---- starting up ---------------------------------------------------------------------
 
   async start() {
-    const day = Number(new URLSearchParams(location.search).get("day"));
+    const asked = new URLSearchParams(location.search);
+    const day = asked.has("run") ? ROUND_DAY : Number(asked.get("day")); // The assistants were recorded on that day.
     if (TOWN.days.some((d) => d.day === day)) {
       this.day = day;
     }
@@ -702,6 +748,9 @@ export class App {
     // What happened before the page was opened stands there at once.
     this.opened = true;
     this.progress.showAll(this.today().steps);
+    if (ME === RECORDED && !COUNTED) {
+      this.talk.show(); // The recorded days show the recorded talk that belongs to them.
+    }
     this.render();
     this.pressFromLink();
     this.keepLooking();
@@ -917,7 +966,6 @@ export class App {
     this.renderInvite(w);
     this.renderQuestion(w);
     $("assistant-heading").textContent = w.askTitle(this.name(this.me.id));
-    this.playback?.render();
     this.stage?.show(this.townView());
     this.openHouse(this.house, false);
   }
@@ -964,6 +1012,7 @@ export class App {
     $("live-say").textContent = this.day !== TOWN.today ? w.liveOlder(this.dayName(this.day))
       : asker ? [w.liveOther(this.name(asker.id), this.published(asker).reported), question ? "" : w.liveKnown(this.name(asker.id))].join(" ").trim()
       : !steps.length ? w.liveStart : has("started") || has("dry") ? w.liveDone : has("waits") ? w.liveOver : steps.some((s) => s.kind === "people" && s.open) ? w.liveWaits
+      : this.talk.busy ? w.liveTalk : steps.some((s) => s.kind === "between" && s.open) ? w.liveBetween
       : has("tank") ? w.liveTank : has("gate") ? w.liveGate : has("few") || has("points") ? w.liveFew : w.liveAsked;
   }
 
@@ -1103,10 +1152,10 @@ export class App {
   renderActed(w) {
     const { steps } = this.today();
     this.progress.render(this.opened ? steps : [], {
-      w, name: (id) => this.name(id), me: this.me.id,
+      w, name: (id) => this.name(id), me: this.me.id, talk: this.talk,
       page: ROUND && ((id) => (id === "works" ? pageInRound(WORKS.page, ROUND) : this.sites.find((s) => s.id === id)?.page)),
       act: {
-        answer: ROUND && (() => this.letThemAnswer()), look: (water) => this.lookedAtStreet(water), next: ROUND && `./?day=${ROUND_DAY + 1}`,
+        answer: ROUND && (() => this.letThemAnswer()), ask: this.canChat && COUNTED && (() => this.askAssistants()), look: (water) => this.lookedAtStreet(water), next: ROUND && `./?day=${ROUND_DAY + 1}`,
         read: () => this.goTo("warn", "send"), letter: () => this.goTo("letter-title", "copy-letter"),
       },
     });
@@ -1175,18 +1224,21 @@ export class App {
       answer = (place.kind === "tank" ? w.inTank : place.heard ? w.enters : w.entersBack)(this.name(place.before), percent(place.sure));
     }
     $("pipe-answer").textContent = answer;
-    // What a neighbour told counts as evidence, so the page shows where each pipe stood before.
-    const told = this.toldToday().filter((id) => alone.roads.some((r) => r.from === id));
-    const shown = told.length ? alone.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2).map(({ from, chance }) => ({ from, before: chance, chance: chanceOfPipe(trace, from, place.before) })) : roads;
+    // What a neighbour told counts as evidence, so the page shows where each pipe stood before. The water department
+    // publishes that. Without one the page's own numbers have to do.
+    const maybe = this.worksToday()?.maybe ?? [];
+    const told = this.toldToday().filter((id) => (maybe.length ? maybe.some((p) => [p.from, p.to].includes(id)) : alone.roads.some((r) => r.from === id)));
+    const shown = maybe.length ? maybe.slice(0, 2).map(({ from, to, sure, now }) => ({ from, to, chance: now ?? sure, ...(told.length && { before: sure }) }))
+      : (told.length ? alone.roads.filter((r) => r.chance >= 0.15 && r.from !== "main").slice(0, 2).map(({ from, chance }) => ({ from, before: chance, chance: chanceOfPipe(trace, from, place.before) })) : roads).map((r) => ({ ...r, to: place.before }));
     $("roads-box").hidden = this.asking || shown.length < 2;
     $("roads-title").textContent = told.length ? w.roadsAsked(told.map((id) => this.name(id)).join(w.and)) : shut ? w.roadsMap : w.roadsTwo;
     $("roads").replaceChildren(...shown.map((r) => {
       const pipe = make("i", "road-pipe", make("b"), r.before === undefined ? null : make("u"));
       pipe.style.setProperty("--share", String(r.chance));
       pipe.style.setProperty("--before", String(r.before ?? 0));
-      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(place.before))), pipe, make("strong", "reading", `${percent(r.chance)}%`), r.before === undefined ? null : make("small", "", w.before(percent(r.before))));
+      return make("li", "", make("span", "", w.roadFrom(this.name(r.from), this.name(r.to))), pipe, make("strong", "reading", `${percent(r.chance)}%`), r.before === undefined ? null : make("small", "", w.before(percent(r.before))));
     }));
-    $("roads-works").hidden = this.asking || !shut || !told.length || shown.length < 2;
+    $("roads-works").hidden = this.asking || !shut || !told.length || shown.length < 2 || maybe.length > 0;
     $("roads-works").textContent = shut ? w.roadsWorks(this.name(shut.from)) : "";
     const somewhere = ["pipe", "tank"].includes(place.kind);
     $("looks").hidden = !somewhere;
@@ -1208,13 +1260,19 @@ export class App {
       const chance = make("span", "chance", known ? make("i") : null, !known ? w.noChance : trace.chance[s.id] < 0.01 ? w.rare : `${percent(trace.chance[s.id])}%`);
       chance.style.setProperty("--dirt", String(trace.chance[s.id]));
       const lines = rows([make("td", "", s.arrives), name, make("td", "", this.newestAnswer(w, s)), make("td", "", chance)],
-        [facts[s.id].chlorine && w.chlorineSaid[facts[s.id].chlorine], ...notesUpTo(s, this.day).map((n) => `${this.dayName(n.day)}: ${n.text}`)].filter(Boolean), ours ? "mine" : "");
+        [facts[s.id].chlorine && w.chlorineSaid[facts[s.id].chlorine], ...typedNotes(s, this.day).map((n) => `${this.dayName(n.day)}: ${n.text}`), ...this.toldBy(w, s)].filter(Boolean), ours ? "mine" : "");
       lines.forEach((line) => {
         line.addEventListener("pointerenter", () => this.stage?.plates.hover(s.id));
         line.addEventListener("pointerleave", () => this.stage?.plates.hover(null));
       });
       return lines;
     }));
+  }
+
+  /** What a building's assistant told about its street, up to the day shown. */
+  toldBy(w, site) {
+    const told = site.days.findLast((d) => d.day <= this.day && d.told)?.told;
+    return !told ? [] : told.list.length ? told.list.map((t) => w.toldLine(w.told(t.what, t.beside && this.name(t.beside), t.day))) : [w.toldLine(w.toldNothing)];
   }
 
   /** What a building's homes say today, or their last answer while it is still used. */
@@ -1250,10 +1308,12 @@ export class App {
     }));
   }
 
-  /** What happened near this building: published notes, and this visitor's own, which can go. */
+  /** What happened near this building: its book, where the entries have a time, and this visitor's own notes, which can go. */
   renderNear(w) {
+    const book = this.written.some((n) => n.at);
+    $("near-why").textContent = book ? w.nearBook : w.nearWhy;
     const lines = this.me.days.filter((d) => d.day <= this.day).flatMap(({ day }) => [
-      ...this.written.filter((note) => note.day === day).map(({ text, id, mine }) => make("li", "", make("span", "", `${this.dayName(day)}: ${text}`), mine ? this.removing(w, "note", { remove: id }) : null)),
+      ...this.written.filter((note) => note.day === day).map(({ text, at, id, mine }) => make("li", "", make("span", "", `${this.dayName(day)}${at ? `, ${at}` : ""}: ${text}`), mine ? this.removing(w, "note", { remove: id }) : null)),
       ...this.liveNotes(w, day),
       ...(this.near[day] ?? []).map(({ text }, i) => {
         const remove = make("button", "plain", w.nearRemove);
@@ -1436,7 +1496,7 @@ export class App {
     const { came, question, looked } = this.published(seen);
     const asked = question && (looked ? w.questionDone(question.at, looked) : w.questionSent(question.at));
     $("house-said").textContent = `${w.arrivesAt(seen.arrives)}. ${came ? `${w.cameToday(came)} ` : ""}${w.thHomes}: ${w.homesSaid(facts[id].dirty, facts[id].clean)}.${asked ? ` ${asked}.` : ""}`;
-    $("house-notes").replaceChildren(...notesUpTo(seen, this.day).map((n) => make("blockquote", "", `${this.dayName(n.day)}: ${n.text}`)));
+    $("house-notes").replaceChildren(...[...typedNotes(seen, this.day).map((n) => `${this.dayName(n.day)}: ${n.text}`), ...this.toldBy(w, seen)].map((text) => make("blockquote", "", text)));
     $("house-link").href = this.pageOf(site);
     $("house-link").hidden = id === this.me.id;
     if (focus) {
@@ -1445,18 +1505,14 @@ export class App {
   }
 
   /** The assistants' own events: when one building's assistant asks another's, show it. */
-  heard({ kind, phase, network, status, id }) {
+  heard(event) {
+    const { kind, phase, network, status, id, tool, toolKind } = event;
     if (kind === "run" && phase === "start") {
       this.asked.clear();
-      if (this.played) {
-        // What a recording told is not evidence for the visitor's own question.
-        this.playback.stop();
-        this.played = false;
-        this.told = {};
-        this.changed();
-      }
-      return;
+    } else if (kind === "tool" && phase === "start" && toolKind === "remote network") {
+      this.asked.add(String(tool).replace(/_water$/, ""));
     }
+    this.talk.hear(event, { me: this.me.id, siteAt: (host) => this.sites.find((s) => new URL(s.address).host === host)?.id, settled: () => this.toldToday().length > 0 });
     if (kind !== "remote_call" || !["start", "end"].includes(phase)) {
       return;
     }
@@ -1500,7 +1556,6 @@ export class App {
     $("language-en").addEventListener("click", () => this.setLanguage("en"));
     $("language-hi").addEventListener("click", () => this.setLanguage("hi"));
     $("play").addEventListener("click", () => this.playDays());
-    this.playback = $("run-play") ? new Playback(this, ROUND && "./?run") : null;
     this.listenToTown();
     this.ledger = new Ledger($("ledger"));
     document.querySelectorAll("[data-ask]").forEach((chip) => chip.addEventListener("click", () => askInChat(chip.textContent)));
@@ -1702,11 +1757,4 @@ if (typeof window !== "undefined") {
     $("verdict").textContent = "This page could not read its own water file. Please reload.";
   });
   stayAtPart();
-  // The front page's link to the recorded run plays it at once.
-  if (App.page.playback && new URLSearchParams(location.search).has("run")) {
-    App.page.ready.then(() => {
-      $("assistant").scrollIntoView();
-      setTimeout(() => App.page.playback.play(), 1500);
-    });
-  }
 }

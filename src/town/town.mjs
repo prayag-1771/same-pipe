@@ -10,8 +10,11 @@
 // first home reports, and on day 4 the whole supply is nine minutes late. There the four buildings behind the closed
 // pipe get it later still, because it comes round by Green Park.
 // Day 3 is the day that counts. `reported` is when the first home says its water is brown. Its building's website asks
-// all the others at once. Five have an answer from the last two days. Lakeview Towers and Palm Grove have none, so
-// their secretaries are asked: `question` is when, and `looked` is when they pressed one glass.
+// all the others at once. Four have an answer from the last two days. Lakeview Towers, Palm Grove and the school have
+// none, so their secretaries are asked: `question` is when, and `looked` is when they pressed one glass.
+// The school is closed at that hour: `opens` is when somebody is there. So two pipes stay possible, and no valve moves.
+// But its website's assistant can still read the guard's logbook, and `told` is what it told the assistant that asked:
+// whether a drain broke or the road was dug up, on whose side, and on which day. The book itself stays with the school.
 // Two pipes leak. The second one shows only on day 4, when the first is closed and clean water passes Lakeview Towers.
 
 export const TOWN = {
@@ -49,12 +52,22 @@ export const BUILDINGS = [
   },
   {
     id: "vidyalaya", name: "Saraswati School", nameHi: "सरस्वती विद्यालय", kind: "school", homes: 6, x: 240, y: 285, arrives: "06:04",
-    came: { 1: "06:04", 2: "06:04", 3: "06:04", 4: "06:13" },
-    neighbours: ["shanti", "gulmohar", "palm"],
-    days: { 1: [0, 3], 2: [0, 4], 3: [0, 3], 4: [0, 4], 5: [0, 4] },
+    neighbours: ["shanti", "gulmohar", "palm"], opens: "08:00", question: { 3: { by: "gulmohar", at: "06:10" } },
+    days: { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [0, 4], 5: [0, 4] },
+    told: { 3: { by: "gulmohar", at: "06:15", list: [{ what: "drain", beside: "gulmohar", day: 1 }] } },
+    // The logbook at the gate. The guard writes in Hindi, the office in English, and most of it is about other things.
+    // Three entries speak of a drain, and only one of them broke in the street: a search for words is not enough here.
     notes: [
-      { day: 1, kind: "drain", text: "Road dug up outside Gate 2 for an internet cable. The crew hit the drain pipe and covered it the same evening." },
-      { day: 3, kind: "drain", text: "Bad smell from the covered pit outside Gate 2, on the Gulmohar side." },
+      { day: 1, at: "08:05", text: "Assembly bell not working. Electrician called." },
+      { day: 1, at: "10:30", text: "कक्षा 6 ने पोस्टर बनाए: शांति कुंज की तरफ़ वाली नाली साफ़ रखो।" },
+      { day: 1, at: "11:20", text: "गेट 2 के बाहर, गुलमोहर की तरफ़, इंटरनेट केबल के लिए सड़क खोदी गई। मज़दूरों से नाली की पाइप टूट गई।" },
+      { day: 1, at: "17:40", text: "मज़दूर शाम को गड्ढा मिट्टी से भरकर चले गए।" },
+      { day: 2, at: "09:15", text: "कक्षा 4 की एक छात्रा सीढ़ी से गिर गई। माँ को फ़ोन किया।" },
+      { day: 2, at: "11:50", text: "Boys' toilet drain blocked. Sweeper cleared it." },
+      { day: 2, at: "13:00", text: "Milk van parked in front of Gate 1 again." },
+      { day: 2, at: "16:30", text: "गेट 2 के बाहर बदबू आ रही है।" },
+      { day: 2, at: "19:00", text: "स्कूल बंद किया। सुबह 08:00 बजे खुलेगा।" },
+      { day: 4, at: "11:10", text: "जल विभाग के लोग आए। गेट 2 के बाहर की पाइप बदल दी।" },
     ],
   },
   {

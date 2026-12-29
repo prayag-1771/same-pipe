@@ -30,6 +30,7 @@ const panels = [...document.querySelectorAll(".panel")];
 const ICONS = {
   asked: "M4 4h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm15 5h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-2-2v-1.500h7a3 3 0 0 0 3-3z",
   start: "M10.700 2.500h2.600v9h-2.600zM7 5.300l1.500 2.200a6 6 0 1 0 7 0L17 5.300a8.600 8.600 0 1 1-10 0z",
+  between: "M6.5 3H18a1.5 1.5 0 0 1 1.5 1.5v16H7A2.5 2.5 0 0 1 4.5 18V5a2 2 0 0 1 2-2zM7 16.5a1.2 1.2 0 0 0 0 2.4h10.5v-2.4zM8.5 6.5v1.8h7V6.5zm0 3.700V12h5v-1.8z",
   answers: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   closed: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM6 10.500h12v3H6z",
   round: "M3 5h2v10H3zM19 9h2v10h-2zM6 7h7a2 2 0 0 1 2 2v2h3v6h-7a2 2 0 0 1-2-2v-2H6z",
@@ -214,7 +215,7 @@ function openJob(id, { quiet = false } = {}) {
   $("job-text").replaceChildren(...job.text.map((textContent) => make("p", { textContent })));
   writeRows($("job-rows"), job.rows);
   $("job-tags").replaceChildren(...job.tags.map((textContent) => make("li", { textContent })));
-  writeSteps($("job-table"), { closed: "found", round: "ways", start: "ways" }[job.kind] ?? job.kind, job.head, job.table);
+  writeSteps($("job-table"), { closed: "found", between: "found", round: "ways", start: "ways" }[job.kind] ?? job.kind, job.head, job.table);
   $("job-start").hidden = job.kind !== "start";
   $("job-bar").hidden = !job.test;
   if (job.test) {

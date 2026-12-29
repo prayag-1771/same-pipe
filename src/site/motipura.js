@@ -3,7 +3,6 @@
 import city from "../city/city.json" with { type: "json" };
 import { clockOf } from "../core/arrival.js";
 import { checkedSite } from "../core/neighbours.js";
-import { checkedNotes } from "../core/notes.js";
 import { follow, minutes, onDay, whereItEnters } from "../core/story.js";
 import { checkedWorks, withWorks } from "../core/works.js";
 import { morningFile, waterFile, worksFile } from "../town/publish.mjs";
@@ -14,11 +13,11 @@ export const ME = "gulmohar";
 const address = (id) => `https://motipura.example/${id}/`;
 /** What the water department did on each day: the pipes it closed, and the way the water took round them. */
 export const works = checkedWorks(worksFile(city, address), address(WORKS.id));
-export const sites = withWorks([...BUILDINGS].sort((a, b) => (b.id === ME) - (a.id === ME)).map((b) => checkedSite(waterFile(b, address), address(b.id))), works);
+/** The whole town as its websites publish it, with what the school's assistant told from the guard's book. */
+export const told = withWorks([...BUILDINGS].sort((a, b) => (b.id === ME) - (a.id === ME)).map((b) => checkedSite(waterFile(b, address), address(b.id))), works);
+/** The same town by its taps alone, as if no assistant had been asked. */
+export const sites = told.map((s) => ({ ...s, days: s.days.map(({ told: _, ...day }) => day) }));
 export const nameOf = (id) => sites.find((s) => s.id === id)?.name ?? id;
-
-/** The same town after the agents beside the two possible pipes told what happened near them. */
-export const told = sites.map((s) => (["vidyalaya", "palm"].includes(s.id) ? { ...s, asked: true, notes: checkedNotes(BUILDINGS.find((b) => b.id === s.id).notes) } : s));
 
 /** The third morning at the minute of the first report: one home at Gulmohar Residency says dirty, and nobody has been asked. */
 export const atReport = sites.map((s) => (s.id === ME ? s : checkedSite(morningFile(BUILDINGS.find((b) => b.id === s.id), TOWN.today, address), address(s.id))));

@@ -33,6 +33,22 @@ export const MAPS_TRIED = 240;
 export const NEAR = { drain: 8, dug: 3, nothing: 0.6 };
 
 /**
+ * What was told at one end of a pipe, as logs of how much likelier a leak in it gets. `near` is from nearBy():
+ * [{what, beside?}]. Where the book names a side, only the pipe to that neighbour gets likelier: {named: Map(neighbour ->
+ * log), rest: log for every other pipe there}. Nobody asked: nothing changes.
+ */
+export function besideLogs(near) {
+  const named = new Map();
+  for (const { what, beside } of (near ?? []).filter((n) => n.beside)) {
+    named.set(beside, Math.max(named.get(beside) ?? -Infinity, Math.log(NEAR[what])));
+  }
+  const rest = !near ? 0 : named.size || !near.length ? Math.log(NEAR.nothing) : Math.max(...near.map(({ what }) => Math.log(NEAR[what])));
+  return { named, rest };
+}
+/** The same for the one pipe to `other`. */
+export const besideLog = ({ named, rest }, other) => named.get(other) ?? rest;
+
+/**
  * A chlorine strip dipped in the street tap. Sewage uses up the chlorine that keeps pipe water safe,
  * often before anyone sees or smells it. But where water comes for an hour a day, clean pipes can
  * have little chlorine too. If 9 in 10 dirty taps and 3 in 10 clean ones have almost none, "none"
@@ -121,8 +137,8 @@ function chlorineEvidence(chlorine) {
 /**
  * Work out where the contamination enters and how likely each building is to get dirty water.
  * Each building is {id, x, y, minute, fedBy?, dirty, clean, pipeTap?, chlorine?, ago?, near?}. `ago` is how many
- * days old its answer is. `near` is what its assistant told: "drain", "dug" or "nothing". It is left out for a
- * building nobody asked.
+ * days old its answer is. `near` is what its assistant told about its street: [{what: "drain" | "dug", beside?: the
+ * neighbour on whose side}], empty when nothing happened. It is left out for a building nobody asked.
  *
  * Returns {
  *   homesDirty, signs, alarm,
@@ -146,7 +162,8 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
   const homes = buildings.map(homesEvidence);
   // Both are about the street pipe, before the building's own tank.
   const tap = buildings.map((b) => aged(pipeTapEvidence(b.pipeTap) + chlorineEvidence(b.chlorine), b.ago));
-  const near = buildings.map((b) => Math.log(NEAR[b.near] ?? 1));
+  const near = buildings.map((b) => besideLogs(b.near));
+  const ids = buildings.map((b) => b.id);
   const random = seeded(seed);
   // Every weight is divided by e^highest, so large towns do not overflow. No subtree can
   // hold more evidence than all the building evidence above 0 put together.
@@ -182,7 +199,7 @@ export function traceDirt(buildings, { maps = MAPS_TRIED, seed = 7 } = {}) {
     const pipeWeight = new Float64Array(n);
     const above = new Float64Array(n);
     for (const i of order) {
-      pipeWeight[i] = Math.exp(below[i] - highest + near[i] + (from[i] >= 0 ? near[from[i]] : 0));
+      pipeWeight[i] = Math.exp(below[i] - highest + besideLog(near[i], ids[from[i]]) + (from[i] >= 0 ? besideLog(near[from[i]], ids[i]) : 0));
       const tankWeight = TANK_PRIOR * Math.exp(homes[i] - highest);
       above[i] = pipeWeight[i] + (from[i] >= 0 ? above[from[i]] : 0);
       dirtyMass[i] += above[i] + tankWeight;

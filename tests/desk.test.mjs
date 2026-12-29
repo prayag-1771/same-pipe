@@ -62,7 +62,7 @@ test("the desk on each of the five days", () => {
   assert.deepEqual(DAYS.map((d) => d.jobs.map((j) => j.kind)), [
     ["answers"],
     ["answers"],
-    ["closed", "round", "drink", "test", "asked"],
+    ["closed", "round", "drink", "test", "between", "asked"],
     ["answers", "closed", "round", "drink", "mended", "mended", "asked"],
     ["asked", "answers", "tank"],
   ]);
@@ -92,15 +92,34 @@ test("the backup supply is one click: the button says what it does, and the clic
 
 test("the desk shows how each website came to its answer, and who has not pressed yet", () => {
   const { small, table } = job(DAYS[2], "asked");
-  assert.equal(small, "Its website asked the other 7, and all have answered");
+  assert.equal(small, "Its website asked the other 7, and 6 have answered");
   const say = Object.fromEntries(table.map(([name, how]) => [name, how]));
   assert.equal(say["Shanti Kunj"], "Clean, its homes answered yesterday");
   assert.equal(say["Lakeview Towers"], "Dirty, secretary asked at 06:10, pressed at 06:14");
   assert.equal(say["Gulmohar Residency"], "Dirty, a home reported it at 06:10");
+  assert.equal(say["Saraswati School"], "Nothing yet, closed until 08:00, so nobody can look");
   const open = SITES.map((s) => (["lakeview", "palm"].includes(s.id) ? { ...s, days: s.days.map((d) => (d.day === 3 ? { ...d, dirty: 0, clean: 0, pipeTap: undefined, looked: undefined } : d)) } : s));
   const waiting = deskDay(desk, open, 3);
   assert.deepEqual([waiting.shut, waiting.jobs[0].kind, waiting.jobs[0].small], [0, "asked", "2 of 7 websites still wait for a secretary"]);
   assert.match(job(DAYS[4], "asked").title, /^Green Park reported bad water at 06:19/);
+});
+
+test("the desk shows the pipes that the taps cannot tell apart, and what an assistant's answer did to them", () => {
+  const told = job(DAYS[2], "between");
+  assert.equal(told.title, "Saraswati School's assistant told what happened in the street");
+  assert.equal(told.small, "55% sure before, 94% after");
+  assert.deepEqual(told.rows, [["Saraswati School", "Day 1: a drain broke, on the side of Gulmohar Residency"]]);
+  assert.deepEqual(told.table, [["Saraswati School to Gulmohar Residency", "55%, now 94%", true], ["Shanti Kunj to Saraswati School", "43%, now 6%", false]]);
+  assert.match(job(DAYS[2], "closed").text[0], /The taps alone left 55% for it, and what Saraswati School's assistant told settled it/);
+  const quiet = SITES.map((s) => ({ ...s, days: s.days.map(({ told: _, ...d }) => d) }));
+  const before = deskDay(desk, quiet, 3);
+  assert.deepEqual([before.shut, before.level, before.headline], [0, "care", "Two pipes are possible, so no valve moves yet"]);
+  assert.deepEqual([before.jobs[0].kind, before.jobs[0].small], ["between", "55% and 43%. A valve needs 90%"]);
+  assert.match(before.jobs[0].text[0], /The books at Saraswati School and Shanti Kunj may tell/);
+  assert.deepEqual(before.marks.map((m) => m.text), ["55%", "43%"]);
+  drawable(before, "two pipes");
+  before.jobs.forEach((j) => drawable(j, j.title));
+  spoken(before).forEach((text) => assert.doesNotMatch(text, /undefined|NaN|null/, text));
 });
 
 test("the desk says the same as the file the department publishes", () => {
@@ -249,5 +268,5 @@ test("After a pipe test the assistant gets finished sentences, and never both ou
 
 test("The assistant is told in one sentence which buildings get the tanker, and how much each", () => {
   const { why } = deskFacts(DAYS[2]).onTheDesk.find((j) => j.what.startsWith("Drinking water"));
-  assert.match(why, /^A tanker brings 800 litres to Lakeview Towers for 20 homes, 720 litres to Sai Krupa Society for 18 homes and 1,120 litres to Ashirwad Apartments for 28 homes\. No other building needs one\./);
+  assert.match(why, /^A tanker brings 1,280 litres to Lakeview Towers for 32 homes, 720 litres to Sai Krupa Society for 18 homes and 1,120 litres to Ashirwad Apartments for 28 homes\. No other building needs one\./);
 });

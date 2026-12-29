@@ -18,8 +18,10 @@ const LOOKS = 4;
  *  reported, how many of those answers are from a day or two before, and how many of the asked secretaries press. */
 export const ASKING = { records: 0.7, older: 0.3, press: 0.9 };
 export const LONGEST = 12;
-/** Pipes less likely than this are not worth a line. */
+/** Pipes less likely than this are not worth a line, */
 const WORTH = 0.03;
+/** and from here on a pipe is one of those that are still possible. */
+const POSSIBLE = 0.15;
 
 const count = (said, of) => Object.values(said).reduce((n, s) => n + of(s), 0);
 const NORMAL = () => ({ shut: [], open: [] });
@@ -27,9 +29,10 @@ const ranked = (pipes) => [...pipes].filter(([, chance]) => chance >= WORTH).sor
 
 /**
  * The loop on a network of pipes. `city` answers for the homes and the workers:
- *   morning(state, day, first) {said: {place: {dirty, clean, tap?, chlorine?, ago?}}, dry: [places without water], truth},
+ *   morning(state, day, first) {said: {place: {dirty, clean, tap?, chlorine?, ago?}}, dry: [places without water], truth, near?},
  *                        or null when that morning has not come yet. `first` says that a case starts with it, so
  *                        answers of the two days before may stand in: `ago` is their age. `truth` is only passed on.
+ *                        `near` is what the buildings' assistants told about their streets, see suspects().
  *   tap(place)           what somebody sees at the street tap there, or null when nobody can look today
  *   starts(day)          whether somebody at the water department has started the backup supply on that day, with one
  *                        click. Valves close without it, but no backup pipe opens before. Left out: always.
@@ -39,7 +42,8 @@ const ranked = (pipes) => [...pipes].filter(([, chance]) => chance >= WORTH).sor
  *   goesOn               true when mornings go on after a case has closed
  * Returns {steps, desk, days, closed}: `steps` is everything that happens, in order. `desk` holds for each day
  * how the valves stood when the water came (`came`), how they stand after the day's decision (`now`), how they will
- * stand once the backup supply is started (`wanted`), the pipes found so far, and how likely the others are.
+ * stand once the backup supply is started (`wanted`), the pipes found so far, how likely the others are, and
+ * `between`: the pipes among which it could not decide, though enough people had spoken for a valve to move.
  */
 export function loop(net, city, { now = {}, most = LONGEST } = {}) {
   const steps = [];
@@ -87,6 +91,8 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
     }
     day += 1;
     const { said, dry, truth } = morning;
+    // What was dug up or broken beside a pipe says nothing about the new pipe that has replaced it.
+    const near = fixedOn === null ? morning.near : undefined;
     const came = running();
     rounds.push({ state: came, said });
     steps.push({ kind: "morning", day, state: came, said, truth, homes: count(said, (s) => (s.dirty ?? 0) + (s.clean ?? 0)), dirty: count(said, (s) => s.dirty ?? 0), repaired: fixedOn !== null, ...(morning.by && { by: morning.by, without: morning.without }) });
@@ -99,7 +105,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
     // Was a piece closed for nothing? Then the taps behind it did not change, and it is opened again.
     for (const id of fixedOn === null ? [...found] : []) {
       const others = found.filter((f) => f !== id);
-      if ((suspects(net, rounds, { found: others, now }).pipes.get(id) ?? 1) < 0.25) {
+      if ((suspects(net, rounds, { found: others, now, near }).pipes.get(id) ?? 1) < 0.25) {
         found = others;
         state = cutAll(found);
         planned = planned.filter((link) => state.open.includes(link));
@@ -110,12 +116,15 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
     let looks = 0;
     let acted = false;
     let calm = true;
+    let between = [];
     let view = null;
     for (;;) {
-      view = suspects(net, rounds, { found: fixedOn === null ? found : [], now });
+      view = suspects(net, rounds, { found: fixedOn === null ? found : [], now, near });
       const worst = worstPiece(net, state, view);
       calm = !worst || worst.sure < 0.1;
-      const enough = !calm && worst.sure >= SURE && heard(net, state, worst.piece, rounds);
+      const spoken = !calm && heard(net, state, worst.piece, rounds);
+      const enough = spoken && worst.sure >= SURE;
+      between = spoken && !enough && !acted ? ranked(view.pipes).filter(([, chance]) => chance >= POSSIBLE) : [];
       let ask = null;
       if (!calm && looks < LOOKS) {
         if (worst.sure < CERTAIN) {
@@ -156,7 +165,7 @@ export function loop(net, city, { now = {}, most = LONGEST } = {}) {
     if (city.starts?.(day) ?? true) {
       planned = [];
     }
-    desk.push({ day, came, now: running(), wanted: state, found: [...found], view: ranked(view.pipes), none: view.none, tanks: [...view.tank].filter(([, chance]) => chance >= 0.5).map(([id]) => id), repaired: fixedOn !== null });
+    desk.push({ day, came, now: running(), wanted: state, found: [...found], view: ranked(view.pipes), between, none: view.none, tanks: [...view.tank].filter(([, chance]) => chance >= 0.5).map(([id]) => id), repaired: fixedOn !== null });
     const jobs = found.length && fixedOn === null ? city.repair([...found], { day, ready: calm && !acted }) : null;
     if (jobs) {
       state = NORMAL();

@@ -1,15 +1,17 @@
-// Turns the kit's own record of one chat into the short record the pages show.
-// Usage: node scripts/record.mjs <trace.json> "<model, as people know it>" "<where, after "in": a browser on a laptop>"
-// To get trace.json: chat on Gulmohar Residency's page, then save this from the browser's console:
-//   JSON.stringify({ ...__nsweb.trace.export(), told: (await import("./app.js")).App.page.told })
+// Turns the kit's own record of one talk between the assistants into the short record that the pages show.
+// Usage: node scripts/record.mjs <trace.json> "<where, after "in": a browser on a laptop>"
+// To get trace.json: let the assistants of two buildings talk in a try-out, starting on the page of the building that
+// reported bad water, then save this from the browser's console:
+//   JSON.stringify({ ...__nsweb.trace.export(), handed: (await import("./app.js")).App.page.handed })
 // Nothing is added or reworded: times, requests and answers are copied from the kit's events.
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [file, model, computer] = process.argv.slice(2);
-const { events, told, generatedAt } = JSON.parse(await readFile(file, "utf8"));
+const [file, computer] = process.argv.slice(2);
+const { events, handed, generatedAt } = JSON.parse(await readFile(file, "utf8"));
 const start = events.find((e) => e.kind === "run" && e.phase === "start");
+const models = [...new Set(events.filter((e) => e.kind === "model_call" && e.respModel).map((e) => e.respModel))];
 const ends = new Map(events.filter((e) => e.phase === "end").map((e) => [e.id, e]));
 const spans = new Map(events.filter((e) => e.phase === "start").map((e) => [e.id, e]));
 const at = (event) => Math.round((event.t - start.t) / 10) / 100;
@@ -23,6 +25,7 @@ const agentOf = (event) => {
 };
 const site = (network) => String(network).replace(/_water$/, "");
 const steps = [];
+const by = events.find((e) => e.kind === "agent" && e.phase === "start" && e.t >= start.t).agent.replace(/_desk$/, "");
 for (const e of events.filter((x) => x.t >= start.t)) {
   const end = ends.get(e.id);
   const agent = agentOf(e);
@@ -43,13 +46,12 @@ for (const e of events.filter((x) => x.t >= start.t)) {
 }
 const done = ends.get(start.id);
 const answer = events.find((e) => e.kind === "agent_result" && e.parent === start.id);
-if (done.status !== "ok" || !answer) {
-  throw new Error("This chat did not finish, so it cannot be shown.");
+if (done.status !== "ok" || !answer || !Object.keys(handed ?? {}).length) {
+  throw new Error("This talk did not finish, or nobody told anything, so it cannot be shown.");
 }
 const record = {
-  recorded: generatedAt.slice(0, 10), model, computer, seconds: at(done), question: start.input,
-  steps: steps.sort((a, b) => a.from - b.from), answer: answer.text,
-  handed: Object.fromEntries(Object.entries(told).map(([id, { day, notes }]) => [id, { day, notes }])),
+  recorded: generatedAt.slice(0, 10), model: models.join(" and "), computer, by, seconds: at(done), question: start.input,
+  steps: steps.sort((a, b) => a.from - b.from), answer: answer.text, handed,
 };
 const out = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "src/site/run.json");
 await writeFile(out, `${JSON.stringify(record, null, 1)}\n`);

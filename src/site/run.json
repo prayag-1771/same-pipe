@@ -161,22 +161,21 @@
  "handed": {
   "vidyalaya": {
    "day": 3,
-   "notes": [
+   "entries": [
     {
-     "day": 1,
-     "kind": "drain",
-     "text": "Road dug up outside Gate 2 for an internet cable. The crew hit the drain pipe and covered it the same evening."
-    },
+     "entry": 3,
+     "what": "drain",
+     "beside": "gulmohar"
+    }
+   ],
+   "list": [
     {
-     "day": 3,
-     "kind": "drain",
-     "text": "Bad smell from the covered pit outside Gate 2, on the Gulmohar side."
+     "what": "drain",
+     "beside": "gulmohar",
+     "day": 1
     }
    ]
-  },
-  "palm": {
-   "day": 3,
-   "notes": []
   }
- }
+ },
+ "by": "gulmohar"
 }

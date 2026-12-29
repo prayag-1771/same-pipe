@@ -41,20 +41,32 @@ const pageOf = (id, day, department = works) => {
   return { town, trace, buildings, place, news, water, facts, plan, valve: valveFor(id, plan, buildings[id], { news, water }) };
 };
 const kinds = (id, day, department = works) => newsFor(id, department, day).map((n) => n.kind);
+/** The buildings by their taps alone, before any assistant told what stands in its building's book. */
+const QUIET = RAW.map((s) => ({ ...s, days: s.days.map(({ told: _, ...d }) => d) }));
 /** Day 3 with other answers: {id: {dirty, clean, ...}}. Whoever is named has only these on that day. */
-const three = (facts) => RAW.map((s) => (facts[s.id] ? { ...s, days: s.days.map((d) => (d.day === 3 ? { day: 3, dirty: 0, clean: 0, ...facts[s.id] } : d)) } : s));
+const three = (facts, sites = RAW) => sites.map((s) => (facts[s.id] ? { ...s, days: s.days.map((d) => (d.day === 3 ? { day: 3, dirty: 0, clean: 0, ...(d.told && { told: d.told }), ...facts[s.id] } : d)) } : s));
 const BEHIND = ["gulmohar", "lakeview", "saikrupa", "ashirwad"];
 
-test("one report alone closes nothing, and one press more by a secretary is enough", () => {
+test("while the school is closed the taps leave two pipes, and only with what its assistant told does a valve close", () => {
   assert.deepEqual([on(1).closed, on(2).closed, on(1).buildings, on(2).buildings], [[], [], {}, {}]);
-  const closedWith = (facts) => worksDays(net, three(facts), 3, LOG)[2].closed.map((p) => `${p.from}>${p.to}`);
+  const third = (facts, sites) => worksDays(net, three(facts, sites), 3, LOG)[2];
+  const closedWith = (facts, sites) => third(facts, sites).closed.map((p) => `${p.from}>${p.to}`);
   const [quiet, brown, clear] = [{}, { dirty: 1, pipeTap: "dirty" }, { clean: 1, pipeTap: "clean" }];
+  // By the taps alone.
+  assert.deepEqual(closedWith({ lakeview: brown, palm: clear }, QUIET), [], "two pipes fit what the taps say");
+  assert.deepEqual(third({ lakeview: brown, palm: clear }, QUIET).maybe.map((p) => [`${p.from}>${p.to}`, Math.round(p.sure * 100), p.now]), [["vidyalaya>gulmohar", 55, undefined], ["shanti>vidyalaya", 43, undefined]]);
+  assert.deepEqual(closedWith({ lakeview: brown, palm: clear, vidyalaya: clear }, QUIET), ["vidyalaya>gulmohar"], "with somebody at the school's tap no assistant has to ask");
+  assert.deepEqual(closedWith({ lakeview: brown, palm: clear, vidyalaya: brown }, QUIET), ["shanti>vidyalaya"]);
+  // With what stands in the school's book.
+  assert.deepEqual(closedWith({ lakeview: brown, palm: clear }), ["vidyalaya>gulmohar"]);
+  assert.deepEqual(third({ lakeview: brown, palm: clear }).maybe.map((p) => [Math.round(p.sure * 100), Math.round(p.now * 100)]), [[55, 94], [43, 6]]);
+  // What an assistant told never closes a valve without the taps, and never against them.
   assert.deepEqual(closedWith({ lakeview: quiet, palm: quiet }), [], "only Gulmohar's own report");
   assert.deepEqual(closedWith({ lakeview: quiet, palm: clear }), []);
-  assert.deepEqual(closedWith({ lakeview: brown, palm: quiet }), ["vidyalaya>gulmohar"], "Palm Grove's secretary need not have pressed");
-  assert.deepEqual(closedWith({ lakeview: brown, palm: clear }), ["vidyalaya>gulmohar"]);
+  assert.deepEqual(closedWith({ lakeview: brown, palm: quiet }), [], "a little less than 90%: Palm Grove's answer is still missing");
   assert.deepEqual(closedWith({ lakeview: clear, palm: clear }), [], "clean water behind Gulmohar: it is not the street pipe");
   assert.deepEqual(closedWith({ lakeview: brown, palm: brown }), [], "with Palm Grove dirty too it can be several pipes");
+  assert.deepEqual(closedWith({ lakeview: brown, palm: clear, vidyalaya: brown }), [], "the school's own tap says something else than its book");
 });
 
 test("day 3: the pipe before Gulmohar is closed the same morning, and the water comes round by Green Park", () => {
@@ -168,16 +180,16 @@ test("a real building never gets anything from the invented department", () => {
 });
 
 test("the department's file is read field by field, and anything strange is left out", () => {
-  assert.deepEqual(works.days, file.days.map((d) => ({ turned: undefined, approved: undefined, starts: 0, ...d })));
+  assert.deepEqual(works.days, file.days.map((d) => ({ turned: undefined, approved: undefined, starts: 0, maybe: [], ...d })));
   assert.equal(checkedWorks(null, "https://x.example/works.json"), null);
   assert.equal(checkedWorks({ version: 2, id: "waterworks" }, "https://x.example/works.json"), null);
   const odd = checkedWorks({
     version: 1, id: "waterworks", name: "A\u0000B".repeat(60), page: "javascript:alert(1)",
-    days: [{ day: 3, turned: "25:99", approved: "now", starts: "all", closed: [{ from: "<b>", to: "x" }, { from: "a", to: "b", metres: -3, sure: 7 }], buildings: { "<img>": { none: true }, a: { water: { by: "b" }, wait: { by: "<b>", into: "a" }, from: [{ id: "b", homes: "many" }], tanker: 1e9 } } }],
+    days: [{ day: 3, turned: "25:99", approved: "now", starts: "all", maybe: [{ from: "a", to: "b", sure: "often", now: -4 }, { from: "a" }], closed: [{ from: "<b>", to: "x" }, { from: "a", to: "b", metres: -3, sure: 7 }], buildings: { "<img>": { none: true }, a: { water: { by: "b" }, wait: { by: "<b>", into: "a" }, from: [{ id: "b", homes: "many" }], tanker: 1e9 } } }],
   }, "https://x.example/works.json");
   assert.ok(odd.name.length <= 60 && !/\p{C}/u.test(odd.name));
   assert.equal(odd.page, null);
-  assert.deepEqual(odd.days[0], { day: 3, turned: undefined, approved: undefined, starts: 0, closed: [{ from: "a", to: "b", metres: 0, sure: 1, since: 0 }], repaired: [], buildings: { a: { tanker: 5000 } } });
+  assert.deepEqual(odd.days[0], { day: 3, turned: undefined, approved: undefined, starts: 0, maybe: [{ from: "a", to: "b", metres: 0, sure: 0, now: 0 }], closed: [{ from: "a", to: "b", metres: 0, sure: 1, since: 0 }], repaired: [], buildings: { a: { tanker: 5000 } } });
 });
 
 test("every building is told what the department did, the most urgent first", () => {
@@ -195,7 +207,7 @@ test("every building is told what the department did, the most urgent first", ()
 
 test("the four buildings behind the closed pipe wait for the button, and then expect new water by the new way", () => {
   assert.deepEqual(BEHIND.map((id) => pageOf(id, 3, WAITING).water.state), ["stopped", "stopped", "stopped", "stopped"]);
-  assert.deepEqual(pageOf("shanti", 3, WAITING).water.next.map((n) => n.id), ["greenpark"], "no water is on its way to a closed pipe");
+  assert.deepEqual(pageOf("shanti", 3, WAITING).water.next.map((n) => n.id), ["vidyalaya", "greenpark"], "no water is on its way to a closed pipe");
   assert.deepEqual(BEHIND.map((id) => pageOf(id, 3).water).map((w) => [w.state, w.usual, w.about, w.seen.id]), [
     ["coming", "06:08", "06:24", "palm"], ["coming", "06:12", "06:28", "palm"], ["coming", "06:16", "06:32", "palm"], ["coming", "06:21", "06:36", "palm"],
   ]);
@@ -249,8 +261,10 @@ test("the homes read where to get drinking water, and the letter knows what is c
   const { news, buildings, facts, place } = pageOf("gulmohar", 3);
   const why = reasonFor({ me: "gulmohar", place, facts: facts.gulmohar, level: "strong", caseState: buildings.gulmohar.case, nameOf, news });
   const [en, hi] = ["en", "hi"].map((language) => homesMessage("strong", why, language, { news, nameOf }));
-  assert.match(en, /Saraswati School, 126 m away/);
-  assert.match(hi, /सरस्वती विद्यालय, 126 मीटर दूर/);
+  assert.match(en, /It gets in through the pipe from Saraswati School to us\. That pipe leaks, and its valves are closed\./);
+  assert.match(hi, /गंदगी सरस्वती विद्यालय से हम तक आने वाली पाइप में मिल रही है/);
+  assert.match(en, /Palm Grove, 139 m away/);
+  assert.match(hi, /पाम ग्रोव, 139 मीटर दूर/);
   const shut = { ...on(3).closed[0], turned: on(3).turned };
   const letter = departmentLetter({ place, rows: [], roads: [], notes: [], names: (id) => nameOf(id).en, day: 3, town: "Motipura", closed: 4, shut });
   assert.match(letter, /Saraswati School to Gulmohar Residency was closed at 06:15 today/);

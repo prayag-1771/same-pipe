@@ -86,6 +86,14 @@ export function reasonFor({ me, place, facts, level, caseState, nameOf, news = [
         ? { en: " A test strip here found almost no chlorine, which fits.", hi: " यहाँ टेस्ट स्ट्रिप में क्लोरीन भी लगभग नहीं मिली।" } : { en: "", hi: "" };
       return { en: `Nobody here has complained yet. But your water comes down the same pipe, after ${at.en}, where homes already say it is dirty.${strip.en}`, hi: `यहाँ अभी किसी ने शिकायत नहीं की। लेकिन आपका पानी उसी पाइप से, ${at.hi} के बाद आता है, जहाँ घर पानी को गंदा बता चुके हैं।${strip.hi}` };
     }
+    // The water department has closed the pipe that comes to us, so the place is known.
+    const shut = news.find((x) => ["wait", "round", "dry"].includes(x.kind) && x.pipe.to === me)?.pipe;
+    if (shut) {
+      return {
+        en: `${homes.en} It gets in through the pipe from ${nameOf(shut.from).en} to us. That pipe leaks, and its valves are closed.`,
+        hi: `${homes.hi} गंदगी ${nameOf(shut.from).hi} से हम तक आने वाली पाइप में मिल रही है। वह पाइप टूटी है और उसके वाल्व बंद हैं।`,
+      };
+    }
     if (place.before === me && place.heard === false) {
       return facts.pipeTap === "dirty"
         ? { en: `${homes.en} The street tap, before our tank, is dirty too, so it comes in the street pipe. No building before us has said yet that its water is clean, so nobody knows how far back it starts.`, hi: `${homes.hi} टंकी से पहले सड़क वाले नल का पानी भी गंदा है, यानी गंदगी सड़क की पाइप से आ रही है। हमसे पहले की किसी इमारत ने अभी पानी साफ़ नहीं बताया, इसलिए पता नहीं कि यह कितनी पीछे से आ रही है।` }

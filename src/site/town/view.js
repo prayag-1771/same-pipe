@@ -1,5 +1,5 @@
 // Turns what a page worked out into what the town shows, in 3D or drawn. No numbers are made up here.
-import { notesUpTo } from "../../core/notes.js";
+import { nearBy } from "../../core/notes.js";
 import { CIRCLE_METRES, minutes } from "../../core/story.js";
 
 const percent = (x) => Math.min(99, Math.round(x * 100));
@@ -23,7 +23,7 @@ export function modelView({ town, trace, buildings, facts, place, day, me, name,
     day, me, town: name, place: { ...place, roads }, closed, links, round: round ? { from: round.by, to: round.into } : null,
     feeders: round ? { ...trace.feeders, [round.into]: { ...trace.feeders[round.into], from: round.by } } : trace.feeders,
     circle: usual?.centre ? { centre: usual.centre, metres: CIRCLE_METRES } : null,
-    drain: place.kind === "pipe" && near.some((s) => notesUpTo(s, day).some((n) => n.kind === "drain")),
+    drain: place.kind === "pipe" && near.some((s) => nearBy(s, day)?.some((n) => n.what === "drain")),
     words: {
       here: words.here, tank: words.tankMark, leak: cut ? words.cutMark : words.leakMark(place.kind === "pipe" && place.roads.length > 1 ? percent(likely.chance) : 0),
       maybe: (chance) => words.maybeMark(percent(chance)), circle: words.circleMark, shut: words.shutMark, cut: words.cutMark, round: words.roundMark,

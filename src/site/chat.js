@@ -10,6 +10,24 @@ export function askInChat(question) {
   }
 }
 
+/** How long the chat may take to load before a question is given up. */
+const CHAT_MS = 12_000;
+
+/** The same, and sent at once: somebody pressed a button for exactly this. Gives false when the chat is not there. */
+export async function sendInChat(question) {
+  const until = Date.now() + CHAT_MS;
+  const send = () => document.querySelector("#ns-send");
+  while (!send() || send().disabled) {
+    if (Date.now() > until) {
+      return false;
+    }
+    await new Promise((done) => setTimeout(done, 150));
+  }
+  askInChat(question);
+  send().click();
+  return true;
+}
+
 /** One line for each call to another building's assistant, while it runs and a little after. */
 export class Ledger {
   constructor(list) {

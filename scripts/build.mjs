@@ -16,8 +16,8 @@ import { BUILDINGS, TOWN } from "../src/town/town.mjs";
 import { LOG, WORKS } from "../src/town/works.mjs";
 import { caseParts } from "./case.mjs";
 import { frontParts, worksParts } from "./front.mjs";
-import { localAddress, publicAddress } from "./ports.mjs";
-import { roundOf } from "./rounds.mjs";
+import { SITES, localAddress, publicAddress } from "./ports.mjs";
+import { modelAt, roundOf, sidesOf } from "./rounds.mjs";
 
 const run = promisify(execFile);
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -38,8 +38,10 @@ const address = (id) => {
   }
   return url;
 };
-/** The building whose recorded run (src/site/run.json) can be played on its page. */
+/** The building whose assistant was recorded while it asked another one (src/site/run.json). */
 const RECORDED = "gulmohar";
+/** The free model of the town's websites. The front page's own server passes it on, with the project's key. */
+const FREE = modelAt(address);
 // Neighbours' public files come through the building's own server, so a visitor's browser
 // meets another building's site only after the visitor has said yes to it.
 const RELAY = {
@@ -53,7 +55,7 @@ const kitTemplate = (await readFile(path.join(KIT, "templates/network.hocon"), "
 const kitRules = rulesFrom(kitTemplate);
 
 /** The kit's own assistant mount, with a page's words filled in: `page` is the module that exports App. */
-async function mountScript({ page, greeting, dialogs = "{}", review = "    return {};", rounds = false }) {
+async function mountScript({ page, greeting, dialogs = "{}", review = "    return {};", rounds = false, asks = false }) {
   let source = await readFile(path.join(KIT, "templates/site.js"), "utf8");
   const swap = (from, to) => {
     if (source.search(from instanceof RegExp ? from : new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))) < 0) {
@@ -71,12 +73,19 @@ async function mountScript({ page, greeting, dialogs = "{}", review = "    retur
       booted.engine.trace.addEventListener("event", (event) => App.page.heard(event.detail));${rounds ? `
       const runTurn = booted.engine.runTurn.bind(booted.engine);
       booted.engine.runTurn = (text, options = {}) => runTurn(text, { ...options, slyData: { ...options.slyData, ...App.page.tryOut } });` : ""}`);
+  if (asks) {
+    // "Let our assistant ask theirs" names the websites it may contact. That press is the visitor's yes for these.
+    swap("    const answer = AssistantMount.defaultConsent(info);", `    if (App.page.mayContact(info.peerOrigin)) {
+      return "allow";
+    }
+    const answer = AssistantMount.defaultConsent(info);`);
+  }
   return source.replace(/^\/\/ TODO:.*\n\/\/ Use the URL.*\n\/\/ keeps the page.*\n\/\/ live URL mode\.\n/m, "");
 }
 
 const buildingMount = (building, live = false) => mountScript({
-  page: "app.js", rounds: !live,
-  greeting: `नमस्ते! Tell me how your tap looks, or ask if ${building.name}'s water is safe today. I can also ask the neighbouring buildings what they know. Hindi or English is fine.`,
+  page: "app.js", rounds: !live, asks: true,
+  greeting: `नमस्ते! Tell me how your tap looks, or ask if ${building.name}'s water is safe today. I can also ask the assistants of the other buildings what they know. Hindi or English is fine.`,
   ...(!live && {
   dialogs: `{
     "send_to_homes": {
@@ -98,16 +107,13 @@ async function assistantSection(building, live = false) {
   const section = await readFile(path.join(KIT, "templates/assistant-section.html"), "utf8");
   const chips = ["ask1", "ask2", "ask3"].map((key) => `<button type="button" data-ask data-t="${key}">${WORDS.en[key]}</button>`).join("");
   let privacy = "";
-  const recorded = live ? "" : building.id === RECORDED
-    ? `<div class="recorded"><p data-t="runWhy">${WORDS.en.runWhy}</p><button type="button" id="run-play" class="button">${WORDS.en.runPlay}</button>
-    <div id="run-box" hidden><p id="run-note" class="fine"></p><ol id="run-lines" class="log" aria-live="polite" tabindex="0"></ol><div id="run-answer" class="answer-box" hidden></div></div></div>`
-    : `<p class="recorded"><a href="${address(RECORDED)}?run#assistant" data-t="runElsewhere">${WORDS.en.runElsewhere}</a></p>`;
+  const note = live ? "" : `<p class="key-note"><span data-t="keyNote">${WORDS.en.keyNote}</span> <a href="${address(RECORDED)}?run#acted" data-t="runLink">${WORDS.en.runLink}</a></p>\n  `;
   return section.replace(/<!--[\s\S]*?-->\s*/, "")
     .replace('class="assistant"', 'class="card assistant" data-behind')
     .replace("Ask <Site name>", `Ask ${building.name}`)
     .replace("<p>TODO: one sentence on what the assistant can do here.</p>", `<p data-t="askIntro">${WORDS.en.askIntro}</p>`)
     .replace(/\n *<p class="assistant-note">[\s\S]*?<\/p>/, (note) => { privacy = note; return ""; })
-    .replace('<div id="agent-app">', `<p class="key-note" data-t="keyNote">${WORDS.en.keyNote}</p>\n  ${recorded}\n  <ol id="ledger" class="ledger" aria-live="polite"></ol>\n  <div class="chips">${chips}</div>\n  <div id="agent-app">`)
+    .replace('<div id="agent-app">', `${note}<ol id="ledger" class="ledger" aria-live="polite"></ol>\n  <div class="chips">${chips}</div>\n  <div id="agent-app">`)
     .replace("\n</section>", () => `${privacy}\n</section>`);
 }
 
@@ -196,6 +202,16 @@ async function buildRound(id, out) {
   });
 }
 
+/** The small server behind the free model, as one file for Vercel. The key is in the project's settings there. */
+const buildModel = (out) => bundle({
+  stdin: {
+    resolveDir: ROOT, sourcefile: "completions.mjs",
+    contents: `import { openModel } from "./src/live/model.mjs";\nimport { modelOnVercel } from "./src/live/vercel.mjs";\nexport const { POST, OPTIONS } = modelOnVercel((tools) => openModel({ origins: ${JSON.stringify(SITES.map((id) => new URL(address(id)).origin))}, ...tools }));\n`,
+  },
+  outfile: path.join(out, "api/model/chat/completions.mjs"), bundle: true, format: "esm", platform: "node", target: "node22", minify: true, legalComments: "eof", logLevel: "warning",
+  banner: { js: 'import { createRequire as __make } from "node:module"; const require = __make(import.meta.url);' },
+});
+
 async function buildSite(building) {
   const out = path.join(OUT, building.id);
   await rm(out, { recursive: true, force: true });
@@ -206,11 +222,11 @@ async function buildSite(building) {
   await cp(path.join(ROOT, "src/site/site-actions.js"), path.join(out, "site-actions.js"));
   await Promise.all([fonts(out), phoneFiles(out), writeFile(path.join(out, "app.webmanifest"), phoneManifest(building.name))]);
   await cp(path.join(ROOT, "src/site/bridge-actions.js"), path.join(out, "bridge/bridge-actions.js"));
-  if (building.id === RECORDED) {
-    await cp(path.join(ROOT, "src/site/run.json"), path.join(out, "run.json"));
-  }
+  await cp(path.join(ROOT, "src/site/run.json"), path.join(out, "run.json"));
 
-  const partners = partnersOf(building.neighbours);
+  // Any building can stand beside a pipe that may leak, so every assistant may ask all the others.
+  const others = BUILDINGS.map((b) => b.id).filter((id) => id !== building.id);
+  const partners = partnersOf(others);
   const page = (await buildingPage({
     name: building.name, nameHi: building.nameHi, assistant: (await assistantSection(building)).trim(), files: `${early(`${building.id}_water`)}\n  ${await assistantFiles(out)}`,
     front: `<a href="${address("front")}" data-t="allEight">All eight buildings</a>`,
@@ -219,13 +235,13 @@ async function buildSite(building) {
     writeFile(path.join(out, "index.html"), page),
     writeFile(path.join(out, "styles.css"), await buildingStyles()),
     writeFile(path.join(out, "site.js"), await buildingMount(building)),
-    writeFile(path.join(out, "town.js"), townFile({ mode: "replay", relay: RELAY, more: `/** This building, and the ones its assistant can ask. */\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(building.neighbours)};\nexport const OWN = null;\n` })),
+    writeFile(path.join(out, "town.js"), townFile({ mode: "replay", relay: RELAY, more: `/** This building, the ones its assistant can ask, and the neighbours whose names may stand in its book. */\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(others)};\nexport const SIDES = ${JSON.stringify(sidesOf(building))};\nexport const OWN = null;\n` })),
     writeFile(path.join(out, "notes.json"), `${JSON.stringify(notesFile(building), null, 2)}\n`),
     writeFile(path.join(out, "water.json"), `${JSON.stringify(waterFile(building, address), null, 2)}\n`),
     writeFile(path.join(out, "favicon.svg"), ICON),
     buildRound(building.id, out),
   ]);
-  return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules, { department }), manifest(building, partners, { department }));
+  return publishNetwork(out, `${building.id}_water`, networkSource(building, partners, kitRules, { department }), manifest(building, partners, { department, free: FREE }));
 }
 
 /** What the page and its assistant know about the town they are in. `more` names the building. The department's
@@ -269,6 +285,7 @@ if (!building) {
 }
 export const HERE = building.id;
 export const NEIGHBOURS = [];
+export const SIDES = [];
 export const OWN = { address: newcomerAddress(FRONT, building.id), water: newcomerFile(building, FRONT, TOWN.lastDay), notes: { notes: [] } };
 ` })),
   ]);
@@ -336,8 +353,8 @@ function hostSettings(network) {
   const open = [...read, "water.json", "works.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
   return {
     ...PLAIN_HOST,
-    // The small servers of the try-outs run in Mumbai, near the people who need this.
-    ...(network !== GUIDE && { regions: ["bom1"], functions: { "api/round.mjs": { maxDuration: 30 } } }),
+    // The small servers run in Mumbai, near the people who need this: the try-outs', and the front page's for the model.
+    regions: ["bom1"], functions: network === GUIDE ? { "api/model/chat/completions.mjs": { maxDuration: 60 } } : { "api/round.mjs": { maxDuration: 30 } },
     rewrites: hosts ? [...(network === GUIDE ? [] : [{ source: "/live/:code/:file*", destination: "/api/round?code=:code&file=:file*" }]), { source: "/neighbours/works.json", destination: `${hosts.works}works.json` }, { source: "/neighbours/:id([a-z0-9]+).json", destination: `${hosts.building}water.json` }] : [],
     headers: [
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
@@ -384,7 +401,8 @@ async function buildFront() {
   ]);
   await Promise.all([buildNewcomer(), buildForm()]);
   const partners = partnersOf(BUILDINGS.map((b) => b.id));
-  return publishNetwork(out, GUIDE, guideSource(partners, department, rulesFrom(kitTemplate, "website_read_case")), guideManifest(partners, department));
+  await buildModel(out);
+  return publishNetwork(out, GUIDE, guideSource(partners, department, rulesFrom(kitTemplate, "website_read_case")), guideManifest(partners, department, FREE));
 }
 
 /** The water department's website. The buildings read its works.json, and it reads their water.json. */
@@ -431,7 +449,7 @@ export const LOG = ${JSON.stringify(LOG, null, 2)};
   await buildRound(WORKS.id, out);
   await writeFile(path.join(out, "index.html"), await filled("works.html", { ...await worksParts(address), assistantFiles: `${early(network)}\n  ${await assistantFiles(out, "./works.js")}` }));
   const partners = partnersOf(BUILDINGS.map((b) => b.id));
-  return publishNetwork(out, network, deskSource(WORKS, partners, rulesFrom(kitTemplate, "website_read_desk")), deskManifest(WORKS, partners));
+  return publishNetwork(out, network, deskSource(WORKS, partners, rulesFrom(kitTemplate, "website_read_desk")), deskManifest(WORKS, partners, FREE));
 }
 
 const only = option("--only");

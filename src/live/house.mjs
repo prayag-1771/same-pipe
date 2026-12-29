@@ -221,7 +221,7 @@ export async function openHouse({
     "index.html": () => fill(pages.index, html),
     "site.js": () => fill(pages.site, inJson),
     "app.webmanifest": () => fill(pages.phone, inJson),
-    "town.js": () => `export const MODE = "live";\nexport const TOWN = ${json({ name: building.town, today: DAYS, lastDay: DAYS, days: days() })};\nexport const RELAY = null;\nexport const OWN = null;\nexport const FRONT = ${JSON.stringify(pages.front)};\nexport const WORKS = null;\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(partners().map((p) => p.id))};\n`,
+    "town.js": () => `export const MODE = "live";\nexport const TOWN = ${json({ name: building.town, today: DAYS, lastDay: DAYS, days: days() })};\nexport const RELAY = null;\nexport const OWN = null;\nexport const FRONT = ${JSON.stringify(pages.front)};\nexport const WORKS = null;\nexport const HERE = ${JSON.stringify(building.id)};\nexport const NEIGHBOURS = ${JSON.stringify(partners().map((p) => p.id))};\nexport const SIDES = [];\n`,
     "water.json": () => json(water()),
     "notes.json": () => json(notesOf(building, state, today())),
     [`${network}.hocon`]: source,

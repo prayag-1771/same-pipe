@@ -1,8 +1,8 @@
 // What the assistant can do on this page. Every action calls the method the page's own
 // buttons call, so the assistant cannot do more than a visitor can.
 import { App, COUNTED } from "./app.js";
-import { KINDS } from "./core/notes.js";
-import { MODE, TOWN } from "./town.js";
+import { KINDS, nearKey } from "./core/notes.js";
+import { HERE, MODE, TOWN } from "./town.js";
 
 const nothing = { type: "object", properties: {}, additionalProperties: false };
 const LIVE = MODE === "live";
@@ -21,12 +21,20 @@ export function registerActions(actions) {
   });
   actions.register({
     name: "trace_pipe",
-    description: "Read what every building's site publishes and work out where contamination enters the pipe: the place, how sure it is, which pipes are still possible, which buildings to warn, and by when each must close its tank valve. All numbers come from this page's code. While two pipes are possible it returns ok false and names the neighbours to ask first. What their assistants tell then counts in the numbers. Changes nothing. Call it when someone asks where the dirt comes from, who else has it, or who should be warned.",
+    description: "Read what every building's site publishes and work out where contamination enters the pipe: the place, how sure it is, which pipes are still possible, which buildings to warn, and by when each must close its tank valve. All numbers come from code. While more than one pipe is possible it returns decided false, with whoCanTell: the buildings beside those pipes whose assistants may know what happened there. What they tell then counts in the numbers. Changes nothing. Call it when someone asks which pipe leaks, where the dirt comes from, who else has it, or who should be warned.",
     effect: "read",
     inputSchema: nothing,
-    // Each neighbour's own code hands over its notes under its name. No model reads or changes them.
+    // Each building's own code hands over what its book tells, under its name. No model changes that on the way.
     slyData: { reads: App.handedOver, writes: [] },
     execute: (_, { slyData } = {}) => App.page.tracePipe(slyData),
+  });
+  actions.register({
+    name: "look_in_our_book",
+    description: "Look into this building's own book, where its guard or its residents write down what happened. Our own server reads it, in whatever language it is, and gives back only what matters for the water pipe in the street: a broken drain or digging, on whose side, and on which day. The rest is private. Changes nothing. Call it when somebody asks what happened near this building, or when this building stands beside a pipe that may leak.",
+    effect: "read",
+    inputSchema: { type: "object", additionalProperties: false, properties: { day: DAY } },
+    slyData: { reads: [], writes: [nearKey(HERE)] },
+    execute: (args) => App.page.lookInOurBook(args.day),
   });
   actions.register({
     name: "report_my_tap",

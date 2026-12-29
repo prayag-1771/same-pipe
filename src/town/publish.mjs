@@ -25,8 +25,9 @@ export function waterFile(building, address) {
       facts.chlorine = building.chlorine[day];
     }
     // Beside the counts, a building publishes four times: when its water came, when a home first reported bad water,
-    // when another website asked its secretary, and when the secretary pressed.
-    for (const key of ["came", "reported", "question", "looked"]) {
+    // when another website asked its secretary, and when the secretary pressed. And, once its assistant was asked, what
+    // it told about the street.
+    for (const key of ["came", "reported", "question", "looked", "told"]) {
       if (building[key]?.[day]) {
         facts[key] = building[key][day];
       }
@@ -41,7 +42,7 @@ export function waterFile(building, address) {
     version: 1,
     note: "Invented building in an invented town. Counts only: this file never says which homes answered.",
     id: building.id, name: building.name, nameHi: building.nameHi, kind: building.kind, homes: building.homes,
-    page: "./", x: building.x, y: building.y, arrives: building.arrives, fedBy: building.fedBy,
+    page: "./", x: building.x, y: building.y, arrives: building.arrives, fedBy: building.fedBy, opens: building.opens,
     neighbours: building.neighbours.map((id) => `${address(id)}water.json`),
     days,
   };

@@ -2,17 +2,23 @@ import { nearKey } from "../core/notes.js";
 import { TRY_OUT } from "../core/round.js";
 
 // Writes one building's agent network. Three agents, each with one job:
-// - the desk talks to residents and answers other buildings,
-// - the pipe tracer asks the neighbours and works out where the contamination enters,
+// - the desk talks to residents, and answers other buildings, for which it looks into this building's own book,
+// - the pipe tracer finds out where the contamination enters: it decides whose assistant to ask, and asks,
 // - the message keeper writes warnings and letters, and alone may send one.
 const text = (s) => `"""\n${s.trim()}\n"""`;
 /** An agent that asks other websites hands down which try-out the page is in, and nothing else. */
 const HANDS_DOWN = `"to_downstream": { "sly_data": [${JSON.stringify(TRY_OUT)}] }`;
 const request = (description) => `{ "type": "object", "properties": { "request": { "type": "string", "description": ${JSON.stringify(description)} } }, "required": ["request"] }`;
 
+/** The model that the town's websites offer, so that nobody needs a key (src/live/model.mjs). Google names it so. */
+export const FREE_MODEL = "gemini-3.5-flash-lite";
+/** Where a visitor's own key goes, and all chats of a real building's website. */
+const OTARI = "https://api.otari.ai/api/v1";
+const OTARI_MODEL = "alibaba/qwen3.8-flash";
+
 export const SAMPLES = [
+  "Which pipe leaks? Ask the other buildings if you need to.",
   "My tap water is yellow and smells. Is it only my home?",
-  "Where is contamination entering the pipe, and what do the neighbours say happened there?",
   "क्या आज नल का पानी पीना ठीक है?",
   "Write the letter to the water department.",
   "Send the warning to every home in our building.",
@@ -28,9 +34,9 @@ export function rulesFrom(template, readAction = "website_get_water_status") {
 }
 
 /**
- * `building` is from town.mjs; `partners` is [{id, name, url, tool}], and `department` is the water department's assistant
- * in the same shape. `live` is for a real building's own website: its answers are real, it cannot message the homes by
- * itself, and no department has an assistant for it to ask.
+ * `building` is from town.mjs; `partners` are the buildings its agents may ask: [{id, name, url, tool}], and `department`
+ * is the water department's assistant in the same shape. `live` is for a real building's own website: its answers are
+ * real, it cannot message the homes by itself, and no department has an assistant for it to ask.
  */
 export function networkSource(building, partners, kitRules, { live = false, department = null } = {}) {
   const n = building.id;
@@ -39,13 +45,14 @@ export function networkSource(building, partners, kitRules, { live = false, depa
     ? "The answers come from this building's own residents. If no other building has answered, say that the pipe cannot be told from this building's own tank yet."
     : "Every building and home here is part of a replay in an invented town: say so if asked if it is real.";
   const partnerLines = partners.map((p) => `${p.tool} (${p.name})`).join(", ");
+  const near = [n, ...partners.map((p) => p.id)].map(nearKey);
   return `# ${building.name}'s assistant. Written by scripts/build.mjs from src/site/network.mjs.
 {
     "metadata": {
         "description": "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
         "sample_queries": ${JSON.stringify(samples)}
     },
-    "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
+    "llm_config": { "model_name": ${JSON.stringify(live ? OTARI_MODEL : FREE_MODEL)} },
     "max_steps": 12,
     "cruse": { "version": 1 },
     "link_labels": {
@@ -70,47 +77,47 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
-You are the assistant on the {site_name} water notice board: how this building's tap water is, and what to do.
+You are the assistant on the {site_name} water notice board.
 {grounding_rules}
 {site_rules}
 How to work:
 - When a visitor says how their water looks or smells, first count it with website_report_my_tap. Yellow, brown, black or smelly (पीला, गंदा, बदबू) is dirty: never ask whether it is. If the result names neighboursWhoMayKnowWhy, call pipe_tracer too. Then say in short how many homes say the same, what other websites answered, doNow, where contamination enters, by when to close the tank valve, and that the warning for the homes ${live ? "can be shared from the page" : "waits for their yes"}.
-- The page then asks all other websites itself. Who answered, what followed: whatHappenedByItself in website_get_water_status. If anotherBuildingAsked says nobody here answered, ask how the gate tap looks and count it with gate true.
+- The page then asks all other websites itself. What followed: whatHappenedByItself in website_get_water_status. If anotherBuildingAsked says nobody here answered, ask how the gate tap looks and count it with gate true.
 - When water comes: todaysWater in website_get_water_status.
 ${department ? `- For a closed pipe, or where to get drinking water: fromTheWaterDepartment in website_get_water_status. To have the department asked, call pipe_tracer with "Ask the water department:" and the question.
-` : ""}- For where contamination enters, who else has it or what neighbours know, call pipe_tracer at once with the question.
+` : ""}- For which pipe leaks, where contamination enters, who else has it or what other buildings know, call pipe_tracer at once with the question.
 - For a warning, the caretaker's message or the letter to the department, call message_keeper at once and ask nothing back. It cannot see this chat.
 - Reply in Hindi to Hindi and in English to English. Ask pipe_tracer and message_keeper in English; never name them to a visitor.
-- When another building asks, answer only that, from this building's own facts, in two or three plain sentences, no list. If it asks what happened, say everything in happenedNearUs, each with its day, or that nothing happened. Do not ask pipe_tracer.
+- When another building asks, answer only that, in one or two plain sentences, no list. What happened near here: call website_look_in_our_book and say only what it returns. The rest of the book is private. Our water: website_get_water_status. Do not ask pipe_tracer.
 - For loose motions with blood, high fever, or a child who cannot drink: tell them to see a doctor today first.
 - For a repair or plumber, offer the letter.
 {cruse_rules}
 `)},
             "allow": { "to_upstream": { "sly_data": [${JSON.stringify(nearKey(n))}] } },
-            "tools": ["website_get_water_status", "website_report_my_tap", "website_water_has_come", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
+            "tools": ["website_get_water_status", "website_look_in_our_book", "website_report_my_tap", "website_water_has_come", "website_add_notice", "website_show_day", "pipe_tracer", "message_keeper"]
         },
         {
             "name": "pipe_tracer",
             "function": {
-                "description": "Works out where contamination enters the pipe and asks neighbouring buildings what happened near them${department ? ", or the water department about its valves" : ""}. It cannot see the chat.",
+                "description": "Finds out which pipe leaks. While the taps leave more than one possible, it asks the assistants of other buildings what happened near them${department ? ". It can also ask the water department about its valves" : ""}. It cannot see the chat.",
                 "parameters": ${request("What to find out.")}
             },
             "instructions": ${text(`
-You find where contamination enters the water pipe for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
+You find out which water pipe leaks, for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
 {grounding_rules}
 {site_rules}
 ${department ? `If the request begins with "Ask the water department", call only ${department.tool} (${department.name}) with the question and the day from website_get_water_status, and pass on what it said. For everything else:
 ` : ""}How to work, in this order:
 1. Call website_trace_pipe.
-2. If it says neighbours have not been asked yet, call each neighbour's tool with the request it gives. That is your job: never tell anyone to ask a neighbour, and never ask for permission, because the page does that. If the neighbour declines or does not answer, go on.
-3. After the neighbours' answers, call website_trace_pipe again. Now it gives the numbers, with the neighbours' answers counted in. They come only from it. Never work out your own.
-4. Then answer in the short sentences its nowAnswer asks for. What a neighbour told is in neighboursSaid, beside its name: never give it to another building. Never name a pipe or a cause that pointsTo does not name.
-${partners.length ? `Your partners are ${partnerLines}. If website_trace_pipe names none, ask one only when its answer could help.` : "No neighbouring building has a website of this kind yet, so there is nobody to ask."}
+2. While it says decided false, more than one pipe fits what the taps show. Somebody beside those pipes may know what happened there. Look at whoCanTell, choose the one building that can tell most, and call its tool with the request that next gives. That is your job: never tell anyone to ask, and never ask for permission, because the page does that.
+3. Then call website_trace_pipe again. It counts what the building told. If it still says decided false, choose the next one. If a building declines or does not answer, go on.
+4. When it says decided true, answer in the short sentences its nowAnswer asks for. The numbers come only from it. Never work out your own. What a building told is in neighboursSaid, beside its name: never give it to another building. Never name a pipe or a cause that pointsTo does not name.
+${partners.length ? `You may ask: ${partnerLines}. If website_trace_pipe names none of them, ask one only when the request wants it.` : "No other building has a website of this kind yet, so there is nobody to ask."}
 {partner_rules}
 Do not call render_cruse.
 `)},
-            "allow": { ${live ? "" : `${HANDS_DOWN}, `}"from_downstream": { "sly_data": ${JSON.stringify(partners.map((p) => nearKey(p.id)))} } },
-            "tools": ["website_trace_pipe", "website_get_water_status"${[...partners, department].filter(Boolean).map((p) => `, ${JSON.stringify(p.url)}`).join("")}]
+            "allow": { ${live ? "" : `${HANDS_DOWN}, `}"from_downstream": { "sly_data": ${JSON.stringify(near.slice(1))} } },
+            "tools": ["website_trace_pipe", "website_look_in_our_book", "website_get_water_status"${[...partners, department].filter(Boolean).map((p) => `, ${JSON.stringify(p.url)}`).join("")}]
         },
         {
             "name": "message_keeper",
@@ -136,21 +143,24 @@ Do not call render_cruse.
 }
 
 /** A building's manifest. */
-export const manifest = (building, partners, { live = false, department = null } = {}) => manifestOf({
+export const manifest = (building, partners, { live = false, department = null, free = null } = {}) => manifestOf({
   brand: `${building.name} water desk`, network: `${building.id}_water`, front: `${building.id}_desk`, partners: [...partners, department].filter(Boolean), samples: live ? LIVE_SAMPLES : SAMPLES,
   description: "Ask if your tap water is safe today, tell us how your tap looks, and find where contamination enters the pipe.",
-  policy: `Asks only the neighbouring buildings${department ? " and the water department" : ""} in allowed_peers, after the visitor agrees, plus page-local actions.`,
-  tools: ["get_water_status", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", ...(live ? [] : ["send_to_homes"])],
+  policy: `Asks only the other buildings${department ? " and the water department" : ""} in allowed_peers, after the visitor agrees, plus page-local actions.`,
+  free: live ? null : free,
+  tools: ["get_water_status", "look_in_our_book", "trace_pipe", "report_my_tap", "water_has_come", "add_notice", "show_day", "write_message", ...(live ? [] : ["send_to_homes"])],
 });
 
-function manifestOf({ brand, network, front, partners, samples, description, policy, tools }) {
+/** `free` is the address of the model that this website pays for with its own key. Without it a visitor needs a key.
+ *  A visitor's own key never goes there, but to Otari. */
+function manifestOf({ brand, network, front, partners, samples, description, policy, tools, free = null }) {
   return {
     brand,
     networks: [{
       name: network, front_man: front, hocon: `./${network}.network.json`, description,
       tags: ["agentified-website", "water", "neighbourhood"], sample_queries: samples,
     }],
-    llm_router: { base_url: "https://api.otari.ai/api/v1", mock: false, byok_router: "https://api.otari.ai/api/v1" },
+    llm_router: { base_url: free ?? OTARI, mock: false, ...(free && { publisher_funded: true }), byok_router: OTARI },
     allowed_peers: [...new Set(partners.map((p) => new URL(p.url).origin))],
     peer_policy: { mode: "closed", deny_origins: [], note: policy },
     agent_mcp: { protocol: "nsdeploy-agent-mcp/v1", network, front_man: front, available: false, reason: "This is a static bundle; a public MCP facade requires an application host." },
@@ -196,10 +206,10 @@ const GUIDE_SAMPLES = [
 ];
 
 /** The front page's manifest. It may ask all eight buildings and the water department, each only after a yes. */
-export const guideManifest = (partners, department) => manifestOf({
+export const guideManifest = (partners, department, free) => manifestOf({
   brand: "Same Pipe", network: GUIDE, front: "case_guide", partners: [...partners, department], samples: GUIDE_SAMPLES,
   description: "Ask how a leaking water pipe is found, closed and bypassed in a model city, or what one building's own assistant says today.",
-  policy: "Asks only the eight buildings and the water department in allowed_peers, after the visitor agrees, plus page-local actions.",
+  policy: "Asks only the eight buildings and the water department in allowed_peers, after the visitor agrees, plus page-local actions.", free,
   tools: ["read_city", "read_case", "read_evidence", "show_step", "break_a_pipe"],
 });
 
@@ -211,7 +221,7 @@ export function guideSource(partners, department, kitRules) {
         "description": "Ask how a leaking water pipe is found, closed and bypassed in a model city, or what one building's own assistant says today.",
         "sample_queries": ${JSON.stringify(GUIDE_SAMPLES)}
     },
-    "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
+    "llm_config": { "model_name": ${JSON.stringify(FREE_MODEL)} },
     "max_steps": 12,
     "cruse": { "version": 1 },
     "link_labels": {
@@ -236,7 +246,7 @@ Never say water is safe to drink: say what homes report and what to do. Counts, 
                 "parameters": ${request("The question in plain language.")}
             },
             "instructions": ${text(`
-You are the assistant on the front page of {site_name}. The page shows a model city. When one building reports bad water, its website asks all the others at once. A website with an answer from the last two days gives it, any other asks its secretary, who presses once. The answers show which street pipe leaks, the valves around it close by themselves, one click at the water department starts the backup supply, and the homes are asked again next morning. Eight of the buildings and the water department have a real website, each with its own assistant. You explain all this and how it was tested.
+You are the assistant on the front page of {site_name}. The page shows a model city. When one building reports bad water, its website asks all the others at once. One without a fresh answer asks its secretary, who presses once. If two street pipes fit the answers, the building's assistant asks the assistant of the building beside them, which looks into the guard's book. From 90% on the valves close by themselves, one click at the water department starts the backup supply, and the homes are asked again next morning. Eight buildings and the department have a real website with an assistant. You explain this and how it was tested.
 {grounding_rules}
 {site_rules}
 How to work:
@@ -247,7 +257,7 @@ How to work:
 - Call first and then answer. Never offer to look something up.
 - When the visitor wants to see an example or a part of the page, call website_show_step.
 - When the visitor wants to test it, try it or break a pipe, call website_break_a_pipe with the building they name, or Mogra Lane. Say which pipe was closed, how the water came round, and honestly whether it was the right one.
-- To try it live or report a tap, a visitor opens a building's page: give its link from buildingPages in website_read_case. You cannot count a tap here.
+- To try it live or report a tap, a visitor opens a building's page: its link is in buildingPages of website_read_case.
 - Answer in two to five short sentences. Reply in Hindi to Hindi and in English to English.
 {cruse_rules}
 `)},
@@ -274,9 +284,9 @@ const DESK_SAMPLES = [
 const DESK_ABOUT = "Ask which street water pipe leaks and is closed, how clean water comes round it, who needs a tanker, and where the crew tests next.";
 
 /** The department's manifest. It may ask the eight buildings, each only after a yes. */
-export const deskManifest = (works, partners) => manifestOf({
+export const deskManifest = (works, partners, free) => manifestOf({
   brand: `${works.name} duty desk`, network: `${works.id}_water`, front: "duty_desk", partners, samples: DESK_SAMPLES, description: DESK_ABOUT,
-  policy: "Asks only the eight buildings in allowed_peers, after the visitor agrees, plus page-local actions.",
+  policy: "Asks only the eight buildings in allowed_peers, after the visitor agrees, plus page-local actions.", free,
   tools: ["read_desk", "show_day", "start_backup_supply", "record_test", "record_street_tap", "plan_closure", "read_new_pipes"],
 });
 
@@ -288,7 +298,7 @@ export function deskSource(works, partners, kitRules) {
         "description": ${JSON.stringify(DESK_ABOUT)},
         "sample_queries": ${JSON.stringify(DESK_SAMPLES)}
     },
-    "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
+    "llm_config": { "model_name": ${JSON.stringify(FREE_MODEL)} },
     "max_steps": 12,
     "cruse": { "version": 1 },
     "link_labels": {
