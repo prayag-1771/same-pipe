@@ -23,7 +23,7 @@ function endpoint({ answers = {}, ...more } = {}) {
     fetch: async (url, options) => {
       const body = JSON.parse(options.body);
       asked.push({ url, headers: options.headers, body });
-      return (answers[body.model] ?? (() => Response.json({ choices: [{ message: { content: "Hello" } }] })))();
+      return (answers[body.model] ?? (() => Response.json({ choices: [{ message: { content: "Hello" } }] })))(options);
     },
   });
   const ask = async (body = chat, { origin = HERE, method = "POST", country = "IN", visitor = "1.2.3.4" } = {}) => {
@@ -96,6 +96,22 @@ test("when every model is at its limit for a few seconds, the question waits ins
   assert.equal((await ask()).status, 200);
   assert.deepEqual(asked.map((a) => a.body.model), [...MODELS, MODELS[0]], "the one that is free first is asked again");
   assert.ok(waited() > 12.4 && waited() < 13, String(waited()));
+});
+
+test("a slow model gets company: the first answer counts, and the next question begins with the faster one", async () => {
+  let given = 0;
+  const never = ({ signal }) => new Promise((_, no) => { signal.addEventListener("abort", () => { given += 1; no(new Error("given up")); }); });
+  const { ask, asked, pass } = endpoint({ hurry: 5, answers: { [MODELS[0]]: never } });
+  const { status, model } = await ask();
+  assert.deepEqual([status, model, given], [200, "Gemini 3.1 Flash-Lite", 1], "nobody waits for the slow one any more");
+  assert.equal((await ask()).status, 200);
+  assert.deepEqual(asked.map((a) => a.body.model), [MODELS[0], MODELS[1], MODELS[1]]);
+  pass(61);
+  await ask();
+  assert.deepEqual(asked.slice(3).map((a) => a.body.model), [MODELS[0], MODELS[1]], "after a minute it gets another chance");
+  // Slow is better than nothing: when the others are at their limit, it still answers.
+  const only = endpoint({ hurry: 5, answers: { [MODELS[0]]: () => new Promise((yes) => { setTimeout(() => yes(Response.json({})), 40); }), ...Object.fromEntries(MODELS.slice(1).map((m) => [m, () => new Response("quota", { status: 429 })])) } });
+  assert.deepEqual([(await only.ask()).model, only.asked.length], ["Gemini 3.5 Flash-Lite", MODELS.length]);
 });
 
 test("one visitor cannot use up everybody's free questions", async () => {

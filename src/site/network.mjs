@@ -116,7 +116,7 @@ ${department ? `If the request begins with "Ask the water department", call only
 1. Call website_trace_pipe.
 2. While it says decided false, more than one pipe fits what the taps show. Somebody beside those pipes may know what happened there. Look at whoCanTell, choose the one building that can tell most, and call its tool with the request that next gives. That is your job: never tell anyone to ask, and never ask for permission, because the page does that.
 3. Then call website_trace_pipe again. It counts what the building told. If it still says decided false, choose the next one. If a building declines or does not answer, go on.
-4. When it says decided true, answer in the short sentences its nowAnswer asks for. The numbers come only from it. Never work out your own. What a building told is in neighboursSaid, beside its name: never give it to another building. Never name a pipe or a cause that pointsTo does not name.
+4. When it says decided true, contact nobody else${department ? ", also not the water department: it knows already" : ""}. Answer in the short sentences its nowAnswer asks for. The numbers come only from it. Never work out your own. What a building told is in neighboursSaid, beside its name: never give it to another building. Never name a pipe or a cause that pointsTo does not name.
 ${partners.length ? `You may ask: ${partnerLines}. If website_trace_pipe names none of them, ask one only when the request wants it.` : "No other building has a website of this kind yet, so there is nobody to ask."}
 {partner_rules}
 Do not call render_cruse.
