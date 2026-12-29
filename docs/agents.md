@@ -70,9 +70,9 @@ The city's website pays for a free model through [one small function](../src/liv
 
 ## A real run, recorded
 
-![The recorded run on the page: Gulmohar's assistant asks, the school's own server reads the guard's book, the school's assistant answers, and the pipe goes from 55% to 94%](run.jpg)
+![The recorded run second by second: Gulmohar's desk and its pipe tracer, the school's desk, and the school's own server reading the guard's book](run.jpg)
 
-Three agents on two websites found out which of the two pipes leaks, with Gemini 3.5 Flash-Lite, on 29 December 2026. 23 seconds, 9 model calls, one permission, one private hand-over. [Watch it on the map](https://same-pipe-gulmohar.vercel.app/?run#acted), or read [the whole record](../src/site/run.json).
+Three agents on two websites found out which of the two pipes leaks, with Gemini 3.5 Flash-Lite, on 29 December 2026. 23 seconds, 9 model calls, one permission, one private hand-over. [Watch it on the map](https://same-pipe-gulmohar.vercel.app/?run#acted), see [every step](https://same-pipe.vercel.app/case/#run), or read [the whole record](../src/site/run.json).
 
 | Second | What happens |
 |---|---|
