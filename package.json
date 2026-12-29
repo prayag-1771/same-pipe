@@ -16,6 +16,7 @@
     "sim:asking": "node tests/sim_asking.mjs",
     "sim:presses": "node tests/sim_presses.mjs",
     "sim:strip": "node tests/sim_strip.mjs",
+    "books": "node scripts/read_books.mjs",
     "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {

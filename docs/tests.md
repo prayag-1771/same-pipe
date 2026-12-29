@@ -30,9 +30,10 @@ What the cases assume: 85 of 100 homes notice dirty water, and 10 of 100 call cl
 | Who gets warned? 100 invented towns per setting, random pipes, missing answers | A 250 m circle warns 56–58% of the homes with clean water, Same Pipe 8–14%. Homes with dirty water that are warned: 88–91% and 83–88% |
 | What does asking two neighbours' agents add? 400 towns | One pipe named with at least 75% certainty: 9% before, 32% after, right in 89% of those |
 | What do the "Water has come" presses add? 1,000 towns, times from memory 5 minutes off | The right place found: 78% before any press, 91% after a week |
+| Does a language model read a guard's book right? 40 invented books it had never seen, in Hindi, Marathi and English | Right: 39 of 40, one false alarm. A search for words: 21 of 40, 19 false alarms. [More](agents.md#reading-somebodys-book-and-getting-it-right) |
 | Is a chlorine strip read right? 4,000 drawn photos | Without chlorine: right 94%, asks for another photo 6%, wrong 0.3%. No real strips yet |
 
-`npm run sim`, `npm run sim:asking`, `npm run sim:presses` and `npm run sim:strip` run them.
+`npm run sim`, `npm run sim:asking`, `npm run sim:presses`, `npm run books` and `npm run sim:strip` run them.
 
 ## The websites
 
@@ -42,4 +43,8 @@ node vendor/agentic-web/conformance/check_site.mjs http://localhost:8100/ --loca
 node tests/cross_site.mjs
 ```
 
-The last two need the sites running (`npm run serve`). The second is the challenge's own conformance check. The city, a building and the water department pass it. Leave out `--local-site` to run it on a public address. The third opens Chrome and plays five conversations in which one site's agent asks the visitor, then another site's agent. With `--live` it plays three more in a live try-out, one of them starting the backup supply. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right.
+`npm test` runs 177 small tests of the calculations, the servers and what surrounds the language model.
+
+The last two need the sites running (`npm run serve`). The second is the challenge's own conformance check. The city, a building and the water department pass it, on this computer and on their public addresses. There a real model also accepts the page's request. Leave out `--local-site` to run it on a public address.
+
+The third opens Chrome and plays conversations in which one site's agent asks the visitor, then another site's agent: five on the recorded days, and with `--live` a whole live morning in five steps, from the first press on the brown glass to the backup supply. It uses a scripted stand-in for the language model, so it checks the wiring and not how well a real model talks. In it the neighbours' models say something wrong, and the facts must arrive right. No word of the school's book may show up on another website. `SITE`, `FRONT` and `DESK` point it at other addresses, and it passes on the public ones too.

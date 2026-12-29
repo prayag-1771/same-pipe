@@ -8,9 +8,10 @@ The homes are the sensors. Every building has a website that counts how its taps
 
 1. **One building reports bad water.** Its website asks all the other buildings' websites at once.
 2. **A website that has an answer from the last two days replies at once,** good or bad. The others ask their secretary: a question comes up on the website and as a notification on the phone, and it can be sent on by WhatsApp or Telegram. The secretary looks at the tap at the gate and presses once. That is all anybody has to do.
-3. **The answers show between which two buildings the water turns dirty,** and the street valves before and after that piece close by themselves. The tank of the area stays open for everybody else.
-4. **One click at the water department starts the backup supply.** The way round and its pressure are worked out by then. If there is no backup pipe, clean buildings nearby share their water and a tanker brings the rest.
-5. **The next morning the homes are asked again,** and their answers check the step:
+3. **The answers show between which two buildings the water turns dirty.** Often two pipes still fit, because nobody can look at one of the taps. Then the assistant of the reporting building asks the assistant of the building beside both, which can look in its own book: did a drain break there, or was the street dug up? [How that works](agents.md)
+4. **The street valves before and after that piece close by themselves.** The tank of the area stays open for everybody else.
+5. **One click at the water department starts the backup supply.** The way round and its pressure are worked out by then. If there is no backup pipe, clean buildings nearby share their water and a tanker brings the rest.
+6. **The next morning the homes are asked again,** and their answers check the step:
 
 | The homes say | So |
 |---|---|
@@ -19,14 +20,14 @@ The homes are the sensors. Every building has a website that counts how its taps
 | Nothing changed | It was the wrong pipe. Open it, close the next likely one |
 | Only one building dirty, its neighbours clean | Its own tank. The caretaker washes it |
 
-6. **Dig a little.** The crew tests the closed pipe in the middle of what is left. Every test halves the search, so it digs up 16 metres and not 126.
-7. **Close the case** only when the homes say clean, not when a repair is announced.
+7. **Dig a little.** The crew tests the closed pipe in the middle of what is left. Every test halves the search, so it digs up 16 metres and not 126.
+8. **Close the case** only when the homes say clean, not when a repair is announced.
 
 ![The next morning two buildings are still dirty, so there is a second leak behind the first](second.jpg)
 
 ## When a valve moves by itself
 
-The pipe has to be at least 90% sure, and three signs have to agree, from two buildings or with a dirty tap at a gate among them. A home that says dirty is one sign, and a secretary who sees it at the gate is two. Below 98% it asks for one more look first. One person can never move a valve.
+The pipe has to be at least 90% sure, and three signs have to agree, from two buildings or with a dirty tap at a gate among them. A home that says dirty is one sign, and a secretary who sees it at the gate is two. Below 98% it first asks for one more look at a gate tap, if anybody is left to ask. One person can never move a valve, and neither can a language model.
 
 ## The way round
 
@@ -62,7 +63,7 @@ The model city borrows Nagpur's layout: tanks that each feed their own area, a r
 
 ## On a building's page
 
-One press on the glass that looks like your water is enough. The page counts it, asks the other sites, finds the place and writes the warning by itself, and shows each step with its time. A person presses send.
+One press on the glass that looks like your water is enough, or one sentence to the assistant, in Hindi or English. The page counts it, asks the other sites, finds the place and writes the warning by itself, and shows each step with its time. The assistant's talk stands beside the live map. A person presses send.
 
 **If the water still looks clear,** a resident can lay a chlorine strip beside its colour chart and take one photo of both. Sewage uses up chlorine before anyone sees it. The strip is read against the chart in the same picture, so the light and the brand matter little.
 

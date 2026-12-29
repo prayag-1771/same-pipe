@@ -34,17 +34,14 @@ The answer exists, in pieces. Residents see what comes out of the tap. A guard s
 ```mermaid
 flowchart LR
   A["One home says<br/>its water is brown"] --> B["Its website asks<br/>all the others"]
-  B --> C{"Which pipe<br/>leaks?"}
-  C -->|two fit| D["The agents ask<br/>who was there"]
-  D --> E
-  C -->|one fits| E["Its valves close<br/>by themselves"]
-  E --> F["One click: clean water<br/>comes round it"]
-  F --> G["Next morning the homes<br/>are asked again"]
-  G -->|"still dirty further on:<br/>a second leak"| C
-  G -->|all clean| H["Repair, then<br/>close the case"]
+  B --> C["The agents ask<br/>who saw something"]
+  C --> D["The pipe's valves<br/>close by themselves"]
+  D --> E["One click: clean<br/>water comes round"]
+  E --> F["Next morning the<br/>homes are asked again"]
+  F -->|"still dirty: a second leak"| B
 ```
 
-Every way round is tried with real pressure before it opens. If no backup pipe reaches a building, clean buildings nearby share their water and a tanker brings the rest.
+Every way round is tried with real pressure before it opens. If no backup pipe reaches a building, clean buildings nearby share their water and a tanker brings the rest. The case closes when the homes say clean, not when a repair is announced.
 
 | ![A building's page: what its website did by itself, step by step, from the first report to the closed valves](docs/building.jpg) | ![The duty desk: one pipe closed, 118 homes wait, and one button starts the backup supply through Green Park](docs/desk.jpg) |
 |---|---|
@@ -125,7 +122,9 @@ Built on the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) kit
 | 2 leaks, only half the buildings take part | 22% | 60% |
 | 2 leaks, the pipe map wrong for 1 place in 12 | 74% | 88% |
 
-The last two lines are what it needs: buildings that take part, and a pipe map that is right. The water pressures match EPANET, the free program water engineers use, to 0.0001 m. [All tests and what they assume](docs/tests.md)
+![The model city after a leak: the valves on both sides of it are closed, and white arrows show the way clean water comes round to 562 homes](docs/city.jpg)
+
+Press any pipe in [the city](https://same-pipe.vercel.app) to break it, or let it try 100 times. The last two lines are what it needs: buildings that take part, and a pipe map that is right. The water pressures match EPANET, the free program water engineers use, to 0.0001 m. [All tests and what they assume](docs/tests.md)
 
 ## Take it for your own street
 

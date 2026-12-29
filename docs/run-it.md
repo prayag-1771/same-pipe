@@ -10,7 +10,9 @@ npm run build
 npm run serve
 ```
 
-Open http://localhost:8100/ for the city, http://localhost:8109/ for the water department, or http://localhost:8103/ for Gulmohar Residency. The buildings are on ports 8101 to 8108, so each one is a separate site to the browser. To chat, add an AI key under "AI model settings", or point it at a model running on your own computer.
+Open http://localhost:8100/ for the city, http://localhost:8109/ for the water department, or http://localhost:8103/ for Gulmohar Residency. The buildings are on ports 8101 to 8108, so each one is a separate site to the browser.
+
+To chat without typing a key, start it with a free key from Google AI Studio: `GEMINI_KEY=… npm run serve`. It stays on the server. Or add a key of your own under "AI model settings" on the page, or point that at a model running on your own computer. Without any of these everything but the chat works, and the recorded run plays.
 
 ## With a model on your own computer
 
@@ -40,7 +42,7 @@ Then add each one's address on the other's page, under "Is a building missing?".
 
 ## Put it online
 
-Change `hosts.json` to addresses you own and run `npm run deploy`, which gives each site its own Vercel project.
+Change `hosts.json` to addresses you own and run `npm run deploy`, which gives each site its own Vercel project. For the free model, put `GEMINI_KEY` into the settings of the city's project, as a secret. Read Google's terms for the free tier first: what visitors type may be read by people there, and visitors in some countries may not use it. The function refuses those countries.
 
 ## Where things are
 
@@ -49,6 +51,7 @@ Change `hosts.json` to addresses you own and run `npm run deploy`, which gives e
 - `src/site/` the pages: the city (`front.*`, `city/`), the water department (`works.*`, `desk.js`), a building (`index.html`, `app.js`), the five days (`case.*`), the agent networks (`network.mjs`)
 - `src/site/town/` the live town of eight buildings: 3D, and a light drawing for computers without a graphics card
 - `src/town/` the invented town, what each building publishes, and the department's log
-- `src/live/` the small server of a real building's website and of the live try-outs: counting, asking the others, notifications
+- `src/live/` the small server of a real building's website and of the live try-outs: counting, asking the others, notifications. Also the free model for visitors (`model.mjs`) and the reader of a building's own book (`reader.mjs`)
+- `tests/books.json` 80 invented logbooks with the right answers, and `books-read.json` how they were read
 - `scripts/` build, serve, deploy, make the city, test it
 - `vendor/agentic-web/` the kit, unchanged (Apache 2.0)
