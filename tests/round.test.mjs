@@ -19,8 +19,9 @@ const WHO = "ab12".repeat(8);
 /** What a language model reads in the school's book: the drain that the diggers broke, and the pit they filled. */
 const READ = [{ entry: 3, what: "drain", beside: "gulmohar" }, { entry: 4, what: "dug" }];
 
-/** All ten servers on invented addresses, with a clock that the test moves. `reads` is what the model reads in a book. */
-function town({ down = [], reads = { vidyalaya: READ } } = {}) {
+/** All ten servers on invented addresses, with a clock that the test moves. `reads` is what the model reads in a book,
+ *  and `slow(way, site, path)` keeps a request waiting on its way there ("to") or back ("from"). */
+function town({ down = [], reads = { vidyalaya: READ }, slow = async () => {} } = {}) {
   let time = START;
   const running = [];
   const calls = [];
@@ -36,7 +37,10 @@ function town({ down = [], reads = { vidyalaya: READ } } = {}) {
     if (down.includes(id)) {
       throw new Error("no answer");
     }
-    return servers[id](new Request(url, options));
+    await slow("to", id, pathname);
+    const answer = await servers[id](new Request(url, options));
+    await slow("from", id, pathname);
+    return answer;
   };
   const later = (work) => { running.push(work); };
   const common = () => ({ sites, store: memory(), later, now: () => time, fetch });
@@ -245,6 +249,37 @@ test("The invented secretaries can answer by themselves", async () => {
   assert.equal(on(sites, "palm").pipeTap, "clean");
   assert.equal(on(sites, "vidyalaya").pipeTap, undefined, "nobody is there to look");
   assert.deepEqual((await t.works()).days.at(-1).maybe.map((p) => p.to), ["gulmohar", "vidyalaya"]);
+});
+
+test("When the invented secretaries have answered, the water department has looked at their answers already", async () => {
+  const t = town({ slow: (way, id, path) => (way === "to" && path.endsWith("api/look") ? new Promise((go) => { setTimeout(go, 20); }) : Promise.resolve()) });
+  await t.tell("gulmohar", "tap", { water: "dirty", colour: "brown" });
+  await t.quiet();
+  await t.tell("gulmohar", "others");
+  // Nothing that still goes on in the background is waited for: the page reads the town at once.
+  const today = (await t.works()).days.at(-1);
+  assert.deepEqual(today.maybe.map((p) => `${p.from}>${p.to}`).sort(), ["shanti>vidyalaya", "vidyalaya>gulmohar"]);
+});
+
+test("Two answers close together: a slow look at the older one does not undo what the newer one showed", async () => {
+  const stuck = [];
+  let hold = false;
+  const t = town({ slow: (way, id, path) => (hold && way === "from" && path.endsWith("water.json") ? new Promise((go) => { stuck.push(go); }) : Promise.resolve()) });
+  await t.tell("gulmohar", "tap", { water: "dirty", colour: "brown" });
+  await t.quiet();
+  hold = true;
+  const older = t.tell(WORKS.id, "look");
+  while (stuck.length < BUILDINGS.length) {
+    await new Promise((go) => { setTimeout(go, 1); });
+  }
+  hold = false;
+  t.pass(1);
+  await t.tell("gulmohar", "others");
+  const seen = JSON.stringify((await t.works()).days);
+  assert.match(seen, /"maybe":\[\{/);
+  stuck.forEach((go) => go());
+  assert.equal((await older).ok, true);
+  assert.equal(JSON.stringify((await t.works()).days), seen);
 });
 
 test("Any building can be the first one", async () => {

@@ -292,6 +292,7 @@ export function openBuilding({ id, water, notes, sides = [], sites, works, store
         const bad = dirtyBelow(feeds, leakBefore);
         const open = others.filter((s) => { const { question: asked } = s.days.find((d) => d.day === ROUND_DAY) ?? {}; return asked && !recordOf(s, ROUND_DAY) && !isClosed(s, round.clock); });
         await Promise.all(open.map((s) => post(s.id, round.code, "tap", { who: INVENTED, gate: true, ...(bad.includes(s.id) ? { water: "dirty", colour: "brown" } : { water: "clean" }) })));
+        await tellWorks(round.code); // Whoever asked reads next what follows from these answers.
         return { ok: true, answered: open.map((s) => s.id) };
       }
       if (!/^[a-f0-9]{16,64}$/.test(said.who ?? "")) {
@@ -331,8 +332,12 @@ export function openDepartment({ place, city, sites, store, later = (work) => wo
 
   /** Look at every building's answers, and let the valves follow. */
   async function look(round, { approve = false } = {}) {
+    const at = now();
     const { others, silent } = await readOthers(round.code);
     return round.change((state) => {
+      if (at < state.at && !approve) {
+        return state; // Two answers came close together, and the look at the newer one was faster.
+      }
       const work = () => worksDays(net, others, ROUND_DAY, state.log);
       let days = work();
       const today = () => days.at(-1);
@@ -348,7 +353,7 @@ export function openDepartment({ place, city, sites, store, later = (work) => wo
       } else {
         state.log = { turned: {}, approved: {} };
       }
-      Object.assign(state, { days, at: now(), backup: backupPipes(net, others) });
+      Object.assign(state, { days, at, backup: backupPipes(net, others) });
       return state;
     });
   }
