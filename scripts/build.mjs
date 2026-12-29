@@ -149,6 +149,21 @@ async function assistantFiles(out, page = "./app.js") {
   return Object.keys(metafile.inputs).map((file) => `<link rel="modulepreload" href="${file}" fetchpriority="low">`).join("\n  ");
 }
 
+/** What a site shares with other sites' assistants, as one file. */
+const buildBridge = (from, out) => bundle({
+  entryPoints: [path.join(ROOT, "src/site", from)], outfile: path.join(out, "bridge/bridge-actions.js"), bundle: true, format: "esm", target: "es2022", minify: true, external: ["../town.js"], logLevel: "warning",
+});
+
+/** The page of the kit that other sites open in a hidden frame to ask this one. It loads its files in a chain too, and the
+ *  kit waits ten seconds for it. That page stays as it is, so its header names them. */
+async function bridgeFiles(out) {
+  const { metafile } = await bundle({
+    entryPoints: ["runtime/action-bridge.js", "bridge/bridge-actions.js"], absWorkingDir: out, outdir: ".", bundle: true, format: "esm", target: "es2022",
+    write: false, metafile: true, logLevel: "warning",
+  });
+  return ["</bridge/agent-manifest.json>; rel=preload; as=fetch; crossorigin", ...Object.keys(metafile.inputs).map((file) => `</${file}>; rel=modulepreload`)].join(", ");
+}
+
 const styles = (...files) => Promise.all(files.map((file) => readFile(path.join(ROOT, "src/site", file), "utf8")));
 
 /** The kit's own styles for its chat, in this project's colours. */
@@ -172,7 +187,7 @@ async function publishNetwork(out, network, source, about) {
     writeFile(path.join(out, `${network}.hocon`), source),
     writeFile(path.join(out, "agent-manifest.json"), `${JSON.stringify(about, null, 2)}\n`),
     writeFile(path.join(out, "links.json"), `${JSON.stringify({ version: 1, networks: { [network]: {} } }, null, 2)}\n`),
-    writeFile(path.join(out, "vercel.json"), `${JSON.stringify(hostSettings(network), null, 2)}\n`),
+    writeFile(path.join(out, "vercel.json"), `${JSON.stringify(hostSettings(network, await bridgeFiles(out)), null, 2)}\n`),
   ]);
   const args = [path.join(KIT, "scripts/build_network.mjs"), path.join(out, `${network}.hocon`), "--manifest", path.join(out, "agent-manifest.json")];
   const built = await run(process.execPath, args).catch((error) => error);
@@ -221,7 +236,7 @@ async function buildSite(building) {
   await cp(appCode, out, { recursive: true });
   await cp(path.join(ROOT, "src/site/site-actions.js"), path.join(out, "site-actions.js"));
   await Promise.all([fonts(out), phoneFiles(out), writeFile(path.join(out, "app.webmanifest"), phoneManifest(building.name))]);
-  await cp(path.join(ROOT, "src/site/bridge-actions.js"), path.join(out, "bridge/bridge-actions.js"));
+  await buildBridge("bridge-actions.js", out);
   await cp(path.join(ROOT, "src/site/run.json"), path.join(out, "run.json"));
 
   // Any building can stand beside a pipe that may leak, so every assistant may ask all the others.
@@ -347,8 +362,9 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect 
 const PLAIN_HOST = { framework: null, buildCommand: null, installCommand: null, outputDirectory: "." };
 const KEEP = { source: "/:folder(chunks|fonts)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] };
 
-/** Settings for Vercel: other sites may read the public files, and the kit, fonts and code are kept. */
-function hostSettings(network) {
+/** Settings for Vercel: other sites may read the public files, and the kit, fonts and code are kept. One talk opens the
+ *  answering page several times, so its files are kept for a minute. */
+function hostSettings(network, bridge) {
   const read = ["agent-manifest.json", `${network}.network.json`];
   const open = [...read, "water.json", "works.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
   return {
@@ -360,6 +376,8 @@ function hostSettings(network) {
       ...open.map((file) => ({ source: `/${file}`, headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] })),
       { source: "/runtime/sandbox-worker.js", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'" }] },
       ...read.map((file) => ({ source: `/${file}`, headers: [{ key: "Cache-Control", value: "public, max-age=60" }] })),
+      ...["bridge/:file*", "town.js"].map((file) => ({ source: `/${file}`, headers: [{ key: "Cache-Control", value: "public, max-age=60" }] })),
+      { source: "/bridge/action-bridge.html", headers: [{ key: "Link", value: bridge }] },
       { source: "/runtime/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
       KEEP,
     ],
@@ -385,7 +403,7 @@ async function buildFront() {
   await mkdir(path.join(out, "case"), { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/site/front-actions.js"), path.join(out, "site-actions.js"));
-  await bundle({ entryPoints: [path.join(ROOT, "src/site/front-bridge.js")], outfile: path.join(out, "bridge/bridge-actions.js"), bundle: true, format: "esm", target: "es2022", minify: true, logLevel: "warning" });
+  await buildBridge("front-bridge.js", out);
   await fonts(out);
   await cp(path.join(ROOT, "src/site/preview.jpg"), path.join(out, "preview.jpg"));
   const [front, story] = await Promise.all([
@@ -414,7 +432,7 @@ async function buildWorks() {
   await cp(await pageCode("src/site/works.js"), out, { recursive: true });
   await cp(path.join(KIT, "runtime"), path.join(out, "runtime"), { recursive: true });
   await cp(path.join(ROOT, "src/site/works-actions.js"), path.join(out, "site-actions.js"));
-  await bundle({ entryPoints: [path.join(ROOT, "src/site/works-bridge.js")], outfile: path.join(out, "bridge/bridge-actions.js"), bundle: true, format: "esm", target: "es2022", minify: true, external: ["../town.js"], logLevel: "warning" });
+  await buildBridge("works-bridge.js", out);
   await fonts(out);
   const city = JSON.parse(await readFile(path.join(ROOT, "src/city/city.json"), "utf8"));
   const list = [...BUILDINGS].sort((a, b) => a.arrives.localeCompare(b.arrives)).map((b) => ({ id: b.id, name: b.name, address: `${address(b.id)}water.json`, file: `${address(b.id)}water.json`.replace(new RegExp(RELAY.from), RELAY.to) }));
