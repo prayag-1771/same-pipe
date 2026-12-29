@@ -340,7 +340,7 @@ export class App {
     return {
       ...ownFacts(this.town()[0], this.day),
       todaysWater: this.waterWords(),
-      tankValve: this.valveNow(valve),
+      valveOfOurOwnTank: this.valveNow(valve),
       ...(this.today().steps.length > 0 && { whatHappenedByItself: this.stepWords() }),
       ...(this.questionHere() && { anotherBuildingAsked: this.questionWords(this.questionHere()) }),
       ...(this.today().news.length > 0 && { fromTheWaterDepartment: this.worksWords() }),
@@ -488,7 +488,7 @@ export class App {
     return {
       ok: true, counted: answer, homesDirtyHere: facts[this.me.id].dirty, homesCleanHere: facts[this.me.id].clean, advice: mine.message, ...this.drinking(mine, why), reason: why.en, reasonHindi: why.hi,
       ...(answer.water === "dirty" && {
-        ...this.whatIsKnown(), tankValve: this.valveNow(valve),
+        ...this.whatIsKnown(), ...(valve?.act === "close" && { forTheCaretaker: `the valve of our own tank: ${this.valveNow(valve)}` }),
         warning: LIVE ? "written on this page, ready to share with the WhatsApp button" : "written on this page for the homes, not sent: it waits for the visitor's yes",
       }),
     };
@@ -512,7 +512,7 @@ export class App {
     const { water, valve } = this.today();
     return {
       ok: true, todaysWater: this.waterWords(), nextBuildings: water.next.map(({ id, about }) => `${this.name(id, "en")} at about ${about}`),
-      ...(valve?.act === "close" && { tankValve: this.isShut() ? "closed" : "this water is dirty: close the valve now" }), ...(valve?.act === "wash" && { tankValve: this.valveNow(valve) }), ...(!COUNTED && { note: "Replay: the press stays in this browser." }),
+      ...(valve?.act === "close" && { valveOfOurOwnTank: this.isShut() ? "closed" : "this water is dirty: close the valve now" }), ...(valve?.act === "wash" && { valveOfOurOwnTank: this.valveNow(valve) }), ...(!COUNTED && { note: "Replay: the press stays in this browser." }),
     };
   }
 
@@ -1636,7 +1636,6 @@ export class App {
         this.reportMyTap({ clean: { water: "clean" }, smell: { water: "dirty", smell: true } }[sample] ?? { water: "dirty", colour: sample });
       });
     }
-    window.pressedEarly?.click(); // Before this script was there (index.html).
     $("tap-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const words = $("words").value.trim();
@@ -1838,5 +1837,6 @@ if (typeof window !== "undefined") {
     console.error("This building's water file could not be read", error);
     $("verdict").textContent = "This page could not read its own water file. Please reload.";
   });
+  window.pressedEarly?.click(); // Before this script was there (index.html). It waits until the page is ready.
   stayAtPart();
 }

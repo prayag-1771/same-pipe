@@ -77,7 +77,7 @@ export function traceFacts({ day, town, facts, buildings, place, alone = place, 
       pointsTo,
     }),
     ...(known && {
-      nowAnswer: `Answer in short sentences, without a list. First where the contamination enters and how sure it is. ${asked.length ? "Then what each building in neighboursSaid said, with its name and the days. Then say pointsTo as it is. " : "Then which pipe it could be. "}Last which buildings must not drink.`,
+      nowAnswer: `Answer in short sentences, without a list. First where the contamination enters${found ? ", that the valves of that pipe closed by themselves," : ""} and how sure it is. ${asked.length ? "Then what each building in neighboursSaid said, with its name and the days. Then say pointsTo as it is. " : "Then which pipe it could be. "}Last which buildings must not drink.`,
     }),
   };
 }
