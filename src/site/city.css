@@ -10,7 +10,7 @@
 .plate-label.note { padding: 3px 9px; background: rgba(245, 249, 244, .88); box-shadow: 0 1px 4px rgba(35, 43, 36, .22); color: var(--ink); font-size: 12.5px; } .plate-label.tag { background: #22333b; color: #fff; } .plate-label.tag::after { background: #22333b; }
 .plate-label.good { background: var(--good); color: #fff; } .plate-label.good::after { background: var(--good); } .plate-label.care { background: var(--care); color: var(--care-ink); } .plate-label.care::after { background: #96690e; }
 .plate-label.size { padding: 1px 7px; background: rgba(255, 255, 255, .94); color: #0a5c5c; border: 1px solid #0f8a8a; font-size: 12.5px; } .plate-label.size::after { display: none; }
-.plate-label.asked { width: 23px; height: 23px; justify-content: center; padding: 0; border-radius: 50%; background: var(--key); color: var(--key-ink); } .plate-label.asked::after { background: var(--key); } .plate-label.leak { z-index: 1; } @media (max-width: 999px) { .plate-label.asked { width: 16px; height: 16px; font-size: 11px; } }
+.plate-label.asked { width: 23px; height: 23px; justify-content: center; padding: 0; border-radius: 50%; background: var(--key); color: var(--key-ink); } .plate-label.asked::after { background: var(--key); } .plate-label.leak { z-index: 80; } @media (max-width: 999px) { .plate-label.asked { width: 16px; height: 16px; font-size: 11px; } }
 .plate-label.refused { background: #f3ece1; color: #5f432a; border: 1px solid #a5835f; font-weight: 500; } .plate-label.refused::after { background: #7a5a3c; }
 
 /* the box at the side */

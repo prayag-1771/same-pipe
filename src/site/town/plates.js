@@ -132,7 +132,8 @@ export class Plates {
         const ease = (was, to) => (atOnce || was === undefined ? to : was + (to - was) * 0.2);
         p.lift = ease(p.lift, y - spot.y);
         p.shift = ease(p.shift, x - spot.x);
-        p.node.style.transform = `translate(-50%, -100%) translate(${(spot.x + p.shift).toFixed(1)}px, ${(spot.y + p.lift).toFixed(1)}px)`;
+        p.foot = spot.y + p.lift;
+        p.node.style.transform = `translate(-50%, -100%) translate(${(spot.x + p.shift).toFixed(1)}px, ${p.foot.toFixed(1)}px)`;
         p.node.style.setProperty("--lead", `${Math.max(0, Math.round(-p.lift))}px`);
         p.node.style.setProperty("--side", `${Math.round(-p.shift)}px`);
       }
@@ -141,6 +142,13 @@ export class Plates {
         p.was = show;
       }
     }
+    // A label lies over the lines of the labels above it, so that no line crosses a name.
+    [...this.all.values()].filter((p) => p.was).sort((a, b) => a.foot - b.foot).forEach((p, i) => {
+      if (p.deep !== i) {
+        p.node.style.setProperty("--deep", i);
+        p.deep = i;
+      }
+    });
   }
 
   hover(id) {

@@ -53,10 +53,10 @@ table { border-collapse: collapse; }
 .running .wave { transform-box: fill-box; transform-origin: center; animation: widen 2.6s ease-out infinite; } .running .second { animation-delay: 1.3s; }
 .arc { fill: none; stroke: #dfebe1; stroke-width: .16; stroke-linecap: round; stroke-dasharray: 1; animation: arc-out 1s ease-in-out both, arc-gone .7s 1.7s both; } .ping .glass { animation: ping .5s ease-in-out 2 alternate; }
 @keyframes run { to { stroke-dashoffset: -2.1; } } @keyframes widen { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.6); opacity: 0; } } @keyframes arc-out { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } @keyframes arc-gone { to { opacity: 0; } } @keyframes ping { to { fill: #f6fcf6; } }
-.town-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.plate-label { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px rgba(35, 43, 36, .3); font-size: 13.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; opacity: 0; transition: opacity .3s, background .15s, color .15s; }
+.town-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+.plate-label { position: absolute; left: 0; top: 0; z-index: var(--deep, 0); display: flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 8px; background: #fff; box-shadow: 0 1px 5px rgba(35, 43, 36, .3); font-size: 13.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; opacity: 0; transition: opacity .3s, background .15s, color .15s; }
 .plate-label::after { content: ""; position: absolute; left: calc(50% + var(--side, 0px)); top: 100%; width: 1px; height: var(--lead, 14px); background: rgba(35, 43, 36, .55); }
-.plate-label.on { opacity: 1; } .plate-label.building.on { pointer-events: auto; cursor: pointer; } .plate-label.hover { z-index: 1; background: var(--wash); }
+.plate-label.on { opacity: 1; } .plate-label.building.on { pointer-events: auto; cursor: pointer; } .plate-label.hover { z-index: 90; background: var(--wash); }
 .plate-label[data-level]::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--good); } .plate-label[data-level="strong"]::before { background: var(--alarm); } .plate-label[data-level="careful"]::before { background: var(--care); }
 .plate-label.me { background: var(--key); color: var(--key-ink); } .plate-label.me::before { box-shadow: 0 0 0 1.500px #fff; }
 .plate-label.leak { background: var(--alarm); color: #fff; font-size: 14.5px; padding: 5px 11px; } .plate-label:is(.leak, .maybe)::after { background: var(--alarm); }
