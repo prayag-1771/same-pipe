@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { askingOf, questionFor } from "../src/core/ask.js";
 import { checkedSite } from "../src/core/neighbours.js";
+import { seeded } from "../src/core/pipe.js";
 import { ROUND_DAY, ROUND_HOURS, newRound, roundBegan, roundClock, roundIsOn } from "../src/core/round.js";
 import { checkedWorks, newsFor } from "../src/core/works.js";
 import { memory, openBuilding, openDepartment } from "../src/live/round.mjs";
@@ -19,14 +20,27 @@ const WHO = "ab12".repeat(8);
 /** What a language model reads in the school's book: the drain that the diggers broke, and the pit they filled. */
 const READ = [{ entry: 3, what: "drain", beside: "gulmohar" }, { entry: 4, what: "dug" }];
 
+/** One store for several copies of a server, as on a host that starts another copy when many ask at once. What one copy
+ *  writes reaches the others only `behind` milliseconds later. */
+function lateStore(now, behind) {
+  const written = new Map();
+  return (copy) => ({
+    get: async (key) => structuredClone((written.get(key) ?? []).findLast((w) => w.copy === copy || now() - w.at >= behind)?.value ?? null),
+    set: async (key, value) => { written.set(key, [...(written.get(key) ?? []), { copy, at: now(), value: structuredClone(value) }]); },
+  });
+}
+
 /** All ten servers on invented addresses, with a clock that the test moves. `reads` is what the model reads in a book,
- *  and `slow(way, site, path)` keeps a request waiting on its way there ("to") or back ("from"). */
-function town({ down = [], reads = { vidyalaya: READ }, slow = async () => {} } = {}) {
+ *  and `slow(way, site, path)` keeps a request waiting on its way there ("to") or back ("from"). With `copies` every
+ *  server runs that often, each request reaches the next copy or the one that `pick` says, and a copy is `behind`
+ *  milliseconds late. */
+function town({ down = [], reads = { vidyalaya: READ }, slow = async () => {}, copies = 1, behind = 0, pick = (turn) => turn } = {}) {
   let time = START;
   const running = [];
   const calls = [];
   const sites = Object.fromEntries([...BUILDINGS.map((b) => b.id), WORKS.id].map((id) => [id, `https://${id}.example/`]));
   const servers = {};
+  const turns = {};
   const fetch = async (url, options) => {
     const { hostname, pathname } = new URL(url);
     const id = hostname.replace(".example", "");
@@ -38,21 +52,28 @@ function town({ down = [], reads = { vidyalaya: READ }, slow = async () => {} } 
       throw new Error("no answer");
     }
     await slow("to", id, pathname);
-    const answer = await servers[id](new Request(url, options));
+    turns[id] = (turns[id] ?? -1) + 1;
+    const answer = await servers[id][pick(turns[id]) % copies](new Request(url, options));
     await slow("from", id, pathname);
     return answer;
   };
   const later = (work) => { running.push(work); };
-  const common = () => ({ sites, store: memory(), later, now: () => time, fetch });
+  const now = () => time;
+  const pause = async (ms) => { time += ms; };
+  /** One server, or its copies, each opened with what they share. */
+  const run = (open) => {
+    const store = lateStore(now, behind);
+    return Array.from({ length: copies }, (_, copy) => open({ sites, store: copies > 1 ? store(copy) : memory(), later, now, pause, fetch }));
+  };
   for (const b of BUILDINGS) {
-    servers[b.id] = openBuilding({ id: b.id, water: morningFile(b, ROUND_DAY, (id) => sites[id]), notes: notesFile(b).notes, sides: sidesOf(b), read: async () => reads[b.id] ?? [], works: WORKS.id, feeds: FEEDS, leakBefore: LEAK_BEFORE, ...common() });
+    servers[b.id] = run((shared) => openBuilding({ id: b.id, water: morningFile(b, ROUND_DAY, (id) => sites[id]), notes: notesFile(b).notes, sides: sidesOf(b), read: async () => reads[b.id] ?? [], works: WORKS.id, feeds: FEEDS, leakBefore: LEAK_BEFORE, ...shared }));
   }
-  servers[WORKS.id] = openDepartment({ place: WORKS, city: CITY, ...common() });
+  servers[WORKS.id] = run((shared) => openDepartment({ place: WORKS, city: CITY, ...shared }));
   const code = newRound(START, () => 0.5);
   const at = (id, file) => `${sites[id]}live/${code}/${file}`;
   return {
     code, calls, sites, down,
-    pass: (seconds) => { time += seconds * 1000; },
+    pass: (seconds) => { time += Math.round(seconds * 1000); },
     read: async (id, file) => (await fetch(at(id, file), { headers: { "x-who": WHO } })).json(),
     tell: async (id, what, said = {}) => {
       const response = await fetch(at(id, `api/${what}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who: WHO, ...said }) });
@@ -75,6 +96,15 @@ function town({ down = [], reads = { vidyalaya: READ }, slow = async () => {} } 
   };
 }
 const on = (sites, id) => sites.find((s) => s.id === id).days.find((d) => d.day === ROUND_DAY);
+/** An open page: every request has the stamp of the newest answer it has seen of its own server (src/site/house.js). */
+function opened(t, id) {
+  let known = 0;
+  const seen = (answer) => {
+    known = Math.max(known, answer.water?.stamp ?? answer.stamp ?? 0);
+    return answer;
+  };
+  return { read: async (file) => seen(await t.read(id, `${file}?known=${known}`)), tell: async (what, said) => seen(await t.tell(id, `${what}?known=${known}`, said)) };
+}
 
 test("A try-out's code says when it began, and is over after some hours", () => {
   const code = newRound(START);
@@ -280,6 +310,86 @@ test("Two answers close together: a slow look at the older one does not undo wha
   stuck.forEach((go) => go());
   assert.equal((await older).ok, true);
   assert.equal(JSON.stringify((await t.works()).days), seen);
+});
+
+test("On a host that runs several copies of a server, some of them a moment behind, nobody sees less than the newest answers", async () => {
+  // Measured on the real host: for up to two seconds after a change, one reading in four still got the older state.
+  for (const copies of [2, 3]) {
+    const t = town({ copies, behind: 1500 });
+    const [page, desk] = [opened(t, "gulmohar"), opened(t, WORKS.id)];
+    const today = (file) => file.days.find((d) => d.day === ROUND_DAY);
+    const pipes = ({ works }) => today(works).maybe?.map((p) => `${p.from}>${p.to}`).sort() ?? [];
+    await page.tell("tap", { water: "dirty", colour: "brown" });
+    await t.quiet();
+    t.pass(3);
+    await page.tell("others");
+    // The page asks at once, and again and again. Whichever copies answer: both secretaries' answers are there, and what
+    // the water department says follows from them.
+    for (let look = 0; look < 2 * copies + 1; look += 1) {
+      const seen = await page.read("town.json");
+      const told = Object.values(seen.answers).filter((file) => today(file).dirty + today(file).clean).map((file) => file.id).sort();
+      assert.deepEqual([told, pipes(seen)], [["lakeview", "palm"], ["shanti>vidyalaya", "vidyalaya>gulmohar"]], `${copies} copies, look ${look + 1}`);
+      t.pass(0.1);
+    }
+    // The school's assistant tells what its book says, and the valves of that one pipe close, for every reader.
+    assert.equal((await page.tell("heard", { from: "vidyalaya", entries: READ })).status, 200);
+    for (let look = 0; look < 2 * copies + 1; look += 1) {
+      const seen = await page.read("town.json");
+      assert.deepEqual(today(seen.works).closed.map((p) => p.to), ["gulmohar"], `${copies} copies, look ${look + 1}`);
+      t.pass(0.1);
+    }
+    // One click at the water department. Its page never forgets it again, and the building's page knows of it soon.
+    assert.equal((await desk.read("town.json")).log.turned[ROUND_DAY], "06:10");
+    assert.ok((await desk.tell("start")).log.approved[ROUND_DAY]);
+    for (let look = 0; look < 2 * copies + 1; look += 1) {
+      assert.ok((await desk.read("town.json")).log.approved[ROUND_DAY], `${copies} copies, look ${look + 1}`);
+      t.pass(0.1);
+    }
+    t.pass(1.5);
+    const works = today((await page.read("town.json")).works);
+    assert.deepEqual([works.starts ?? 0, works.approved], [0, "06:10"], "no home waits any more");
+  }
+});
+
+test("Thirty mornings at random moments, with copies that are up to two seconds behind", async () => {
+  for (let morning = 1; morning <= 30; morning += 1) {
+    const random = seeded(morning);
+    const t = town({ copies: 2 + (morning % 3), behind: 300 + Math.round(random() * 1700), pick: () => Math.floor(random() * 12) });
+    const [page, desk] = [opened(t, "gulmohar"), opened(t, WORKS.id)];
+    const today = (file) => file.days.find((d) => d.day === ROUND_DAY);
+    /** Look several times, a little later each time, and say what has to be there. */
+    const looks = async (what, holds) => {
+      for (let look = 1; look <= 5; look += 1) {
+        assert.ok(await holds(), `morning ${morning}, look ${look}: ${what}`);
+        await t.quiet();
+        t.pass(random() * 0.8);
+      }
+    };
+    await page.read("home.json");
+    t.pass(1 + random() * 3);
+    await page.tell("tap", { water: "dirty", colour: "brown" });
+    await t.quiet();
+    t.pass(0.5 + random() * 3);
+    assert.equal((await page.tell("others")).answered.length, 2, `morning ${morning}: a secretary was not asked`);
+    await looks("two answers and two pipes", async () => {
+      const { answers, works } = await page.read("town.json");
+      return Object.values(answers).filter((file) => today(file).dirty + today(file).clean).length === 2 && today(works).maybe?.length === 2;
+    });
+    await page.tell("heard", { from: "vidyalaya", entries: READ });
+    await looks("one closed pipe", async () => today((await page.read("town.json")).works).closed.length === 1);
+    await desk.read("town.json");
+    await desk.tell("start");
+    await looks("the click", async () => Boolean((await desk.read("town.json")).log.approved[ROUND_DAY]));
+  }
+});
+
+test("A press that reaches a copy which is a moment behind does not wipe out an earlier press", async () => {
+  const t = town({ copies: 2, behind: 1500 });
+  const first = await t.tell("gulmohar", "tap", { water: "dirty", colour: "brown", who: "ab".repeat(16) });
+  const second = await t.tell("gulmohar", `tap?known=${first.water.stamp}`, { water: "clean", who: "cd".repeat(16) });
+  const today = second.water.days.find((d) => d.day === ROUND_DAY);
+  assert.deepEqual([today.dirty, today.clean], [1, 1]);
+  assert.ok(second.water.stamp > first.water.stamp);
 });
 
 test("Any building can be the first one", async () => {

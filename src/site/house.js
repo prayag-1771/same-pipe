@@ -16,6 +16,10 @@ export class House {
     // The link a building shares with its homes has a key in it. Keep it, and take it out of the address.
     const here = new URL(location.href);
     this.key = here.searchParams.get("key") ?? kept.key ?? "";
+    /** A try-out's server may run in several copies, and one can be a moment behind. So every request has the
+     *  stamp of the newest answer this page has seen, and an older file never replaces a newer one. */
+    this.stamp = 0;
+    this.last = { answers: {} };
     if (here.searchParams.has("key")) {
       here.searchParams.delete("key");
       history.replaceState(null, "", here);
@@ -35,12 +39,23 @@ export class House {
     }
   }
 
+  /** Where our server takes this request, with what we have seen so far. */
+  at(file) {
+    return `${this.base}${file}${this.stamp ? `?known=${this.stamp}` : ""}`;
+  }
+
+  /** An answer of our own server, and its stamp. */
+  seen(answer) {
+    this.stamp = Math.max(this.stamp, answer.water?.stamp ?? answer.stamp ?? 0);
+    return answer;
+  }
+
   async read(file) {
-    const response = await fetch(`${this.base}${file}`, { cache: "no-store", headers: { "x-who": this.who }, signal: AbortSignal.timeout(WAIT_MS) });
+    const response = await fetch(this.at(file), { cache: "no-store", headers: { "x-who": this.who }, signal: AbortSignal.timeout(WAIT_MS) });
     if (!response.ok) {
       throw Object.assign(new Error(`${file} answered ${response.status}`), { status: response.status, answer: await response.json().catch(() => ({})) });
     }
-    return response.json();
+    return this.seen(await response.json());
   }
 
   /** Everything this building knows about itself. */
@@ -49,24 +64,31 @@ export class House {
   }
 
   /** The neighbours' public files, which our own server reads: {answers: {address: file}, silent}. */
-  town() {
-    return this.read("town.json");
+  async town() {
+    const town = await this.read("town.json");
+    const newer = (file, last) => (last && (file?.stamp ?? 0) < (last.stamp ?? 0) ? last : file);
+    this.last = { ...town, answers: Object.fromEntries(Object.entries(town.answers).map(([address, file]) => [address, newer(file, this.last.answers[address])])), ...(town.works && { works: newer(town.works, this.last.works) }) };
+    return this.last;
   }
 
   /** Ask our server to do something that is not an answer of this visitor. Gives nothing, or {problem} when it did not work. */
   async ask(what, said = {}) {
-    const response = await fetch(`${this.base}api/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(said), signal: AbortSignal.timeout(WAIT_MS) }).catch(() => null);
-    return response?.ok ? null : { problem: PROBLEMS[response?.status] ?? "notSaved" };
+    const response = await fetch(this.at(`api/${what}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(said), signal: AbortSignal.timeout(WAIT_MS) }).catch(() => null);
+    if (!response?.ok) {
+      return { problem: PROBLEMS[response?.status] ?? "notSaved" };
+    }
+    this.seen(await response.json().catch(() => ({})));
+    return null;
   }
 
   /** Tell the building something. Gives {home}, or {problem, reason} when it was not counted. */
   async tell(what, said) {
     try {
-      const response = await fetch(`${this.base}api/${what}`, {
+      const response = await fetch(this.at(`api/${what}`), {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...said, who: this.who, key: this.key }), signal: AbortSignal.timeout(WAIT_MS),
       });
       const answer = await response.json();
-      return response.ok ? { home: answer } : { problem: PROBLEMS[response.status] ?? "notSaved", reason: answer.reason };
+      return response.ok ? { home: this.seen(answer) } : { problem: PROBLEMS[response.status] ?? "notSaved", reason: answer.reason };
     } catch {
       return { problem: "notSaved", reason: "The building's server did not answer." };
     }
